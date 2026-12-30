@@ -6,7 +6,11 @@ const {
   verifyAndConsumeOtp,
   verifyVerificationToken,
 } = require('../services/otpService');
-const { isSmsConfigured } = require('../services/smsService');
+const {
+  isSmsConfigured,
+  isEmailConfigured,
+  isOtpConfigured,
+} = require('../services/smsService');
 const { executeAtomicWalletTransaction, roundMoney } = require('../services/walletService');
 const {
   PUBLIC_USER_COLUMNS,
@@ -33,7 +37,7 @@ function isOtpRequiredForRegister() {
   const flag = String(process.env.REQUIRE_OTP || '').trim().toLowerCase();
   if (flag === 'true') return true;
   if (flag === 'false') return false;
-  return isSmsConfigured();
+  return isOtpConfigured();
 }
 
 /**
@@ -42,7 +46,9 @@ function isOtpRequiredForRegister() {
  */
 router.get('/config', (_req, res) => {
   return res.json({
-    otpEnabled: isSmsConfigured(),
+    otpEnabled: isOtpConfigured(),
+    smsOtpEnabled: isSmsConfigured(),
+    emailOtpEnabled: isEmailConfigured(),
     requireOtpForRegister: isOtpRequiredForRegister(),
   });
 });

@@ -34,14 +34,23 @@ export default function RegisterScreen({ onSuccess, onSwitchToLogin }) {
   const [error, setError] = useState('');
   const [info, setInfo] = useState('');
   const [requireOtp, setRequireOtp] = useState(true);
+  const [emailOtpEnabled, setEmailOtpEnabled] = useState(false);
+  const [smsOtpEnabled, setSmsOtpEnabled] = useState(false);
 
   useEffect(() => {
     let active = true;
     authApi
       .getConfig()
       .then((cfg) => {
-        if (active && typeof cfg?.requireOtpForRegister === 'boolean') {
+        if (!active) return;
+        if (typeof cfg?.requireOtpForRegister === 'boolean') {
           setRequireOtp(cfg.requireOtpForRegister);
+        }
+        if (typeof cfg?.emailOtpEnabled === 'boolean') {
+          setEmailOtpEnabled(cfg.emailOtpEnabled);
+        }
+        if (typeof cfg?.smsOtpEnabled === 'boolean') {
+          setSmsOtpEnabled(cfg.smsOtpEnabled);
         }
       })
       .catch(() => {
@@ -61,6 +70,9 @@ export default function RegisterScreen({ onSuccess, onSwitchToLogin }) {
   function resolveContactIdentifier() {
     const cleanPhone = phone.trim().replace(/[\s\-()]/g, '');
     const cleanEmail = email.trim().toLowerCase();
+    if (emailOtpEnabled) {
+      return cleanEmail || cleanPhone;
+    }
     return cleanPhone || cleanEmail;
   }
 
@@ -77,7 +89,15 @@ export default function RegisterScreen({ onSuccess, onSwitchToLogin }) {
       return;
     }
     if (!targetIdentifier) {
-      setError('Provide at least a phone number or email address.');
+      setError(
+        emailOtpEnabled && !smsOtpEnabled
+          ? 'Enter your email address to receive the OTP code.'
+          : 'Provide at least a phone number or email address.'
+      );
+      return;
+    }
+    if (requireOtp && emailOtpEnabled && !smsOtpEnabled && !targetIdentifier.includes('@')) {
+      setError('Enter your email address to receive the 6-digit OTP.');
       return;
     }
     if (password.length < 8) {
@@ -229,7 +249,10 @@ export default function RegisterScreen({ onSuccess, onSwitchToLogin }) {
 
               <div>
                 <label className="mb-1.5 block text-xs font-semibold text-slate-300">
-                  Phone Number <span className="text-slate-500">(recommended for OTP)</span>
+                  Phone Number{' '}
+                  <span className="text-slate-500">
+                    {emailOtpEnabled ? '(optional)' : '(recommended for OTP)'}
+                  </span>
                 </label>
                 <div className="flex items-center gap-2 rounded-2xl border border-white/10 bg-[#0B0E14]/85 px-3.5 py-2.5 focus-within:border-emerald-400/60">
                   <Smartphone className="h-4 w-4 shrink-0 text-emerald-400" />
@@ -246,7 +269,10 @@ export default function RegisterScreen({ onSuccess, onSwitchToLogin }) {
 
               <div>
                 <label className="mb-1.5 block text-xs font-semibold text-slate-300">
-                  Email Address <span className="text-slate-500">(optional if phone given)</span>
+                  Email Address{' '}
+                  <span className="text-slate-500">
+                    {emailOtpEnabled ? '(OTP will be sent here)' : '(optional if phone given)'}
+                  </span>
                 </label>
                 <div className="flex items-center gap-2 rounded-2xl border border-white/10 bg-[#0B0E14]/85 px-3.5 py-2.5 focus-within:border-emerald-400/60">
                   <Mail className="h-4 w-4 shrink-0 text-emerald-400" />
