@@ -39,13 +39,26 @@ function isSmsConfigured() {
   return false;
 }
 
-async function sendViaFast2SMS(phone, otp) {
-  const apiKey = process.env.FAST2SMS_API_KEY;
+async function sendViaFast2SMS(phone, otp, expiresInMinutes = 5) {
+  const apiKey = String(process.env.FAST2SMS_API_KEY || '').trim().replace(/^['"]|['"]$/g, '');
   if (!apiKey) {
     throw createSmsError(503, 'SMS OTP is not configured (FAST2SMS_API_KEY missing). Please use Password sign up/in.');
   }
   const numbers = normalizeIndianPhoneDigits(phone);
-  const route = process.env.FAST2SMS_ROUTE || 'otp';
+  const route = String(process.env.FAST2SMS_ROUTE || 'otp').trim().toLowerCase();
+  const payload =
+    route === 'q'
+      ? {
+          route: 'q',
+          message: `Your PlayZone OTP is ${otp}. Valid for ${expiresInMinutes} minutes. Do not share it with anyone.`,
+          language: 'english',
+          numbers,
+        }
+      : {
+          route,
+          variables_values: String(otp),
+          numbers,
+        };
 
   const res = await fetch('https://www.fast2sms.com/dev/bulkV2', {
     method: 'POST',
@@ -53,11 +66,7 @@ async function sendViaFast2SMS(phone, otp) {
       authorization: apiKey,
       'Content-Type': 'application/json',
     },
-    body: JSON.stringify({
-      route,
-      variables_values: String(otp),
-      numbers,
-    }),
+    body: JSON.stringify(payload),
   });
 
   const data = await res.json().catch(() => ({}));
@@ -121,7 +130,7 @@ async function sendOTP(phone, otp, options = {}) {
 
   const provider = String(process.env.SMS_PROVIDER || '').trim().toLowerCase();
   if (provider === 'fast2sms') {
-    return sendViaFast2SMS(phone, otp);
+    return sendViaFast2SMS(phone, otp, expiresInMinutes);
   }
   if (provider === 'msg91') {
     return sendViaMSG91(phone, otp);
