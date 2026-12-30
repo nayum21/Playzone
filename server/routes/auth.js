@@ -6,6 +6,7 @@ const {
   verifyAndConsumeOtp,
   verifyVerificationToken,
 } = require('../services/otpService');
+const { isSmsConfigured } = require('../services/smsService');
 const { executeAtomicWalletTransaction, roundMoney } = require('../services/walletService');
 const {
   PUBLIC_USER_COLUMNS,
@@ -27,6 +28,24 @@ const {
 
 const router = express.Router();
 const BCRYPT_ROUNDS = 10;
+
+function isOtpRequiredForRegister() {
+  const flag = String(process.env.REQUIRE_OTP || '').trim().toLowerCase();
+  if (flag === 'true') return true;
+  if (flag === 'false') return false;
+  return isSmsConfigured();
+}
+
+/**
+ * GET /api/auth/config
+ * Public auth feature flags so the UI knows whether OTP is configured
+ */
+router.get('/config', (_req, res) => {
+  return res.json({
+    otpEnabled: isSmsConfigured(),
+    requireOtpForRegister: isOtpRequiredForRegister(),
+  });
+});
 
 async function findUserByIdentifier(identifier) {
   const res = await query(
@@ -153,27 +172,32 @@ router.post('/register', authLimiter, async (req, res, next) => {
     }
 
     // Verify OTP proof via short-lived token (from /verify-otp) OR direct otp field
-    let verifiedIdentifier = null;
-    if (verificationToken) {
-      const payload = verifyVerificationToken(verificationToken, 'register');
-      verifiedIdentifier = normalizeIdentifier(payload.identifier);
-    } else if (otp) {
-      const target = normalizeIdentifier(phone || email);
-      await verifyAndConsumeOtp({ identifier: target, otp, purpose: 'register' });
-      verifiedIdentifier = target;
-    } else {
-      throw createHttpError(
-        400,
-        'OTP verification is required before completing registration.'
-      );
-    }
+    const requireOtp = isOtpRequiredForRegister();
+    let isVerified = false;
+    if (requireOtp || verificationToken || otp) {
+      let verifiedIdentifier = null;
+      if (verificationToken) {
+        const payload = verifyVerificationToken(verificationToken, 'register');
+        verifiedIdentifier = normalizeIdentifier(payload.identifier);
+      } else if (otp) {
+        const target = normalizeIdentifier(phone || email);
+        await verifyAndConsumeOtp({ identifier: target, otp, purpose: 'register' });
+        verifiedIdentifier = target;
+      } else {
+        throw createHttpError(
+          400,
+          'OTP verification is required before completing registration.'
+        );
+      }
 
-    const matchesContact =
-      (phone && verifiedIdentifier === phone) ||
-      (email && verifiedIdentifier?.toLowerCase() === email.toLowerCase());
+      const matchesContact =
+        (phone && verifiedIdentifier === phone) ||
+        (email && verifiedIdentifier?.toLowerCase() === email.toLowerCase());
 
-    if (!matchesContact) {
-      throw createHttpError(400, 'Verified OTP does not match the provided phone or email.');
+      if (!matchesContact) {
+        throw createHttpError(400, 'Verified OTP does not match the provided phone or email.');
+      }
+      isVerified = true;
     }
 
     const passwordHash = await bcrypt.hash(password, BCRYPT_ROUNDS);
@@ -182,9 +206,9 @@ router.post('/register', authLimiter, async (req, res, next) => {
     const createdUser = await withTransaction(async (client) => {
       const insertRes = await client.query(
         `INSERT INTO users (username, phone, email, password_hash, role, wallet_balance, is_verified)
-         VALUES ($1, $2, $3, $4, 'user', 0, true)
+         VALUES ($1, $2, $3, $4, 'user', 0, $5)
          RETURNING ${PUBLIC_USER_COLUMNS}`,
-        [username, phone, email, passwordHash]
+        [username, phone, email, passwordHash, isVerified]
       );
 
       let userRow = insertRes.rows[0];

@@ -161,7 +161,7 @@ app.use((err, _req, res, _next) => {
   }
   const payload = {
     error:
-      status >= 500 && process.env.NODE_ENV === 'production'
+      status >= 500 && process.env.NODE_ENV === 'production' && !err.expose
         ? 'Internal server error.'
         : err.message || 'Request failed.',
   };

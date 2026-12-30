@@ -33,6 +33,24 @@ export default function RegisterScreen({ onSuccess, onSwitchToLogin }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [info, setInfo] = useState('');
+  const [requireOtp, setRequireOtp] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+    authApi
+      .getConfig()
+      .then((cfg) => {
+        if (active && typeof cfg?.requireOtpForRegister === 'boolean') {
+          setRequireOtp(cfg.requireOtpForRegister);
+        }
+      })
+      .catch(() => {
+        // Keep default behavior if config endpoint is unavailable
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (cooldown <= 0) return undefined;
@@ -69,6 +87,17 @@ export default function RegisterScreen({ onSuccess, onSwitchToLogin }) {
 
     setLoading(true);
     try {
+      if (!requireOtp) {
+        const regRes = await authApi.register({
+          username: cleanUsername,
+          phone: phone.trim() || null,
+          email: email.trim().toLowerCase() || null,
+          password,
+        });
+        onSuccess(regRes);
+        return;
+      }
+
       const res = await authApi.sendOtp({
         identifier: targetIdentifier,
         purpose: 'register',
@@ -158,22 +187,26 @@ export default function RegisterScreen({ onSuccess, onSwitchToLogin }) {
             Join Play<span className="text-emerald-400">Zone</span>
           </h1>
           <p className="mt-1 text-xs text-slate-400">
-            {step === 1
-              ? 'Step 1 of 2 — Create your account credentials'
-              : 'Step 2 of 2 — Verify your 6-digit OTP code'}
+            {!requireOtp
+              ? 'Create your PlayZone account with username and password'
+              : step === 1
+                ? 'Step 1 of 2 — Create your account credentials'
+                : 'Step 2 of 2 — Verify your 6-digit OTP code'}
           </p>
         </div>
 
         <div className="glass-card rounded-3xl border-white/10 p-5 sm:p-6">
           {/* Progress indicator */}
-          <div className="mb-5 grid grid-cols-2 gap-2">
-            <div className="h-1.5 rounded-full bg-emerald-400 shadow-[0_0_10px_rgba(52,211,153,0.6)]" />
-            <div
-              className={`h-1.5 rounded-full transition-colors ${
-                step === 2 ? 'bg-emerald-400 shadow-[0_0_10px_rgba(52,211,153,0.6)]' : 'bg-white/10'
-              }`}
-            />
-          </div>
+          {requireOtp && (
+            <div className="mb-5 grid grid-cols-2 gap-2">
+              <div className="h-1.5 rounded-full bg-emerald-400 shadow-[0_0_10px_rgba(52,211,153,0.6)]" />
+              <div
+                className={`h-1.5 rounded-full transition-colors ${
+                  step === 2 ? 'bg-emerald-400 shadow-[0_0_10px_rgba(52,211,153,0.6)]' : 'bg-white/10'
+                }`}
+              />
+            </div>
+          )}
 
           {step === 1 ? (
             <form onSubmit={handleStepOne} className="space-y-3.5">
@@ -269,7 +302,7 @@ export default function RegisterScreen({ onSuccess, onSwitchToLogin }) {
                 ) : (
                   <ArrowRight className="h-4 w-4" />
                 )}
-                Send 6-Digit OTP
+                {requireOtp ? 'Send 6-Digit OTP' : 'Create Account'}
               </button>
             </form>
           ) : (

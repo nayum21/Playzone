@@ -19,10 +19,30 @@ function normalizeIndianPhoneDigits(identifier) {
   return digits;
 }
 
+function createSmsError(status, message) {
+  const err = new Error(message);
+  err.status = status;
+  err.expose = true;
+  return err;
+}
+
+function isSmsConfigured() {
+  const isProd = String(process.env.NODE_ENV || '').trim().toLowerCase() === 'production';
+  if (!isProd) return true;
+  const provider = String(process.env.SMS_PROVIDER || '').trim().toLowerCase();
+  if (provider === 'fast2sms') {
+    return Boolean(process.env.FAST2SMS_API_KEY);
+  }
+  if (provider === 'msg91') {
+    return Boolean(process.env.MSG91_AUTH_KEY && process.env.MSG91_TEMPLATE_ID);
+  }
+  return false;
+}
+
 async function sendViaFast2SMS(phone, otp) {
   const apiKey = process.env.FAST2SMS_API_KEY;
   if (!apiKey) {
-    throw new Error('FAST2SMS_API_KEY is missing in environment variables.');
+    throw createSmsError(503, 'SMS OTP is not configured (FAST2SMS_API_KEY missing). Please use Password sign up/in.');
   }
   const numbers = normalizeIndianPhoneDigits(phone);
   const route = process.env.FAST2SMS_ROUTE || 'otp';
@@ -42,7 +62,7 @@ async function sendViaFast2SMS(phone, otp) {
 
   const data = await res.json().catch(() => ({}));
   if (!res.ok || data.return === false) {
-    throw new Error(`Fast2SMS delivery failed: ${data.message || res.statusText}`);
+    throw createSmsError(502, `Fast2SMS delivery failed: ${data.message || res.statusText}`);
   }
   return { delivered: true, provider: 'fast2sms', response: data };
 }
@@ -51,7 +71,7 @@ async function sendViaMSG91(phone, otp) {
   const authKey = process.env.MSG91_AUTH_KEY;
   const templateId = process.env.MSG91_TEMPLATE_ID;
   if (!authKey || !templateId) {
-    throw new Error('MSG91_AUTH_KEY and MSG91_TEMPLATE_ID are required for MSG91.');
+    throw createSmsError(503, 'SMS OTP is not configured (MSG91 credentials missing). Please use Password sign up/in.');
   }
 
   const digits = String(phone || '').replace(/\D/g, '');
@@ -71,7 +91,7 @@ async function sendViaMSG91(phone, otp) {
 
   const data = await res.json().catch(() => ({}));
   if (!res.ok || data.type === 'error') {
-    throw new Error(`MSG91 delivery failed: ${data.message || res.statusText}`);
+    throw createSmsError(502, `MSG91 delivery failed: ${data.message || res.statusText}`);
   }
   return { delivered: true, provider: 'msg91', response: data };
 }
@@ -93,8 +113,9 @@ async function sendOTP(phone, otp, options = {}) {
   }
 
   if (channel === 'EMAIL') {
-    throw new Error(
-      'Production email OTP provider is not configured. Plug in Resend, SendGrid, or SES in smsService.js.'
+    throw createSmsError(
+      503,
+      'Email OTP is not configured on this server. Please use a phone number or Password sign up/in.'
     );
   }
 
@@ -106,8 +127,9 @@ async function sendOTP(phone, otp, options = {}) {
     return sendViaMSG91(phone, otp);
   }
 
-  throw new Error(
-    `SMS_PROVIDER is "${provider || 'unset'}". Set SMS_PROVIDER=fast2sms or SMS_PROVIDER=msg91 in production.`
+  throw createSmsError(
+    503,
+    `SMS OTP is not configured on this server (SMS_PROVIDER="${provider || 'unset'}"). Please use Password sign up/in.`
   );
 }
 
@@ -121,4 +143,5 @@ async function sendOtp({ identifier, otp, purpose = 'login', expiresInMinutes = 
 module.exports = {
   sendOTP,
   sendOtp,
+  isSmsConfigured,
 };

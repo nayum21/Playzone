@@ -102,6 +102,7 @@ export function createAuthenticatedSocket(token) {
 
 // Auth API helpers
 export const authApi = {
+  getConfig: () => api.get('/auth/config').then((r) => r.data),
   sendOtp: (payload) => api.post('/auth/send-otp', payload).then((r) => r.data),
   verifyOtp: (payload) => api.post('/auth/verify-otp', payload).then((r) => r.data),
   register: (payload) => api.post('/auth/register', payload).then((r) => r.data),
