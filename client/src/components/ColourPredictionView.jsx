@@ -43,9 +43,9 @@ function selectionBadgeClass(sel) {
 
 function getMultiplierForPick(pick) {
   const p = String(pick || '').toLowerCase();
-  if (p === 'violet') return 4.5;
-  if (p === 'green' || p === 'red') return 2;
-  return 9;
+  if (p === 'violet') return 4.2;
+  if (p === 'green' || p === 'red') return 1.9;
+  return 8.5;
 }
 
 function colorPillClass(color) {
@@ -293,7 +293,7 @@ export default function ColourPredictionView({
               className="flex flex-col items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-500/25 to-emerald-600/15 px-2 py-4 text-emerald-200 ring-1 ring-emerald-400/40 transition hover:bg-emerald-500 hover:text-[#06120D] active:scale-95 disabled:opacity-50"
             >
               <span className="text-sm font-extrabold sm:text-base">Green</span>
-              <span className="mt-0.5 font-mono text-xs font-bold opacity-90">2×</span>
+              <span className="mt-0.5 font-mono text-xs font-bold opacity-90">1.9×</span>
               <span className="mt-0.5 text-[9px] opacity-75">1, 3, 5, 7, 9</span>
             </button>
 
@@ -304,7 +304,7 @@ export default function ColourPredictionView({
               className="flex flex-col items-center justify-center rounded-2xl bg-gradient-to-br from-violet-500/25 to-purple-600/15 px-2 py-4 text-violet-200 ring-1 ring-violet-400/40 transition hover:bg-violet-500 hover:text-white active:scale-95 disabled:opacity-50"
             >
               <span className="text-sm font-extrabold sm:text-base">Violet</span>
-              <span className="mt-0.5 font-mono text-xs font-bold opacity-90">4.5×</span>
+              <span className="mt-0.5 font-mono text-xs font-bold opacity-90">4.2×</span>
               <span className="mt-0.5 text-[9px] opacity-75">0, 5</span>
             </button>
 
@@ -315,7 +315,7 @@ export default function ColourPredictionView({
               className="flex flex-col items-center justify-center rounded-2xl bg-gradient-to-br from-rose-500/25 to-red-600/15 px-2 py-4 text-rose-200 ring-1 ring-rose-400/40 transition hover:bg-rose-500 hover:text-white active:scale-95 disabled:opacity-50"
             >
               <span className="text-sm font-extrabold sm:text-base">Red</span>
-              <span className="mt-0.5 font-mono text-xs font-bold opacity-90">2×</span>
+              <span className="mt-0.5 font-mono text-xs font-bold opacity-90">1.9×</span>
               <span className="mt-0.5 text-[9px] opacity-75">0, 2, 4, 6, 8</span>
             </button>
           </div>
@@ -327,7 +327,7 @@ export default function ColourPredictionView({
             <span className="text-xs font-bold uppercase tracking-wider text-slate-400">
               Choose Number (0–9)
             </span>
-            <span className="font-mono text-[11px] font-bold text-emerald-300">9× Payout</span>
+            <span className="font-mono text-[11px] font-bold text-emerald-300">8.5× Payout</span>
           </div>
           <div className="grid grid-cols-5 gap-2">
             {Array.from({ length: 10 }, (_, num) => (

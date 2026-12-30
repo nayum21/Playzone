@@ -5,7 +5,7 @@ const { assertValidStake, emitUserWallet } = require('./bettingService');
 const { createHttpError } = require('../utils/validators');
 
 const GRID_SIZE = 25;
-const HOUSE_EDGE_FACTOR = 0.97; // 3% edge
+const HOUSE_EDGE_FACTOR = 0.92; // 8% edge
 
 function combinations(n, k) {
   if (k < 0 || k > n) return 0;

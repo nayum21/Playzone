@@ -9,13 +9,13 @@ const SEGMENTS = [
   { id: 2, label: '0.5×', multiplier: 0.5, color: '#F59E0B' },
   { id: 3, label: '2×', multiplier: 2, color: '#06B6D4' },
   { id: 4, label: '0×', multiplier: 0, color: '#334155' },
-  { id: 5, label: '3×', multiplier: 3, color: '#8B5CF6' },
-  { id: 6, label: '0.5×', multiplier: 0.5, color: '#F59E0B' },
-  { id: 7, label: '1.2×', multiplier: 1.2, color: '#14B8A6' },
+  { id: 5, label: '1.2×', multiplier: 1.2, color: '#14B8A6' },
+  { id: 6, label: '0×', multiplier: 0, color: '#334155' },
+  { id: 7, label: '0.5×', multiplier: 0.5, color: '#F59E0B' },
   { id: 8, label: '5×', multiplier: 5, color: '#EC4899' },
   { id: 9, label: '0×', multiplier: 0, color: '#334155' },
-  { id: 10, label: '2×', multiplier: 2, color: '#06B6D4' },
-  { id: 11, label: '10×', multiplier: 10, color: '#EAB308' },
+  { id: 10, label: '0×', multiplier: 0, color: '#334155' },
+  { id: 11, label: '0×', multiplier: 0, color: '#334155' },
 ];
 
 const SLICE_DEG = 360 / SEGMENTS.length;
@@ -101,7 +101,7 @@ export default function SpinWheelGame({
   return (
     <GameShell
       title="Spin Wheel"
-      subtitle="Spin the multiplier wheel for instant wins up to 10×"
+      subtitle="Spin the multiplier wheel for instant wins up to 5×"
       balance={balance}
       onBack={onBack}
       history={history}

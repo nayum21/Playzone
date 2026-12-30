@@ -66,7 +66,7 @@ export default function CoinFlipGame({
   return (
     <GameShell
       title="Coin Flip"
-      subtitle="Call Heads or Tails — instant 1.96× payout"
+      subtitle="Call Heads or Tails — instant 1.85× payout"
       balance={balance}
       onBack={onBack}
       history={history}
@@ -135,7 +135,7 @@ export default function CoinFlipGame({
                   : 'border border-white/10 bg-white/[0.04] text-slate-300 hover:bg-white/[0.08]'
               }`}
             >
-              {side} • 1.96×
+              {side} • 1.85×
             </button>
           ))}
         </div>
@@ -153,7 +153,7 @@ export default function CoinFlipGame({
           {flipping ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
           {flipping
             ? 'Flipping...'
-            : `Flip Coin • Win ${formatMoney((Number(stake) || 0) * 1.96)}`}
+            : `Flip Coin • Win ${formatMoney((Number(stake) || 0) * 1.85)}`}
         </button>
       </section>
     </GameShell>

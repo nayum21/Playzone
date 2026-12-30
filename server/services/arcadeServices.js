@@ -69,9 +69,8 @@ function simulateSnakesAndLadders() {
   }
 
   let multiplier = 0;
-  if (pos >= SL_FINISH) multiplier = 4;
-  else if (pos >= 20) multiplier = 2;
-  else if (pos >= 15) multiplier = 1.2;
+  if (pos >= SL_FINISH) multiplier = 2;
+  else if (pos >= 22) multiplier = 1;
 
   return { finalPos: pos, multiplier, steps, snakes: SNAKES, ladders: LADDERS };
 }
@@ -105,15 +104,15 @@ function bowlDelivery() {
 // 4. SCRATCH CARDS (9-panel grid, match 3 identical symbols to win)
 // ---------------------------------------------------------------------------
 const SCRATCH_TIERS = [
-  { mult: 0, weight: 46 },
-  { mult: 0.5, weight: 18 },
-  { mult: 1.5, weight: 14 },
-  { mult: 2, weight: 10 },
-  { mult: 3, weight: 6 },
-  { mult: 5, weight: 3.5 },
-  { mult: 10, weight: 1.8 },
-  { mult: 25, weight: 0.5 },
-  { mult: 50, weight: 0.2 },
+  { mult: 0, weight: 62 },
+  { mult: 0.5, weight: 14 },
+  { mult: 1.5, weight: 10 },
+  { mult: 2, weight: 7 },
+  { mult: 3, weight: 3.5 },
+  { mult: 5, weight: 2.0 },
+  { mult: 10, weight: 1.0 },
+  { mult: 25, weight: 0.4 },
+  { mult: 50, weight: 0.1 },
 ];
 
 const SCRATCH_POOL = [0.5, 1.5, 2, 3, 5, 10, 25, 50];

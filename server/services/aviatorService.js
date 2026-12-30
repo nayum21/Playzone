@@ -8,10 +8,10 @@ const GROWTH_RATE = 0.14; // exp(0.14 * t): ~2x at 4.95s, ~5x at 11.5s, ~10x at 
 const MAX_CRASH_POINT = 100;
 
 function generateCrashPoint() {
-  // 3% instant crash edge, inverse-uniform heavy tail capped at 100x
+  // 8% instant crash edge, inverse-uniform heavy tail capped at 100x
   const r = crypto.randomInt(0, 10000) / 10000;
-  if (r < 0.03) return 1.0;
-  const raw = 0.97 / (1 - r);
+  if (r < 0.08) return 1.0;
+  const raw = 0.92 / (1 - r);
   return Math.min(MAX_CRASH_POINT, Math.max(1.01, Math.floor(raw * 100) / 100));
 }
 

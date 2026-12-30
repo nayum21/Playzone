@@ -73,7 +73,7 @@ export default function TeenPattiGame({
   return (
     <GameShell
       title="Teen Patti"
-      subtitle="3-card Player vs Dealer showdown • 2× win • Tie refunds stake"
+      subtitle="3-card Player vs Dealer showdown • 1.85× win • Tie refunds stake"
       balance={balance}
       onBack={onBack}
       history={history}

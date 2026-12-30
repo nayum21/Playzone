@@ -34,16 +34,16 @@ function calculatePayout(selection, stake, resultNumber) {
   const sel = String(selection).toLowerCase();
 
   if (sel === String(resultNumber)) {
-    return { won: true, multiplier: 9, payout: roundMoney(stake * 9) };
+    return { won: true, multiplier: 8.5, payout: roundMoney(stake * 8.5) };
   }
   if (sel === 'violet' && colors.includes('violet')) {
-    return { won: true, multiplier: 4.5, payout: roundMoney(stake * 4.5) };
+    return { won: true, multiplier: 4.2, payout: roundMoney(stake * 4.2) };
   }
   if (sel === 'green' && colors.includes('green')) {
-    return { won: true, multiplier: 2, payout: roundMoney(stake * 2) };
+    return { won: true, multiplier: 1.9, payout: roundMoney(stake * 1.9) };
   }
   if (sel === 'red' && colors.includes('red')) {
-    return { won: true, multiplier: 2, payout: roundMoney(stake * 2) };
+    return { won: true, multiplier: 1.9, payout: roundMoney(stake * 1.9) };
   }
   return { won: false, multiplier: 0, payout: 0 };
 }

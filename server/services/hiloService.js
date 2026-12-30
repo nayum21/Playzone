@@ -7,7 +7,7 @@ function getHiLoOdds(currentRankValue) {
   const lowerCount = v;       // ranks 1..v (inclusive)
   const higherProb = higherCount / 13;
   const lowerProb = lowerCount / 13;
-  const edge = 0.96;
+  const edge = 0.90;
 
   return {
     higherMultiplier: Math.max(1.05, Math.floor((edge / higherProb) * 100) / 100),

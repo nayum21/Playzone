@@ -82,7 +82,7 @@ export default function SnakesLaddersGame({
             );
           } else {
             playTone('click', soundEnabled);
-            onNotify(`Finished at #${res.outcome.finalPos}. Reach 15+ to win!`, 'info');
+            onNotify(`Finished at #${res.outcome.finalPos}. Reach 22+ to win!`, 'info');
           }
           return;
         }
@@ -106,7 +106,7 @@ export default function SnakesLaddersGame({
   return (
     <GameShell
       title="Snakes & Ladders"
-      subtitle="5 rolls on a 1–25 board • 15–19: 1.2× • 20–24: 2× • 25: 4×"
+      subtitle="5 rolls on a 1–25 board • 22–24: 1× • 25: 2×"
       balance={balance}
       onBack={onBack}
       history={history}

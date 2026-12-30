@@ -6,7 +6,7 @@ const { createHttpError } = require('../utils/validators');
 
 const FLOORS = 8;
 const TILES_PER_FLOOR = 3;
-const HOUSE_EDGE = 0.97;
+const HOUSE_EDGE = 0.92;
 
 function getTowerConfig(difficulty = 'easy') {
   const diff = difficulty === 'hard' ? 'hard' : 'easy';

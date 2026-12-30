@@ -19,7 +19,7 @@ export default function LimboGame({
   const [history, setHistory] = useState([]);
 
   const numericTarget = Math.min(100, Math.max(1.01, Number(target) || 2));
-  const winChance = Math.min(98, Math.round((98 / numericTarget) * 100) / 100);
+  const winChance = Math.min(90, Math.round((90 / numericTarget) * 100) / 100);
 
   const loadHistory = useCallback(async () => {
     try {

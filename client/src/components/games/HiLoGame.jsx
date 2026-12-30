@@ -9,8 +9,8 @@ function getLocalOdds(val) {
   const higherProb = (14 - v) / 13;
   const lowerProb = v / 13;
   return {
-    higherMult: Math.max(1.05, Math.floor((0.96 / higherProb) * 100) / 100),
-    lowerMult: Math.max(1.05, Math.floor((0.96 / lowerProb) * 100) / 100),
+    higherMult: Math.max(1.05, Math.floor((0.9 / higherProb) * 100) / 100),
+    lowerMult: Math.max(1.05, Math.floor((0.9 / lowerProb) * 100) / 100),
   };
 }
 

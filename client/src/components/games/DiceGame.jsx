@@ -18,7 +18,7 @@ export default function DiceGame({
   const [history, setHistory] = useState([]);
 
   const winChance = condition === 'over' ? 100 - target : target;
-  const multiplier = Math.floor((98 / winChance) * 100) / 100;
+  const multiplier = Math.floor((90 / winChance) * 100) / 100;
 
   const loadHistory = useCallback(async () => {
     try {

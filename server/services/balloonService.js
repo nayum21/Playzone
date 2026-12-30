@@ -12,7 +12,7 @@ const MAX_PUMPS = BALLOON_MULTIPLIERS.length - 1; // 12
 function pickPopAtPump() {
   // Secret pump number (1..12) weighted so early pumps are safer
   for (let p = 1; p < MAX_PUMPS; p += 1) {
-    const popChancePct = 17 + p * 3; // rises gently from 20% to 50%
+    const popChancePct = 24 + p * 3; // rises gently from 27% to 57%
     if (crypto.randomInt(0, 100) < popChancePct) {
       return p;
     }

@@ -87,7 +87,7 @@ export default function QuickLudoGame({
   return (
     <GameShell
       title="Quick Ludo"
-      subtitle="Sprint race to tile 20 against the Bot • 1.96× win • Tie refunds"
+      subtitle="Sprint race to tile 20 against the Bot • 1.8× win • Tie refunds"
       balance={balance}
       onBack={onBack}
       history={history}
@@ -192,7 +192,7 @@ export default function QuickLudoGame({
           className="inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-400 py-3.5 text-sm font-extrabold text-[#06120D] shadow-emerald disabled:opacity-60"
         >
           {racing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Dices className="h-4 w-4" />}
-          {racing ? 'Racing to 20...' : `Start Race • Win ${formatMoney((Number(stake) || 0) * 1.96)}`}
+          {racing ? 'Racing to 20...' : `Start Race • Win ${formatMoney((Number(stake) || 0) * 1.8)}`}
         </button>
       </section>
     </GameShell>

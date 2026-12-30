@@ -6,7 +6,7 @@ const { createHttpError } = require('../utils/validators');
 
 const DIRECTIONS = ['left', 'center', 'right'];
 const MAX_SHOTS = 5;
-const SHOT_MULTIPLIERS = [1, 1.45, 2.18, 3.27, 4.91, 7.36];
+const SHOT_MULTIPLIERS = [1, 1.38, 2.0, 2.95, 4.35, 6.4];
 
 function toPublicPenaltyState({ round, bet }) {
   const data = round.result_data || {};

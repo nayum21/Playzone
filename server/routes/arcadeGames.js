@@ -126,7 +126,7 @@ router.post('/coin-flip', async (req, res, next) => {
       computeOutcome: (stake) => {
         const flip = crypto.randomInt(0, 2) === 0 ? 'heads' : 'tails';
         const won = flip === selection;
-        const multiplier = won ? 1.96 : 0;
+        const multiplier = won ? 1.85 : 0;
         const payout = won ? roundMoney(stake * multiplier) : 0;
         return {
           won,
@@ -201,7 +201,7 @@ router.post('/dice', async (req, res, next) => {
     }
 
     const winChance = condition === 'over' ? 100 - target : target;
-    const multiplier = Math.floor((98 / winChance) * 100) / 100;
+    const multiplier = Math.floor((90 / winChance) * 100) / 100;
 
     const result = await executeInstantGameRound({
       userId: req.user.id,
@@ -526,9 +526,9 @@ router.post('/limbo', async (req, res, next) => {
       computeOutcome: (stake) => {
         const r = crypto.randomInt(0, 10000) / 10000;
         const rolledMultiplier =
-          r < 0.02
+          r < 0.1
             ? 1.0
-            : Math.min(1000, Math.max(1.0, Math.floor((0.98 / (1 - r)) * 100) / 100));
+            : Math.min(1000, Math.max(1.0, Math.floor((0.9 / (1 - r)) * 100) / 100));
         const won = rolledMultiplier >= targetMultiplier;
         const payout = won ? roundMoney(stake * targetMultiplier) : 0;
         return {
@@ -571,8 +571,8 @@ router.post('/teen-patti', async (req, res, next) => {
         const winner = cmp > 0 ? 'player' : cmp < 0 ? 'dealer' : 'tie';
         const won = winner === 'player';
         const status = winner === 'player' ? 'won' : winner === 'tie' ? 'refunded' : 'lost';
-        const multiplier = winner === 'player' ? 2 : winner === 'tie' ? 1 : 0;
-        const payout = winner === 'player' ? roundMoney(stake * 2) : winner === 'tie' ? stake : 0;
+        const multiplier = winner === 'player' ? 1.85 : winner === 'tie' ? 1 : 0;
+        const payout = winner === 'player' ? roundMoney(stake * 1.85) : winner === 'tie' ? stake : 0;
 
         return {
           won,
@@ -1002,8 +1002,8 @@ router.post('/quick-ludo', async (req, res, next) => {
         const race = simulateQuickLudo();
         const won = race.winner === 'player';
         const status = won ? 'won' : race.winner === 'tie' ? 'refunded' : 'lost';
-        const multiplier = won ? 1.96 : race.winner === 'tie' ? 1 : 0;
-        const payout = won ? roundMoney(stake * 1.96) : race.winner === 'tie' ? stake : 0;
+        const multiplier = won ? 1.8 : race.winner === 'tie' ? 1 : 0;
+        const payout = won ? roundMoney(stake * 1.8) : race.winner === 'tie' ? stake : 0;
         return {
           won,
           status,
