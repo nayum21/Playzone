@@ -10,6 +10,7 @@ const { Server } = require('socket.io');
 dotenv.config({ path: path.join(__dirname, '.env') });
 
 const { pool, query, checkConnection } = require('./config/db');
+const { getConfiguredAdmins } = require('./config/admins');
 const { apiLimiter } = require('./middleware/rateLimiter');
 const { getJwtSecret } = require('./services/otpService');
 const { createColorGameEngine } = require('./services/colorGameEngine');
@@ -239,11 +240,33 @@ async function ensureDatabaseSchema() {
   console.log('[DB] Schema verified/initialized from schema.sql');
 }
 
+async function ensureConfiguredAdmins() {
+  const { phones, emails } = getConfiguredAdmins();
+  const res = await query(
+    `UPDATE users
+        SET role = 'admin'
+      WHERE role <> 'admin'
+        AND (
+          (phone IS NOT NULL AND RIGHT(REGEXP_REPLACE(phone, '\\D', '', 'g'), 10) = ANY($1::text[]))
+          OR (email IS NOT NULL AND LOWER(email) = ANY($2::text[]))
+        )
+      RETURNING username`,
+    [phones, emails]
+  );
+  if (res.rowCount > 0) {
+    console.log(
+      '[DB] Promoted configured admin account(s):',
+      res.rows.map((r) => r.username).join(', ')
+    );
+  }
+}
+
 async function bootstrap() {
   try {
     const dbInfo = await checkConnection();
     console.log(`[DB] Connected to PostgreSQL (${dbInfo.server_time.toISOString()})`);
     await ensureDatabaseSchema();
+    await ensureConfiguredAdmins();
   } catch (err) {
     console.warn(
       `[DB] PostgreSQL connection/schema initialization failed (${err.message}). Make sure Postgres is running and schema.sql is valid.`

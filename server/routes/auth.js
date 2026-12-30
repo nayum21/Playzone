@@ -1,6 +1,7 @@
 const express = require('express');
 const bcrypt = require('bcryptjs');
 const { query, withTransaction } = require('../config/db');
+const { isConfiguredAdmin } = require('../config/admins');
 const {
   createAndSendOtp,
   verifyAndConsumeOtp,
@@ -209,12 +210,14 @@ router.post('/register', authLimiter, async (req, res, next) => {
     const passwordHash = await bcrypt.hash(password, BCRYPT_ROUNDS);
     const welcomeBonus = roundMoney(process.env.DEMO_WELCOME_BONUS || 0);
 
+    const initialRole = isVerified && isConfiguredAdmin({ phone, email }) ? 'admin' : 'user';
+
     const createdUser = await withTransaction(async (client) => {
       const insertRes = await client.query(
         `INSERT INTO users (username, phone, email, password_hash, role, wallet_balance, is_verified)
-         VALUES ($1, $2, $3, $4, 'user', 0, $5)
+         VALUES ($1, $2, $3, $4, $5, 0, $6)
          RETURNING ${PUBLIC_USER_COLUMNS}`,
-        [username, phone, email, passwordHash, isVerified]
+        [username, phone, email, passwordHash, initialRole, isVerified]
       );
 
       let userRow = insertRes.rows[0];

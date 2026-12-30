@@ -19,16 +19,17 @@ async function main() {
   const res = await query(
     `UPDATE users
         SET role = 'admin'
-      WHERE phone = $1
+      WHERE LOWER(email) = LOWER($1)
+         OR phone = $1
          OR phone = $2
          OR phone = $3
-         OR RIGHT(REGEXP_REPLACE(COALESCE(phone, ''), '\\D', '', 'g'), 10) = RIGHT($4, 10)
+         OR (LENGTH($4) >= 10 AND RIGHT(REGEXP_REPLACE(COALESCE(phone, ''), '\\D', '', 'g'), 10) = RIGHT($4, 10))
       RETURNING id, username, phone, email, role`,
     [input, withPlus91, plain91, digitsOnly]
   );
 
   if (res.rowCount === 0) {
-    console.error(`No user found matching phone "${input}". Register the account first.`);
+    console.error(`No user found matching "${input}". Register the account first.`);
     process.exitCode = 1;
   } else {
     console.log('Promoted to admin:', res.rows);
