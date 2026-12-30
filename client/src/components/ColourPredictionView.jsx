@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   ArrowLeft,
   Clock,
@@ -478,17 +479,19 @@ export default function ColourPredictionView({
         )}
       </section>
 
-      {/* Bet Amount Modal */}
-      {modalPick !== null && (
-        <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 p-3 backdrop-blur-sm sm:items-center"
-          onClick={() => !submitting && setModalPick(null)}
-        >
-          <form
-            onSubmit={handleConfirmBet}
-            onClick={(e) => e.stopPropagation()}
-            className="glass-card animate-fade-in-up w-full max-w-sm rounded-3xl border-white/15 bg-[#101520]/95 p-5 shadow-2xl"
+      {/* Bet Amount Modal (Portal above BottomNav / stacking context on mobile) */}
+      {modalPick !== null &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-[80] flex items-end justify-center bg-black/75 p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] backdrop-blur-sm sm:items-center sm:p-4"
+            onClick={() => !submitting && setModalPick(null)}
           >
+            <form
+              onSubmit={handleConfirmBet}
+              onClick={(e) => e.stopPropagation()}
+              className="glass-card animate-fade-in-up max-h-[88dvh] w-full max-w-sm overflow-y-auto rounded-3xl border-white/15 bg-[#101520]/95 p-5 shadow-2xl"
+            >
             <div className="flex items-start justify-between gap-3">
               <div>
                 <div className="text-[10px] font-bold uppercase tracking-widest text-slate-400">
@@ -562,7 +565,6 @@ export default function ColourPredictionView({
                   onChange={(e) => setAmountInput(e.target.value)}
                   className="w-full bg-transparent font-mono text-sm font-bold text-white outline-none placeholder:text-slate-600"
                   placeholder="Enter custom stake"
-                  autoFocus
                 />
                 <button
                   type="button"
@@ -605,8 +607,9 @@ export default function ColourPredictionView({
               </button>
             </div>
           </form>
-        </div>
-      )}
+        </div>,
+          document.body
+        )}
     </div>
   );
 }

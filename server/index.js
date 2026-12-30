@@ -14,6 +14,7 @@ const { getConfiguredAdmins } = require('./config/admins');
 const { apiLimiter } = require('./middleware/rateLimiter');
 const { getJwtSecret } = require('./services/otpService');
 const { createColorGameEngine } = require('./services/colorGameEngine');
+const { loadGameSettingsFromDb, isGamePaused } = require('./services/gameSettings');
 const authRoutes = require('./routes/auth');
 const walletRoutes = require('./routes/wallet');
 const gameRoutes = require('./routes/games');
@@ -267,6 +268,7 @@ async function bootstrap() {
     console.log(`[DB] Connected to PostgreSQL (${dbInfo.server_time.toISOString()})`);
     await ensureDatabaseSchema();
     await ensureConfiguredAdmins();
+    await loadGameSettingsFromDb();
   } catch (err) {
     console.warn(
       `[DB] PostgreSQL connection/schema initialization failed (${err.message}). Make sure Postgres is running and schema.sql is valid.`
@@ -274,6 +276,9 @@ async function bootstrap() {
   }
 
   await colorGameEngine.start();
+  if (isGamePaused('colour_prediction')) {
+    colorGameEngine.updateSettings({ paused: true });
+  }
 
   server.listen(PORT, () => {
     console.log(`PlayZone server running on http://localhost:${PORT} [${process.env.NODE_ENV || 'development'}]`);

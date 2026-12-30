@@ -2,12 +2,19 @@ const crypto = require('crypto');
 const { query, withTransaction } = require('../config/db');
 const { executeAtomicWalletTransaction, roundMoney } = require('./walletService');
 const { assertValidStake, emitUserWallet } = require('./bettingService');
+const { getGamePayoutScale } = require('./gameSettings');
 const { createHttpError } = require('../utils/validators');
 
 const BALLOON_MULTIPLIERS = [
   1.0, 1.2, 1.48, 1.85, 2.35, 3.0, 3.9, 5.1, 6.8, 9.2, 13.0, 19.0, 30.0,
 ];
 const MAX_PUMPS = BALLOON_MULTIPLIERS.length - 1; // 12
+
+function getBalloonMultiplier(pumps) {
+  const idx = Math.min(Math.max(0, pumps), MAX_PUMPS);
+  if (idx === 0) return 1;
+  return Math.max(1.01, Math.round(BALLOON_MULTIPLIERS[idx] * getGamePayoutScale('balloon_pop') * 100) / 100);
+}
 
 function pickPopAtPump() {
   // Secret pump number (1..12) weighted so early pumps are safer
@@ -23,7 +30,7 @@ function pickPopAtPump() {
 function toPublicBalloonState({ round, bet, revealPopAt = false }) {
   const data = round.result_data || {};
   const pumps = Number(data.pumps || 0);
-  const multiplier = BALLOON_MULTIPLIERS[Math.min(pumps, MAX_PUMPS)] || 1;
+  const multiplier = getBalloonMultiplier(pumps);
   const stake = roundMoney(bet.stake);
 
   const out = {
@@ -37,7 +44,7 @@ function toPublicBalloonState({ round, bet, revealPopAt = false }) {
     stake,
     payout: roundMoney(bet.payout || 0),
     multiplier: data.popped ? 0 : multiplier,
-    nextMultiplier: pumps < MAX_PUMPS ? BALLOON_MULTIPLIERS[pumps + 1] : multiplier,
+    nextMultiplier: pumps < MAX_PUMPS ? getBalloonMultiplier(pumps + 1) : multiplier,
     potentialPayout: roundMoney(stake * multiplier),
   };
 
@@ -159,7 +166,7 @@ async function pumpBalloon({ userId, roundId, io }) {
     }
 
     if (nextPump >= MAX_PUMPS) {
-      const multiplier = BALLOON_MULTIPLIERS[MAX_PUMPS];
+      const multiplier = getBalloonMultiplier(MAX_PUMPS);
       const payout = roundMoney(stake * multiplier);
       const nextData = { ...data, pumps: nextPump, popped: false, multiplier };
       await client.query(
@@ -234,7 +241,7 @@ async function cashoutBalloon({ userId, roundId, io }) {
     const pumps = Number(data.pumps || 0);
     if (pumps === 0) throw createHttpError(400, 'Pump the balloon at least once first.');
 
-    const multiplier = BALLOON_MULTIPLIERS[pumps];
+    const multiplier = getBalloonMultiplier(pumps);
     const stake = roundMoney(row.b_stake);
     const payout = roundMoney(stake * multiplier);
     const nextData = { ...data, cashedOut: true, multiplier };

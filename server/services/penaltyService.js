@@ -2,17 +2,24 @@ const crypto = require('crypto');
 const { query, withTransaction } = require('../config/db');
 const { executeAtomicWalletTransaction, roundMoney } = require('./walletService');
 const { assertValidStake, emitUserWallet } = require('./bettingService');
+const { getGamePayoutScale } = require('./gameSettings');
 const { createHttpError } = require('../utils/validators');
 
 const DIRECTIONS = ['left', 'center', 'right'];
 const MAX_SHOTS = 5;
 const SHOT_MULTIPLIERS = [1, 1.38, 2.0, 2.95, 4.35, 6.4];
 
+function getShotMultiplier(goals) {
+  const idx = Math.min(Math.max(0, goals), MAX_SHOTS);
+  if (idx === 0) return 1;
+  return Math.max(1.01, Math.round(SHOT_MULTIPLIERS[idx] * getGamePayoutScale('penalty_shootout') * 100) / 100);
+}
+
 function toPublicPenaltyState({ round, bet }) {
   const data = round.result_data || {};
   const shots = Array.isArray(data.shots) ? data.shots : [];
   const goals = shots.filter((s) => s.scored).length;
-  const multiplier = SHOT_MULTIPLIERS[Math.min(goals, MAX_SHOTS)] || 1;
+  const multiplier = getShotMultiplier(goals);
   const stake = roundMoney(bet.stake);
 
   return {
@@ -26,7 +33,7 @@ function toPublicPenaltyState({ round, bet }) {
     goals,
     maxShots: MAX_SHOTS,
     multiplier: round.status === 'settled' && bet.status === 'lost' ? 0 : multiplier,
-    nextMultiplier: goals < MAX_SHOTS ? SHOT_MULTIPLIERS[goals + 1] : multiplier,
+    nextMultiplier: goals < MAX_SHOTS ? getShotMultiplier(goals + 1) : multiplier,
     potentialPayout: roundMoney(stake * multiplier),
   };
 }
@@ -151,7 +158,7 @@ async function kickPenalty({ userId, roundId, direction, io }) {
 
     const goals = shots.length;
     if (goals >= MAX_SHOTS) {
-      const multiplier = SHOT_MULTIPLIERS[MAX_SHOTS];
+      const multiplier = getShotMultiplier(MAX_SHOTS);
       const payout = roundMoney(stake * multiplier);
       const nextData = { shots, completed: true, multiplier };
       await client.query(
@@ -228,7 +235,7 @@ async function cashoutPenalty({ userId, roundId, io }) {
     const goals = shots.filter((s) => s.scored).length;
     if (goals === 0) throw createHttpError(400, 'Score at least 1 goal before cashing out.');
 
-    const multiplier = SHOT_MULTIPLIERS[goals];
+    const multiplier = getShotMultiplier(goals);
     const stake = roundMoney(row.b_stake);
     const payout = roundMoney(stake * multiplier);
     const nextData = { shots, cashedOut: true, multiplier };

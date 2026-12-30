@@ -1,6 +1,7 @@
 const crypto = require('crypto');
 const { query, withTransaction } = require('../config/db');
 const { executeAtomicWalletTransaction, roundMoney } = require('./walletService');
+const { getGamePayoutScale } = require('./gameSettings');
 const { createHttpError } = require('../utils/validators');
 const { VALID_GAME_TYPES } = require('../data/gamesCatalog');
 
@@ -75,14 +76,26 @@ async function executeInstantGameRound({
     });
 
     const outcome = computeOutcome(safeStake);
-    const payout = roundMoney(outcome.payout || 0);
     const status = outcome.won ? 'won' : outcome.status || 'lost';
+    const baseMultiplier = Number(outcome.multiplier || 0);
+    const payoutScale = getGamePayoutScale(gameType);
+    const applyScale =
+      payoutScale !== 1 && status !== 'refunded' && Number(outcome.payout || 0) > 0;
+    const effectiveMultiplier = applyScale
+      ? Math.max(0.01, Math.round(baseMultiplier * payoutScale * 100) / 100)
+      : baseMultiplier;
+    const payout = applyScale
+      ? roundMoney(safeStake * effectiveMultiplier)
+      : roundMoney(outcome.payout || 0);
+    const finalResultData = applyScale
+      ? { ...(outcome.resultData || {}), baseMultiplier, payoutScale, multiplier: effectiveMultiplier }
+      : outcome.resultData || {};
 
     const roundRes = await client.query(
       `INSERT INTO game_rounds (game_type, result_data, status)
        VALUES ($1, $2::jsonb, 'settled')
        RETURNING id, game_type, result_data, status, created_at`,
-      [gameType, JSON.stringify(outcome.resultData || {})]
+      [gameType, JSON.stringify(finalResultData)]
     );
     const round = roundRes.rows[0];
 
@@ -124,9 +137,9 @@ async function executeInstantGameRound({
       outcome: {
         won: Boolean(outcome.won),
         status,
-        multiplier: Number(outcome.multiplier || 0),
-        payout,
         ...outcome.publicResult,
+        multiplier: effectiveMultiplier,
+        payout,
       },
       balance,
       betTransaction: debitRes.transaction,

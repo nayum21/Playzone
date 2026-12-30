@@ -2,7 +2,12 @@ const express = require('express');
 const { query, withTransaction } = require('../config/db');
 const { authenticate, requireRole, PUBLIC_USER_COLUMNS, sanitizeUser } = require('../middleware/auth');
 const { executeAtomicWalletTransaction, roundMoney, formatTransaction } = require('../services/walletService');
-const { getAllGameSettings, setGamePaused } = require('../services/gameSettings');
+const {
+  getAllGameSettings,
+  setGamePaused,
+  updateGameSettings,
+  bulkUpdateGameSettings,
+} = require('../services/gameSettings');
 const { formatPaymentSettings, getPaymentSettings, isSafeImageSource } = require('../services/paymentService');
 const { GAMES_CATALOG } = require('../data/gamesCatalog');
 const { createHttpError } = require('../utils/validators');
@@ -110,15 +115,18 @@ router.post('/games/colour-prediction/override', (req, res, next) => {
   }
 });
 
-router.patch('/games/colour-prediction/settings', (req, res, next) => {
+router.patch('/games/colour-prediction/settings', async (req, res, next) => {
   try {
     const engine = req.app.get('colorGameEngine');
     const updated = engine.updateSettings({
       paused: req.body?.paused,
       roundDuration: req.body?.roundDuration,
     });
-    if (req.body?.paused !== undefined) {
-      setGamePaused('colour_prediction', req.body.paused);
+    if (req.body?.paused !== undefined || req.body?.payoutScale !== undefined) {
+      await updateGameSettings('colour_prediction', {
+        ...(req.body?.paused !== undefined ? { paused: req.body.paused } : {}),
+        ...(req.body?.payoutScale !== undefined ? { payoutScale: req.body.payoutScale } : {}),
+      });
     }
     return res.json({ success: true, ...updated });
   } catch (err) {
@@ -126,18 +134,72 @@ router.patch('/games/colour-prediction/settings', (req, res, next) => {
   }
 });
 
-router.get('/games/settings', (_req, res) => {
-  res.json({ games: getAllGameSettings() });
+router.get('/games/settings', async (_req, res, next) => {
+  try {
+    const statsRes = await query(
+      `SELECT game_type,
+              COUNT(*)::int AS total_bets,
+              COUNT(*) FILTER (WHERE status = 'won')::int AS total_wins,
+              COALESCE(SUM(stake), 0)::numeric(14,2) AS total_volume,
+              COALESCE(SUM(payout), 0)::numeric(14,2) AS total_payouts
+         FROM bets
+        GROUP BY game_type`
+    );
+    const statsMap = new Map(statsRes.rows.map((r) => [r.game_type, r]));
+    const games = getAllGameSettings().map((g) => {
+      const s = statsMap.get(g.id) || {};
+      const totalBets = Number(s.total_bets || 0);
+      const totalWins = Number(s.total_wins || 0);
+      const totalVolume = roundMoney(s.total_volume || 0);
+      const totalPayouts = roundMoney(s.total_payouts || 0);
+      return {
+        ...g,
+        stats: {
+          totalBets,
+          totalWins,
+          actualWinRate: totalBets > 0 ? Math.round((totalWins / totalBets) * 1000) / 10 : 0,
+          totalVolume,
+          totalPayouts,
+          netProfitLoss: roundMoney(totalVolume - totalPayouts),
+          actualRtp: totalVolume > 0 ? Math.round((totalPayouts / totalVolume) * 1000) / 10 : 0,
+        },
+      };
+    });
+    return res.json({ games });
+  } catch (err) {
+    return next(err);
+  }
 });
 
-router.patch('/games/:gameId/status', (req, res, next) => {
+router.patch('/games/settings/bulk', async (req, res, next) => {
+  try {
+    const updated = await bulkUpdateGameSettings({
+      paused: req.body?.paused,
+      payoutScale: req.body?.payoutScale,
+    });
+    if (req.body?.paused !== undefined) {
+      const engine = req.app.get('colorGameEngine');
+      engine.updateSettings({ paused: Boolean(req.body.paused) });
+    }
+    return res.json({ success: true, games: updated });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+router.patch('/games/:gameId/status', async (req, res, next) => {
   try {
     const gameId = req.params.gameId;
-    const paused = Boolean(req.body?.paused);
-    const updated = setGamePaused(gameId, paused);
-    if (gameId === 'colour_prediction') {
+    const payload = {};
+    if (req.body?.paused !== undefined) payload.paused = Boolean(req.body.paused);
+    if (req.body?.payoutScale !== undefined) payload.payoutScale = req.body.payoutScale;
+    const updated =
+      Object.keys(payload).length > 0
+        ? await updateGameSettings(gameId, payload)
+        : await setGamePaused(gameId, Boolean(req.body?.paused));
+    if (gameId === 'colour_prediction' && payload.paused !== undefined) {
       const engine = req.app.get('colorGameEngine');
-      engine.updateSettings({ paused });
+      engine.updateSettings({ paused: payload.paused });
     }
     return res.json({ success: true, game: updated });
   } catch (err) {

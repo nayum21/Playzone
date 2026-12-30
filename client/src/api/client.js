@@ -119,8 +119,15 @@ export const adminApi = {
   updateColourSettings: (payload) =>
     api.patch('/admin/games/colour-prediction/settings', payload).then((r) => r.data),
   getGameSettings: () => api.get('/admin/games/settings').then((r) => r.data),
-  setGameStatus: (gameId, paused) =>
-    api.patch(`/admin/games/${gameId}/status`, { paused }).then((r) => r.data),
+  setGameStatus: (gameId, payload) =>
+    api
+      .patch(
+        `/admin/games/${gameId}/status`,
+        typeof payload === 'boolean' ? { paused: payload } : payload
+      )
+      .then((r) => r.data),
+  bulkUpdateGameSettings: (payload) =>
+    api.patch('/admin/games/settings/bulk', payload).then((r) => r.data),
   getRounds: (params = {}) => api.get('/admin/games/rounds', { params }).then((r) => r.data),
   getUsers: (params = {}) => api.get('/admin/users', { params }).then((r) => r.data),
   adjustUserWallet: (userId, payload) =>

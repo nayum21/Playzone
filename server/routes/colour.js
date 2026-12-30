@@ -1,5 +1,7 @@
 const express = require('express');
 const { authenticate } = require('../middleware/auth');
+const { isGamePaused } = require('../services/gameSettings');
+const { createHttpError } = require('../utils/validators');
 
 const router = express.Router();
 
@@ -45,6 +47,9 @@ router.get('/my-bets', authenticate, async (req, res, next) => {
  */
 router.post('/bet', authenticate, async (req, res, next) => {
   try {
+    if (isGamePaused('colour_prediction')) {
+      throw createHttpError(403, 'Colour Prediction is temporarily paused by admin.');
+    }
     const engine = req.app.get('colorGameEngine');
     const { selection, stake, amount, roundId } = req.body || {};
     const result = await engine.placeBet({

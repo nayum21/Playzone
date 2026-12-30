@@ -181,3 +181,14 @@ CREATE INDEX IF NOT EXISTS idx_withdrawal_requests_user_created
   ON withdrawal_requests (user_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_withdrawal_requests_status_created
   ON withdrawal_requests (status, created_at DESC);
+
+-- ---------------------------------------------------------------------------
+-- 9. game_settings (persistent per-game pause & payout/RTP scale controls)
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS game_settings (
+  game_id       VARCHAR(40)  PRIMARY KEY,
+  paused        BOOLEAN      NOT NULL DEFAULT false,
+  payout_scale  NUMERIC(4,2) NOT NULL DEFAULT 1.00
+                             CHECK (payout_scale >= 0.50 AND payout_scale <= 1.20),
+  updated_at    TIMESTAMPTZ  NOT NULL DEFAULT NOW()
+);

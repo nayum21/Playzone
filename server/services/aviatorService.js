@@ -2,6 +2,7 @@ const crypto = require('crypto');
 const { query, withTransaction } = require('../config/db');
 const { executeAtomicWalletTransaction, roundMoney } = require('./walletService');
 const { assertValidStake, emitUserWallet } = require('./bettingService');
+const { getGamePayoutScale } = require('./gameSettings');
 const { createHttpError } = require('../utils/validators');
 
 const GROWTH_RATE = 0.14; // exp(0.14 * t): ~2x at 4.95s, ~5x at 11.5s, ~10x at 16.4s
@@ -256,7 +257,10 @@ async function cashoutAviatorFlight({ userId, roundId, io }) {
       };
     }
 
-    const cashoutMult = Math.max(1.01, currentMultiplier);
+    const cashoutMult = Math.max(
+      1.01,
+      Math.round(Math.max(1.01, currentMultiplier) * getGamePayoutScale('aviator') * 100) / 100
+    );
     const payout = roundMoney(stake * cashoutMult);
     const nextData = { ...data, crashed: false, cashoutMultiplier: cashoutMult };
 

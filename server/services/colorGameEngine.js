@@ -1,6 +1,7 @@
 const crypto = require('crypto');
 const { query, withTransaction } = require('../config/db');
 const { executeAtomicWalletTransaction, roundMoney } = require('./walletService');
+const { getGamePayoutScale } = require('./gameSettings');
 const { createHttpError } = require('../utils/validators');
 
 const DEFAULT_ROUND_DURATION = 60;
@@ -32,18 +33,24 @@ function getColorsForNumber(num) {
 function calculatePayout(selection, stake, resultNumber) {
   const colors = getColorsForNumber(resultNumber);
   const sel = String(selection).toLowerCase();
+  const scale = getGamePayoutScale('colour_prediction');
+  const scaled = (base) => Math.max(0.1, Math.round(base * scale * 100) / 100);
 
   if (sel === String(resultNumber)) {
-    return { won: true, multiplier: 8.5, payout: roundMoney(stake * 8.5) };
+    const m = scaled(8.5);
+    return { won: true, multiplier: m, payout: roundMoney(stake * m) };
   }
   if (sel === 'violet' && colors.includes('violet')) {
-    return { won: true, multiplier: 4.2, payout: roundMoney(stake * 4.2) };
+    const m = scaled(4.2);
+    return { won: true, multiplier: m, payout: roundMoney(stake * m) };
   }
   if (sel === 'green' && colors.includes('green')) {
-    return { won: true, multiplier: 1.9, payout: roundMoney(stake * 1.9) };
+    const m = scaled(1.9);
+    return { won: true, multiplier: m, payout: roundMoney(stake * m) };
   }
   if (sel === 'red' && colors.includes('red')) {
-    return { won: true, multiplier: 1.9, payout: roundMoney(stake * 1.9) };
+    const m = scaled(1.9);
+    return { won: true, multiplier: m, payout: roundMoney(stake * m) };
   }
   return { won: false, multiplier: 0, payout: 0 };
 }

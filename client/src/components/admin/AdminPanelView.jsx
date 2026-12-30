@@ -51,6 +51,8 @@ export default function AdminPanelView({ socketRef, onExitAdmin, onNotify }) {
   // Game Control
   const [colourAdmin, setColourAdmin] = useState(null);
   const [gameSettings, setGameSettings] = useState([]);
+  const [scaleDrafts, setScaleDrafts] = useState({});
+  const [bulkScalePct, setBulkScalePct] = useState('100');
   const [roundDurationInput, setRoundDurationInput] = useState('60');
   const [auditRounds, setAuditRounds] = useState([]);
   const [gameBusy, setGameBusy] = useState(false);
@@ -103,7 +105,13 @@ export default function AdminPanelView({ socketRef, onExitAdmin, onNotify }) {
       ]);
       setColourAdmin(colRes);
       setRoundDurationInput(String(colRes.roundDuration || 60));
-      setGameSettings(setRes.games || []);
+      const loadedGames = setRes.games || [];
+      setGameSettings(loadedGames);
+      const drafts = {};
+      for (const g of loadedGames) {
+        drafts[g.id] = String(Math.round(Number(g.payoutScale ?? 1) * 100));
+      }
+      setScaleDrafts(drafts);
       setAuditRounds(rndRes.rounds || []);
     } catch (err) {
       onNotify(err.message, 'error');
@@ -241,7 +249,7 @@ export default function AdminPanelView({ socketRef, onExitAdmin, onNotify }) {
   async function handleToggleGamePause(game) {
     setGameBusy(true);
     try {
-      const res = await adminApi.setGameStatus(game.id, !game.paused);
+      const res = await adminApi.setGameStatus(game.id, { paused: !game.paused });
       setGameSettings((prev) =>
         prev.map((g) => (g.id === game.id ? { ...g, paused: res.game.paused } : g))
       );
@@ -249,6 +257,66 @@ export default function AdminPanelView({ socketRef, onExitAdmin, onNotify }) {
         setColourAdmin((prev) => (prev ? { ...prev, paused: res.game.paused } : prev));
       }
       onNotify(`${game.title} ${res.game.paused ? 'paused' : 'resumed'}.`, 'success');
+    } catch (err) {
+      onNotify(err.message, 'error');
+    } finally {
+      setGameBusy(false);
+    }
+  }
+
+  async function handleSaveGameScale(game, explicitPct) {
+    const rawPct = explicitPct !== undefined ? Number(explicitPct) : Number(scaleDrafts[game.id]);
+    if (!Number.isFinite(rawPct) || rawPct < 50 || rawPct > 120) {
+      onNotify('Payout scale must be between 50% and 120%.', 'error');
+      return;
+    }
+    const payoutScale = Math.round(rawPct) / 100;
+    setGameBusy(true);
+    try {
+      const res = await adminApi.setGameStatus(game.id, { payoutScale });
+      setGameSettings((prev) =>
+        prev.map((g) =>
+          g.id === game.id ? { ...g, payoutScale: res.game.payoutScale } : g
+        )
+      );
+      setScaleDrafts((prev) => ({
+        ...prev,
+        [game.id]: String(Math.round(res.game.payoutScale * 100)),
+      }));
+      onNotify(
+        `${game.title} payout scale set to ${Math.round(res.game.payoutScale * 100)}%.`,
+        'success'
+      );
+    } catch (err) {
+      onNotify(err.message, 'error');
+    } finally {
+      setGameBusy(false);
+    }
+  }
+
+  async function handleBulkGameUpdate(payload, label) {
+    setGameBusy(true);
+    try {
+      const res = await adminApi.bulkUpdateGameSettings(payload);
+      const updatedMap = new Map((res.games || []).map((g) => [g.id, g]));
+      setGameSettings((prev) =>
+        prev.map((g) => {
+          const u = updatedMap.get(g.id);
+          return u ? { ...g, paused: u.paused, payoutScale: u.payoutScale } : g;
+        })
+      );
+      if (payload.payoutScale !== undefined) {
+        const nextPct = String(Math.round(payload.payoutScale * 100));
+        setScaleDrafts((prev) => {
+          const next = { ...prev };
+          for (const g of res.games || []) next[g.id] = nextPct;
+          return next;
+        });
+      }
+      if (payload.paused !== undefined) {
+        setColourAdmin((prev) => (prev ? { ...prev, paused: Boolean(payload.paused) } : prev));
+      }
+      onNotify(label, 'success');
     } catch (err) {
       onNotify(err.message, 'error');
     } finally {
@@ -693,39 +761,176 @@ export default function AdminPanelView({ socketRef, onExitAdmin, onNotify }) {
               </div>
             </section>
 
-            {/* Active Games Pause / Resume Grid */}
-            <section className="glass-card rounded-3xl p-5">
-              <h3 className="mb-3 text-sm font-bold text-white">Active Games Status</h3>
-              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
-                {gameSettings.map((g) => (
-                  <div
-                    key={g.id}
-                    className="flex items-center justify-between rounded-2xl border border-white/[0.07] bg-white/[0.03] px-3.5 py-3"
+            {/* All Games Control: Pause / Resume + Payout/RTP Scale + Live Stats */}
+            <section className="glass-card rounded-3xl p-4 sm:p-5">
+              <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+                <div>
+                  <h3 className="text-sm font-bold text-white">
+                    All Games Control ({gameSettings.length} Live Games)
+                  </h3>
+                  <p className="mt-0.5 text-[11px] text-slate-400">
+                    Pause/Resume aur Payout / Win-Rate Scale (50%–120%) database me save hota hai aur sab games par turant apply hota hai.
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={gameBusy}
+                    onClick={() => handleBulkGameUpdate({ paused: false }, 'All games resumed.')}
+                    className="rounded-xl bg-emerald-500/20 px-3 py-1.5 text-[11px] font-bold text-emerald-300 ring-1 ring-emerald-400/30 transition hover:bg-emerald-500/30 disabled:opacity-50"
                   >
-                    <div>
-                      <div className="text-xs font-bold text-white">{g.title}</div>
-                      <div
-                        className={`text-[10px] font-semibold ${
-                          g.paused ? 'text-amber-300' : 'text-emerald-300'
-                        }`}
-                      >
-                        {g.paused ? 'Paused' : 'Running'}
-                      </div>
-                    </div>
+                    Resume All
+                  </button>
+                  <button
+                    type="button"
+                    disabled={gameBusy}
+                    onClick={() => handleBulkGameUpdate({ paused: true }, 'All games paused.')}
+                    className="rounded-xl bg-amber-500/15 px-3 py-1.5 text-[11px] font-bold text-amber-200 ring-1 ring-amber-400/30 transition hover:bg-amber-500/25 disabled:opacity-50"
+                  >
+                    Pause All
+                  </button>
+                  <div className="flex items-center gap-1.5 rounded-xl border border-white/10 bg-[#0B0E14]/80 px-2 py-1">
+                    <input
+                      type="number"
+                      min="50"
+                      max="120"
+                      value={bulkScalePct}
+                      onChange={(e) => setBulkScalePct(e.target.value)}
+                      className="w-12 bg-transparent text-center font-mono text-xs font-bold text-white outline-none"
+                    />
+                    <span className="text-[10px] font-bold text-slate-400">%</span>
                     <button
                       type="button"
                       disabled={gameBusy}
-                      onClick={() => handleToggleGamePause(g)}
-                      className={`rounded-lg px-2.5 py-1.5 text-[11px] font-bold ${
-                        g.paused
-                          ? 'bg-emerald-500/20 text-emerald-300'
-                          : 'bg-amber-500/15 text-amber-200'
-                      }`}
+                      onClick={() => {
+                        const pct = Number(bulkScalePct);
+                        if (!Number.isFinite(pct) || pct < 50 || pct > 120) {
+                          onNotify('Bulk scale must be 50%–120%.', 'error');
+                          return;
+                        }
+                        handleBulkGameUpdate(
+                          { payoutScale: Math.round(pct) / 100 },
+                          `All games payout scale set to ${Math.round(pct)}%.`
+                        );
+                      }}
+                      className="rounded-lg bg-sky-500/20 px-2 py-1 text-[10px] font-bold text-sky-200 transition hover:bg-sky-500/30 disabled:opacity-50"
                     >
-                      {g.paused ? 'Resume' : 'Pause'}
+                      Apply All
                     </button>
                   </div>
-                ))}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {gameSettings.map((g) => {
+                  const draftPct =
+                    scaleDrafts[g.id] ?? String(Math.round(Number(g.payoutScale ?? 1) * 100));
+                  const stats = g.stats || {};
+                  const net = Number(stats.netProfitLoss || 0);
+                  return (
+                    <div
+                      key={g.id}
+                      className="flex flex-col gap-3 rounded-2xl border border-white/[0.08] bg-white/[0.03] p-3.5"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <div className="text-xs font-extrabold text-white">{g.title}</div>
+                          <div
+                            className={`text-[10px] font-semibold ${
+                              g.paused ? 'text-amber-300' : 'text-emerald-300'
+                            }`}
+                          >
+                            {g.paused ? 'Paused' : 'Running'} • Scale:{' '}
+                            {Math.round(Number(g.payoutScale ?? 1) * 100)}%
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          disabled={gameBusy}
+                          onClick={() => handleToggleGamePause(g)}
+                          className={`rounded-lg px-2.5 py-1.5 text-[11px] font-bold transition disabled:opacity-50 ${
+                            g.paused
+                              ? 'bg-emerald-500/20 text-emerald-300 hover:bg-emerald-500/30'
+                              : 'bg-amber-500/15 text-amber-200 hover:bg-amber-500/25'
+                          }`}
+                        >
+                          {g.paused ? 'Resume' : 'Pause'}
+                        </button>
+                      </div>
+
+                      <div className="grid grid-cols-3 gap-1.5 rounded-xl bg-[#0B0E14]/65 px-2.5 py-2 text-[10px]">
+                        <div>
+                          <div className="text-slate-500">Bets / Win%</div>
+                          <div className="font-mono font-bold text-slate-200">
+                            {stats.totalBets || 0} / {stats.actualWinRate ?? 0}%
+                          </div>
+                        </div>
+                        <div>
+                          <div className="text-slate-500">Actual RTP</div>
+                          <div className="font-mono font-bold text-sky-300">
+                            {stats.actualRtp ?? 0}%
+                          </div>
+                        </div>
+                        <div className="text-right">
+                          <div className="text-slate-500">House P/L</div>
+                          <div
+                            className={`font-mono font-bold ${
+                              net >= 0 ? 'text-emerald-300' : 'text-rose-300'
+                            }`}
+                          >
+                            {net >= 0 ? '+' : ''}
+                            {formatMoney(net)}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="space-y-2">
+                        <div className="flex items-center gap-2">
+                          <input
+                            type="range"
+                            min="50"
+                            max="120"
+                            step="1"
+                            value={draftPct}
+                            onChange={(e) =>
+                              setScaleDrafts((prev) => ({ ...prev, [g.id]: e.target.value }))
+                            }
+                            className="flex-1 accent-emerald-400"
+                          />
+                          <span className="w-10 text-right font-mono text-[11px] font-bold text-white">
+                            {draftPct}%
+                          </span>
+                          <button
+                            type="button"
+                            disabled={gameBusy}
+                            onClick={() => handleSaveGameScale(g)}
+                            className="rounded-lg bg-emerald-500/20 px-2.5 py-1 text-[10px] font-extrabold text-emerald-300 transition hover:bg-emerald-500/30 disabled:opacity-50"
+                          >
+                            Save
+                          </button>
+                        </div>
+                        <div className="flex gap-1">
+                          {[60, 75, 85, 100].map((pct) => (
+                            <button
+                              key={pct}
+                              type="button"
+                              disabled={gameBusy}
+                              onClick={() => handleSaveGameScale(g, pct)}
+                              className={`flex-1 rounded-md py-1 font-mono text-[10px] font-bold transition ${
+                                Math.round(Number(g.payoutScale ?? 1) * 100) === pct
+                                  ? 'bg-emerald-500/25 text-emerald-200 ring-1 ring-emerald-400/40'
+                                  : 'bg-white/[0.04] text-slate-400 hover:bg-white/[0.08] hover:text-white'
+                              }`}
+                            >
+                              {pct}%
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             </section>
 
