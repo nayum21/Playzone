@@ -1,0 +1,183 @@
+-- ============================================================================
+-- PlayZone 24-Game Platform — PostgreSQL Schema
+-- ============================================================================
+-- Fresh DB usage:
+--   createdb playzone
+--   psql -d playzone -f schema.sql
+--
+-- Existing DB upgrade:
+--   psql -d playzone -f migrations/002_expand_24_games.sql
+-- ============================================================================
+
+CREATE EXTENSION IF NOT EXISTS "pgcrypto";
+
+-- ---------------------------------------------------------------------------
+-- 1. users
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS users (
+  id              UUID          PRIMARY KEY DEFAULT gen_random_uuid(),
+  username        VARCHAR(40)   NOT NULL UNIQUE,
+  phone           VARCHAR(20)   UNIQUE,
+  email           VARCHAR(255)  UNIQUE,
+  password_hash   TEXT          NOT NULL,
+  role            VARCHAR(10)   NOT NULL DEFAULT 'user'
+                                CHECK (role IN ('user', 'admin')),
+  wallet_balance  NUMERIC(12,2) NOT NULL DEFAULT 0
+                                CHECK (wallet_balance >= 0),
+  is_verified     BOOLEAN       NOT NULL DEFAULT false,
+  is_banned       BOOLEAN       NOT NULL DEFAULT false,
+  created_at      TIMESTAMPTZ   NOT NULL DEFAULT NOW(),
+  CONSTRAINT users_contact_required CHECK (phone IS NOT NULL OR email IS NOT NULL)
+);
+
+CREATE INDEX IF NOT EXISTS idx_users_role ON users (role);
+CREATE INDEX IF NOT EXISTS idx_users_created_at ON users (created_at DESC);
+
+-- ---------------------------------------------------------------------------
+-- 2. otp_verifications
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS otp_verifications (
+  id              UUID         PRIMARY KEY DEFAULT gen_random_uuid(),
+  identifier      VARCHAR(255) NOT NULL,
+  otp_code_hash   TEXT         NOT NULL,
+  purpose         VARCHAR(30)  NOT NULL
+                               CHECK (purpose IN ('register', 'login', 'verify', 'reset_password')),
+  expires_at      TIMESTAMPTZ  NOT NULL,
+  attempts        INTEGER      NOT NULL DEFAULT 0
+                               CHECK (attempts >= 0),
+  is_used         BOOLEAN      NOT NULL DEFAULT false,
+  created_at      TIMESTAMPTZ  NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_otp_lookup
+  ON otp_verifications (identifier, purpose, is_used, created_at DESC);
+
+-- ---------------------------------------------------------------------------
+-- 3. transactions (immutable wallet ledger)
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS transactions (
+  id              UUID          PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id         UUID          NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+  type            VARCHAR(30)   NOT NULL
+                                CHECK (type IN ('deposit', 'withdrawal', 'bet', 'win', 'refund', 'bonus', 'adjustment')),
+  amount          NUMERIC(12,2) NOT NULL,
+  balance_after   NUMERIC(12,2) NOT NULL
+                                CHECK (balance_after >= 0),
+  reference_id    VARCHAR(120)  UNIQUE,
+  status          VARCHAR(20)   NOT NULL DEFAULT 'completed'
+                                CHECK (status IN ('pending', 'completed', 'failed', 'reversed')),
+  created_at      TIMESTAMPTZ   NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_transactions_user_created
+  ON transactions (user_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_transactions_type
+  ON transactions (type);
+
+-- ---------------------------------------------------------------------------
+-- 4. game_rounds (supports all 24 PlayZone games)
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS game_rounds (
+  id              UUID         PRIMARY KEY DEFAULT gen_random_uuid(),
+  game_type       VARCHAR(40)  NOT NULL,
+  result_data     JSONB        NOT NULL DEFAULT '{}'::jsonb,
+  status          VARCHAR(20)  NOT NULL DEFAULT 'open'
+                               CHECK (status IN ('open', 'locked', 'settled', 'cancelled')),
+  created_at      TIMESTAMPTZ  NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_game_rounds_type_created
+  ON game_rounds (game_type, created_at DESC);
+
+-- ---------------------------------------------------------------------------
+-- 5. bets (shared across all 24 PlayZone games)
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS bets (
+  id              UUID          PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id         UUID          NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+  round_id        UUID          NOT NULL REFERENCES game_rounds(id) ON DELETE RESTRICT,
+  game_type       VARCHAR(40)   NOT NULL,
+  selection       VARCHAR(120)  NOT NULL,
+  stake           NUMERIC(12,2) NOT NULL
+                                CHECK (stake > 0),
+  payout          NUMERIC(12,2) NOT NULL DEFAULT 0
+                                CHECK (payout >= 0),
+  status          VARCHAR(20)   NOT NULL DEFAULT 'placed'
+                                CHECK (status IN ('placed', 'won', 'lost', 'refunded')),
+  created_at      TIMESTAMPTZ   NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_bets_user_created
+  ON bets (user_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_bets_user_game_created
+  ON bets (user_id, game_type, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_bets_round_status
+  ON bets (round_id, status);
+
+-- ---------------------------------------------------------------------------
+-- 6. payment_settings (singleton admin-configurable UPI / QR details)
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS payment_settings (
+  id              INTEGER       PRIMARY KEY DEFAULT 1 CHECK (id = 1),
+  upi_id          VARCHAR(120)  NOT NULL DEFAULT '',
+  upi_name        VARCHAR(120)  NOT NULL DEFAULT 'PlayZone',
+  qr_image_url    TEXT,
+  min_deposit     NUMERIC(12,2) NOT NULL DEFAULT 100 CHECK (min_deposit > 0),
+  max_deposit     NUMERIC(12,2) NOT NULL DEFAULT 50000 CHECK (max_deposit >= min_deposit),
+  min_withdrawal  NUMERIC(12,2) NOT NULL DEFAULT 100 CHECK (min_withdrawal > 0),
+  max_withdrawal  NUMERIC(12,2) NOT NULL DEFAULT 50000 CHECK (max_withdrawal >= min_withdrawal),
+  instructions    TEXT          DEFAULT 'Pay via any UPI app using the QR code or UPI ID above, then enter the 12-digit UTR number.',
+  updated_at      TIMESTAMPTZ   NOT NULL DEFAULT NOW()
+);
+
+INSERT INTO payment_settings (id, upi_id, upi_name)
+VALUES (1, 'playzone@upi', 'PlayZone Official')
+ON CONFLICT (id) DO NOTHING;
+
+-- ---------------------------------------------------------------------------
+-- 7. deposit_requests (manual UPI / QR deposits with unique UTR guard)
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS deposit_requests (
+  id              UUID          PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id         UUID          NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+  amount          NUMERIC(12,2) NOT NULL CHECK (amount > 0),
+  utr             VARCHAR(32)   NOT NULL UNIQUE,
+  note            TEXT,
+  screenshot_url  TEXT,
+  status          VARCHAR(20)   NOT NULL DEFAULT 'pending'
+                                CHECK (status IN ('pending', 'approved', 'rejected')),
+  admin_note      TEXT,
+  reviewed_by     UUID          REFERENCES users(id) ON DELETE SET NULL,
+  reviewed_at     TIMESTAMPTZ,
+  created_at      TIMESTAMPTZ   NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_deposit_requests_user_created
+  ON deposit_requests (user_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_deposit_requests_status_created
+  ON deposit_requests (status, created_at DESC);
+
+-- ---------------------------------------------------------------------------
+-- 8. withdrawal_requests (atomic balance hold on creation, refund on reject)
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS withdrawal_requests (
+  id              UUID          PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id         UUID          NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+  amount          NUMERIC(12,2) NOT NULL CHECK (amount > 0),
+  payout_method   VARCHAR(20)   NOT NULL CHECK (payout_method IN ('upi', 'bank')),
+  upi_id          VARCHAR(120),
+  account_holder  VARCHAR(120),
+  account_number  VARCHAR(40),
+  ifsc_code       VARCHAR(20),
+  status          VARCHAR(20)   NOT NULL DEFAULT 'pending'
+                                CHECK (status IN ('pending', 'paid', 'rejected')),
+  admin_note      TEXT,
+  reviewed_by     UUID          REFERENCES users(id) ON DELETE SET NULL,
+  reviewed_at     TIMESTAMPTZ,
+  created_at      TIMESTAMPTZ   NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_withdrawal_requests_user_created
+  ON withdrawal_requests (user_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_withdrawal_requests_status_created
+  ON withdrawal_requests (status, created_at DESC);

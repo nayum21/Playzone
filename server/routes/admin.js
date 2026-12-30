@@ -1,0 +1,837 @@
+const express = require('express');
+const { query, withTransaction } = require('../config/db');
+const { authenticate, requireRole, PUBLIC_USER_COLUMNS, sanitizeUser } = require('../middleware/auth');
+const { executeAtomicWalletTransaction, roundMoney, formatTransaction } = require('../services/walletService');
+const { getAllGameSettings, setGamePaused } = require('../services/gameSettings');
+const { formatPaymentSettings, getPaymentSettings, isSafeImageSource } = require('../services/paymentService');
+const { GAMES_CATALOG } = require('../data/gamesCatalog');
+const { createHttpError } = require('../utils/validators');
+
+const router = express.Router();
+const GAME_TITLE_MAP = new Map(GAMES_CATALOG.map((g) => [g.id, g.title]));
+
+// Strictly protect EVERY /api/admin/* route with JWT + admin role check
+router.use(authenticate, requireRole('admin'));
+
+/**
+ * GET /api/admin/overview
+ * Total Users, Total Bets Today, Total Bet Volume, Total Payouts, Net Profit/Loss
+ */
+router.get('/overview', async (_req, res, next) => {
+  try {
+    const [usersRes, betsAllRes, betsTodayRes, pendingTxRes] = await Promise.all([
+      query(
+        `SELECT
+           COUNT(*)::int AS total_users,
+           COUNT(*) FILTER (WHERE is_banned = true)::int AS banned_users,
+           COALESCE(SUM(wallet_balance), 0)::numeric(14,2) AS total_user_balances
+         FROM users`
+      ),
+      query(
+        `SELECT
+           COUNT(*)::int AS total_bets,
+           COALESCE(SUM(stake), 0)::numeric(14,2) AS total_volume,
+           COALESCE(SUM(payout), 0)::numeric(14,2) AS total_payouts
+         FROM bets`
+      ),
+      query(
+        `SELECT
+           COUNT(*)::int AS bets_today,
+           COALESCE(SUM(stake), 0)::numeric(14,2) AS volume_today,
+           COALESCE(SUM(payout), 0)::numeric(14,2) AS payouts_today
+         FROM bets
+        WHERE created_at >= date_trunc('day', NOW() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC'`
+      ),
+      query(
+        `SELECT
+           COUNT(*) FILTER (WHERE type = 'deposit' AND status = 'pending')::int AS pending_deposits,
+           COUNT(*) FILTER (WHERE type = 'withdrawal' AND status = 'pending')::int AS pending_withdrawals
+         FROM transactions`
+      ),
+    ]);
+
+    const u = usersRes.rows[0] || {};
+    const b = betsAllRes.rows[0] || {};
+    const bt = betsTodayRes.rows[0] || {};
+    const p = pendingTxRes.rows[0] || {};
+
+    const totalVolume = roundMoney(b.total_volume || 0);
+    const totalPayouts = roundMoney(b.total_payouts || 0);
+    const netProfitLoss = roundMoney(totalVolume - totalPayouts);
+
+    const volumeToday = roundMoney(bt.volume_today || 0);
+    const payoutsToday = roundMoney(bt.payouts_today || 0);
+
+    return res.json({
+      totalUsers: Number(u.total_users || 0),
+      bannedUsers: Number(u.banned_users || 0),
+      totalUserBalances: roundMoney(u.total_user_balances || 0),
+      totalBets: Number(b.total_bets || 0),
+      totalBetsToday: Number(bt.bets_today || 0),
+      totalBetVolume: totalVolume,
+      totalPayouts,
+      netProfitLoss,
+      volumeToday,
+      payoutsToday,
+      netToday: roundMoney(volumeToday - payoutsToday),
+      pendingDeposits: Number(p.pending_deposits || 0),
+      pendingWithdrawals: Number(p.pending_withdrawals || 0),
+    });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+// ---------------------------------------------------------------------------
+// Game Control & Audit
+// ---------------------------------------------------------------------------
+router.get('/games/colour-prediction', async (req, res, next) => {
+  try {
+    const engine = req.app.get('colorGameEngine');
+    const snap = await engine.getAdminSnapshot();
+    return res.json(snap);
+  } catch (err) {
+    return next(err);
+  }
+});
+
+router.post('/games/colour-prediction/override', (req, res, next) => {
+  try {
+    const engine = req.app.get('colorGameEngine');
+    const result = engine.setManualOverride({
+      mode: req.body?.mode,
+      number: req.body?.number,
+      color: req.body?.color,
+      adminUsername: req.user.username,
+    });
+    return res.json({ success: true, ...result });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+router.patch('/games/colour-prediction/settings', (req, res, next) => {
+  try {
+    const engine = req.app.get('colorGameEngine');
+    const updated = engine.updateSettings({
+      paused: req.body?.paused,
+      roundDuration: req.body?.roundDuration,
+    });
+    if (req.body?.paused !== undefined) {
+      setGamePaused('colour_prediction', req.body.paused);
+    }
+    return res.json({ success: true, ...updated });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+router.get('/games/settings', (_req, res) => {
+  res.json({ games: getAllGameSettings() });
+});
+
+router.patch('/games/:gameId/status', (req, res, next) => {
+  try {
+    const gameId = req.params.gameId;
+    const paused = Boolean(req.body?.paused);
+    const updated = setGamePaused(gameId, paused);
+    if (gameId === 'colour_prediction') {
+      const engine = req.app.get('colorGameEngine');
+      engine.updateSettings({ paused });
+    }
+    return res.json({ success: true, game: updated });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+router.get('/games/rounds', async (req, res, next) => {
+  try {
+    const limit = Math.max(1, Math.min(100, Number(req.query.limit) || 25));
+    const offset = Math.max(0, Number(req.query.offset) || 0);
+    const gameType = String(req.query.gameType || '').toLowerCase();
+
+    const filters = [];
+    const params = [];
+    if (gameType && GAME_TITLE_MAP.has(gameType)) {
+      params.push(gameType);
+      filters.push(`r.game_type = $${params.length}`);
+    }
+    const whereClause = filters.length ? `WHERE ${filters.join(' AND ')}` : '';
+
+    const [rowsRes, countRes] = await Promise.all([
+      query(
+        `SELECT r.id, r.game_type, r.result_data, r.status, r.created_at,
+                COUNT(b.id)::int AS bet_count,
+                COALESCE(SUM(b.stake), 0)::numeric(12,2) AS total_stake,
+                COALESCE(SUM(b.payout), 0)::numeric(12,2) AS total_payout
+           FROM game_rounds r
+           LEFT JOIN bets b ON b.round_id = r.id
+          ${whereClause}
+          GROUP BY r.id
+          ORDER BY r.created_at DESC
+          LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
+        [...params, limit, offset]
+      ),
+      query(`SELECT COUNT(*)::int AS total FROM game_rounds r ${whereClause}`, params),
+    ]);
+
+    return res.json({
+      rounds: rowsRes.rows.map((row) => ({
+        id: row.id,
+        game_type: row.game_type,
+        game_name: GAME_TITLE_MAP.get(row.game_type) || row.game_type,
+        result_data: row.result_data,
+        status: row.status,
+        bet_count: Number(row.bet_count || 0),
+        total_stake: roundMoney(row.total_stake || 0),
+        total_payout: roundMoney(row.total_payout || 0),
+        created_at: row.created_at,
+      })),
+      total: countRes.rows[0]?.total || 0,
+    });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+// ---------------------------------------------------------------------------
+// User & Wallet Management
+// ---------------------------------------------------------------------------
+router.get('/users', async (req, res, next) => {
+  try {
+    const search = String(req.query.search || '').trim();
+    const status = String(req.query.status || 'all').toLowerCase();
+    const limit = Math.max(1, Math.min(100, Number(req.query.limit) || 30));
+    const offset = Math.max(0, Number(req.query.offset) || 0);
+
+    const filters = [];
+    const params = [];
+
+    if (search) {
+      params.push(`%${search}%`);
+      const p = `$${params.length}`;
+      filters.push(`(username ILIKE ${p} OR COALESCE(phone,'') ILIKE ${p} OR COALESCE(email,'') ILIKE ${p} OR id::text ILIKE ${p})`);
+    }
+    if (status === 'banned') {
+      filters.push('is_banned = true');
+    } else if (status === 'active') {
+      filters.push('is_banned = false');
+    }
+
+    const whereClause = filters.length ? `WHERE ${filters.join(' AND ')}` : '';
+
+    const [rowsRes, countRes] = await Promise.all([
+      query(
+        `SELECT ${PUBLIC_USER_COLUMNS}
+           FROM users
+          ${whereClause}
+          ORDER BY created_at DESC
+          LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
+        [...params, limit, offset]
+      ),
+      query(`SELECT COUNT(*)::int AS total FROM users ${whereClause}`, params),
+    ]);
+
+    return res.json({
+      users: rowsRes.rows.map(sanitizeUser),
+      total: countRes.rows[0]?.total || 0,
+    });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+router.post('/users/:userId/wallet', async (req, res, next) => {
+  try {
+    const targetUserId = req.params.userId;
+    const action = String(req.body?.action || '').toLowerCase();
+    const amount = roundMoney(req.body?.amount);
+
+    if (action !== 'credit' && action !== 'debit') {
+      throw createHttpError(400, 'Action must be credit or debit.');
+    }
+    if (!Number.isFinite(amount) || amount <= 0 || amount > 1000000) {
+      throw createHttpError(400, 'Amount must be between 0.01 and 1,000,000.');
+    }
+
+    const delta = action === 'credit' ? amount : -amount;
+    const result = await executeAtomicWalletTransaction({
+      userId: targetUserId,
+      type: 'adjustment',
+      amountDelta: delta,
+    });
+
+    const io = req.app.get('io');
+    if (io) {
+      io.to(`user:${targetUserId}`).emit('wallet:update', {
+        balance: result.balance,
+        transaction: result.transaction,
+      });
+    }
+
+    return res.json({
+      success: true,
+      balance: result.balance,
+      transaction: result.transaction,
+    });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+router.patch('/users/:userId/status', async (req, res, next) => {
+  try {
+    const targetUserId = req.params.userId;
+    const isBanned = Boolean(req.body?.isBanned);
+
+    if (targetUserId === req.user.id && isBanned) {
+      throw createHttpError(400, 'You cannot block your own admin account.');
+    }
+
+    const updateRes = await query(
+      `UPDATE users
+          SET is_banned = $1
+        WHERE id = $2
+        RETURNING ${PUBLIC_USER_COLUMNS}`,
+      [isBanned, targetUserId]
+    );
+
+    if (!updateRes.rows[0]) {
+      throw createHttpError(404, 'User not found.');
+    }
+
+    return res.json({
+      success: true,
+      user: sanitizeUser(updateRes.rows[0]),
+    });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+// ---------------------------------------------------------------------------
+// Transactions Review & Bet Logs
+// ---------------------------------------------------------------------------
+router.get('/transactions', async (req, res, next) => {
+  try {
+    const type = String(req.query.type || '').toLowerCase();
+    const status = String(req.query.status || '').toLowerCase();
+    const limit = Math.max(1, Math.min(100, Number(req.query.limit) || 40));
+    const offset = Math.max(0, Number(req.query.offset) || 0);
+
+    const filters = [];
+    const params = [];
+
+    if (type && type !== 'all') {
+      params.push(type);
+      filters.push(`t.type = $${params.length}`);
+    }
+    if (status && status !== 'all') {
+      params.push(status);
+      filters.push(`t.status = $${params.length}`);
+    }
+
+    const whereClause = filters.length ? `WHERE ${filters.join(' AND ')}` : '';
+
+    const [rowsRes, countRes] = await Promise.all([
+      query(
+        `SELECT t.id, t.user_id, t.type, t.amount, t.balance_after,
+                t.reference_id, t.status, t.created_at,
+                u.username, u.phone, u.email
+           FROM transactions t
+           JOIN users u ON u.id = t.user_id
+          ${whereClause}
+          ORDER BY t.created_at DESC
+          LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
+        [...params, limit, offset]
+      ),
+      query(`SELECT COUNT(*)::int AS total FROM transactions t ${whereClause}`, params),
+    ]);
+
+    return res.json({
+      transactions: rowsRes.rows.map((row) => ({
+        ...formatTransaction(row),
+        username: row.username,
+        phone: row.phone,
+        email: row.email,
+      })),
+      total: countRes.rows[0]?.total || 0,
+    });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+router.post('/transactions/:txId/review', async (req, res, next) => {
+  try {
+    const txId = req.params.txId;
+    const decision = String(req.body?.decision || '').toLowerCase();
+    if (decision !== 'approve' && decision !== 'reject') {
+      throw createHttpError(400, 'Decision must be approve or reject.');
+    }
+
+    const outcome = await withTransaction(async (client) => {
+      const txRes = await client.query(
+        `SELECT id, user_id, type, amount, balance_after, reference_id, status, created_at
+           FROM transactions
+          WHERE id = $1
+          FOR UPDATE`,
+        [txId]
+      );
+      const tx = txRes.rows[0];
+      if (!tx) {
+        throw createHttpError(404, 'Transaction not found.');
+      }
+      if (tx.status !== 'pending') {
+        throw createHttpError(409, `Transaction is already ${tx.status}.`);
+      }
+      if (tx.type !== 'deposit' && tx.type !== 'withdrawal') {
+        throw createHttpError(400, 'Only pending deposit or withdrawal requests can be reviewed.');
+      }
+
+      const absAmount = roundMoney(Math.abs(Number(tx.amount)));
+      let updatedBalance = null;
+      let updatedTx = null;
+
+      if (tx.type === 'deposit') {
+        if (decision === 'approve') {
+          const userRes = await client.query(
+            `SELECT id, wallet_balance FROM users WHERE id = $1 FOR UPDATE`,
+            [tx.user_id]
+          );
+          const nextBal = roundMoney(Number(userRes.rows[0].wallet_balance) + absAmount);
+          await client.query(`UPDATE users SET wallet_balance = $1 WHERE id = $2`, [
+            nextBal.toFixed(2),
+            tx.user_id,
+          ]);
+          const updRes = await client.query(
+            `UPDATE transactions
+                SET status = 'completed',
+                    balance_after = $1
+              WHERE id = $2
+              RETURNING *`,
+            [nextBal.toFixed(2), tx.id]
+          );
+          updatedBalance = nextBal;
+          updatedTx = formatTransaction(updRes.rows[0]);
+        } else {
+          const updRes = await client.query(
+            `UPDATE transactions SET status = 'failed' WHERE id = $1 RETURNING *`,
+            [tx.id]
+          );
+          updatedTx = formatTransaction(updRes.rows[0]);
+        }
+      } else {
+        // withdrawal
+        if (decision === 'approve') {
+          const updRes = await client.query(
+            `UPDATE transactions SET status = 'completed' WHERE id = $1 RETURNING *`,
+            [tx.id]
+          );
+          updatedTx = formatTransaction(updRes.rows[0]);
+        } else {
+          // Rejecting a pending withdrawal refunds the held amount atomically
+          const refundRes = await executeAtomicWalletTransaction({
+            userId: tx.user_id,
+            type: 'refund',
+            amountDelta: absAmount,
+            referenceId: `refund-wd-${tx.id}`,
+            client,
+          });
+          const updRes = await client.query(
+            `UPDATE transactions SET status = 'reversed' WHERE id = $1 RETURNING *`,
+            [tx.id]
+          );
+          updatedBalance = refundRes.balance;
+          updatedTx = formatTransaction(updRes.rows[0]);
+        }
+      }
+
+      return { userId: tx.user_id, transaction: updatedTx, balance: updatedBalance };
+    });
+
+    const io = req.app.get('io');
+    if (io && outcome.balance !== null) {
+      io.to(`user:${outcome.userId}`).emit('wallet:update', {
+        balance: outcome.balance,
+        transaction: outcome.transaction,
+      });
+    }
+
+    return res.json({ success: true, ...outcome });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+router.get('/bets', async (req, res, next) => {
+  try {
+    const gameType = String(req.query.gameType || '').toLowerCase();
+    const status = String(req.query.status || '').toLowerCase();
+    const search = String(req.query.search || '').trim();
+    const limit = Math.max(1, Math.min(100, Number(req.query.limit) || 40));
+    const offset = Math.max(0, Number(req.query.offset) || 0);
+
+    const filters = [];
+    const params = [];
+
+    if (gameType && gameType !== 'all') {
+      params.push(gameType);
+      filters.push(`b.game_type = $${params.length}`);
+    }
+    if (status && status !== 'all') {
+      params.push(status);
+      filters.push(`b.status = $${params.length}`);
+    }
+    if (search) {
+      params.push(`%${search}%`);
+      const p = `$${params.length}`;
+      filters.push(`(u.username ILIKE ${p} OR COALESCE(u.phone,'') ILIKE ${p} OR b.selection ILIKE ${p})`);
+    }
+
+    const whereClause = filters.length ? `WHERE ${filters.join(' AND ')}` : '';
+
+    const [rowsRes, countRes] = await Promise.all([
+      query(
+        `SELECT b.id, b.user_id, b.round_id, b.game_type, b.selection,
+                b.stake, b.payout, b.status, b.created_at,
+                u.username, u.phone,
+                r.result_data
+           FROM bets b
+           JOIN users u ON u.id = b.user_id
+           LEFT JOIN game_rounds r ON r.id = b.round_id
+          ${whereClause}
+          ORDER BY b.created_at DESC
+          LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
+        [...params, limit, offset]
+      ),
+      query(
+        `SELECT COUNT(*)::int AS total
+           FROM bets b
+           JOIN users u ON u.id = b.user_id
+          ${whereClause}`,
+        params
+      ),
+    ]);
+
+    return res.json({
+      bets: rowsRes.rows.map((row) => ({
+        id: row.id,
+        user_id: row.user_id,
+        username: row.username,
+        phone: row.phone,
+        round_id: row.round_id,
+        round_code: row.result_data?.roundCode || String(row.round_id || '').slice(0, 8),
+        game_type: row.game_type,
+        game_name: GAME_TITLE_MAP.get(row.game_type) || row.game_type,
+        selection: row.selection,
+        stake: roundMoney(row.stake),
+        payout: roundMoney(row.payout),
+        status: row.status,
+        created_at: row.created_at,
+      })),
+      total: countRes.rows[0]?.total || 0,
+    });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+// ---------------------------------------------------------------------------
+// Manual UPI / QR Payment Settings, Deposit Requests & Withdrawal Requests
+// (Protected by router.use(authenticate, requireRole('admin')) above)
+// ---------------------------------------------------------------------------
+router.get('/payments/settings', async (_req, res, next) => {
+  try {
+    const settings = await getPaymentSettings();
+    return res.json({ settings });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+router.patch('/payments/settings', async (req, res, next) => {
+  try {
+    const current = await getPaymentSettings();
+    const upiId = req.body?.upi_id !== undefined ? String(req.body.upi_id).trim() : current.upi_id;
+    const upiName =
+      req.body?.upi_name !== undefined ? String(req.body.upi_name).trim() : current.upi_name;
+    const qrImageUrl =
+      req.body?.qr_image_url !== undefined
+        ? String(req.body.qr_image_url || '').trim()
+        : current.qr_image_url;
+    const minDeposit = roundMoney(req.body?.min_deposit ?? current.min_deposit);
+    const maxDeposit = roundMoney(req.body?.max_deposit ?? current.max_deposit);
+    const minWithdrawal = roundMoney(req.body?.min_withdrawal ?? current.min_withdrawal);
+    const maxWithdrawal = roundMoney(req.body?.max_withdrawal ?? current.max_withdrawal);
+    const instructions =
+      req.body?.instructions !== undefined
+        ? String(req.body.instructions).trim().slice(0, 500)
+        : current.instructions;
+
+    if (!upiId) throw createHttpError(400, 'Platform UPI ID is required.');
+    if (qrImageUrl && !isSafeImageSource(qrImageUrl)) {
+      throw createHttpError(
+        400,
+        'QR image must be an http(s) URL or PNG/JPG/WEBP base64 image under 1.2 MB.'
+      );
+    }
+    if (minDeposit <= 0 || maxDeposit < minDeposit) {
+      throw createHttpError(400, 'Invalid deposit min/max limits.');
+    }
+    if (minWithdrawal <= 0 || maxWithdrawal < minWithdrawal) {
+      throw createHttpError(400, 'Invalid withdrawal min/max limits.');
+    }
+
+    const upRes = await query(
+      `INSERT INTO payment_settings
+         (id, upi_id, upi_name, qr_image_url, min_deposit, max_deposit, min_withdrawal, max_withdrawal, instructions, updated_at)
+       VALUES (1, $1, $2, $3, $4, $5, $6, $7, $8, NOW())
+       ON CONFLICT (id) DO UPDATE SET
+         upi_id = EXCLUDED.upi_id,
+         upi_name = EXCLUDED.upi_name,
+         qr_image_url = EXCLUDED.qr_image_url,
+         min_deposit = EXCLUDED.min_deposit,
+         max_deposit = EXCLUDED.max_deposit,
+         min_withdrawal = EXCLUDED.min_withdrawal,
+         max_withdrawal = EXCLUDED.max_withdrawal,
+         instructions = EXCLUDED.instructions,
+         updated_at = NOW()
+       RETURNING *`,
+      [
+        upiId,
+        upiName || 'PlayZone',
+        qrImageUrl || null,
+        minDeposit.toFixed(2),
+        maxDeposit.toFixed(2),
+        minWithdrawal.toFixed(2),
+        maxWithdrawal.toFixed(2),
+        instructions,
+      ]
+    );
+
+    return res.json({
+      success: true,
+      message: 'Payment settings saved.',
+      settings: formatPaymentSettings(upRes.rows[0]),
+    });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+router.get('/payments/deposits', async (req, res, next) => {
+  try {
+    const status = String(req.query.status || 'pending').toLowerCase();
+    const params = [];
+    let where = '';
+    if (['pending', 'approved', 'rejected'].includes(status)) {
+      params.push(status);
+      where = `WHERE d.status = $1`;
+    }
+
+    const rowsRes = await query(
+      `SELECT d.id, d.user_id, d.amount, d.utr, d.note, d.screenshot_url,
+              d.status, d.admin_note, d.reviewed_at, d.created_at,
+              u.username, u.phone, u.email
+         FROM deposit_requests d
+         JOIN users u ON u.id = d.user_id
+        ${where}
+        ORDER BY d.created_at DESC
+        LIMIT 100`,
+      params
+    );
+
+    return res.json({
+      deposits: rowsRes.rows.map((r) => ({ ...r, amount: Number(r.amount) })),
+    });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+router.post('/payments/deposits/:id/review', async (req, res, next) => {
+  try {
+    const id = req.params.id;
+    const decision = String(req.body?.decision || '').toLowerCase();
+    const adminNote = req.body?.adminNote ? String(req.body.adminNote).trim().slice(0, 300) : null;
+
+    if (decision !== 'approve' && decision !== 'reject') {
+      throw createHttpError(400, 'Decision must be approve or reject.');
+    }
+
+    const outcome = await withTransaction(async (client) => {
+      const depRes = await client.query(
+        `SELECT * FROM deposit_requests WHERE id = $1 FOR UPDATE`,
+        [id]
+      );
+      const dep = depRes.rows[0];
+      if (!dep) throw createHttpError(404, 'Deposit request not found.');
+      if (dep.status !== 'pending') {
+        throw createHttpError(409, `Deposit request is already ${dep.status}.`);
+      }
+
+      const amount = roundMoney(dep.amount);
+      let balance = null;
+      let transaction = null;
+
+      if (decision === 'approve') {
+        const creditRes = await executeAtomicWalletTransaction({
+          userId: dep.user_id,
+          type: 'deposit',
+          amountDelta: amount,
+          referenceId: `dep-req-${dep.id}`,
+          status: 'completed',
+          client,
+        });
+        balance = creditRes.balance;
+        transaction = creditRes.transaction;
+      }
+
+      const nextStatus = decision === 'approve' ? 'approved' : 'rejected';
+      const updRes = await client.query(
+        `UPDATE deposit_requests
+            SET status = $1,
+                admin_note = $2,
+                reviewed_by = $3,
+                reviewed_at = NOW()
+          WHERE id = $4
+          RETURNING *`,
+        [nextStatus, adminNote, req.user.id, dep.id]
+      );
+
+      return {
+        userId: dep.user_id,
+        deposit: { ...updRes.rows[0], amount },
+        balance,
+        transaction,
+      };
+    });
+
+    const io = req.app.get('io');
+    if (io && outcome.balance !== null) {
+      io.to(`user:${outcome.userId}`).emit('wallet:update', {
+        balance: outcome.balance,
+        transaction: outcome.transaction,
+      });
+    }
+
+    return res.json({ success: true, ...outcome });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+router.get('/payments/withdrawals', async (req, res, next) => {
+  try {
+    const status = String(req.query.status || 'pending').toLowerCase();
+    const params = [];
+    let where = '';
+    if (['pending', 'paid', 'rejected'].includes(status)) {
+      params.push(status);
+      where = `WHERE w.status = $1`;
+    }
+
+    const rowsRes = await query(
+      `SELECT w.id, w.user_id, w.amount, w.payout_method, w.upi_id,
+              w.account_holder, w.account_number, w.ifsc_code,
+              w.status, w.admin_note, w.reviewed_at, w.created_at,
+              u.username, u.phone, u.email
+         FROM withdrawal_requests w
+         JOIN users u ON u.id = w.user_id
+        ${where}
+        ORDER BY w.created_at DESC
+        LIMIT 100`,
+      params
+    );
+
+    return res.json({
+      withdrawals: rowsRes.rows.map((r) => ({ ...r, amount: Number(r.amount) })),
+    });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+router.post('/payments/withdrawals/:id/review', async (req, res, next) => {
+  try {
+    const id = req.params.id;
+    const decision = String(req.body?.decision || '').toLowerCase();
+    const adminNote = req.body?.adminNote ? String(req.body.adminNote).trim().slice(0, 300) : null;
+
+    if (decision !== 'paid' && decision !== 'reject') {
+      throw createHttpError(400, 'Decision must be paid or reject.');
+    }
+
+    const outcome = await withTransaction(async (client) => {
+      const wdRes = await client.query(
+        `SELECT * FROM withdrawal_requests WHERE id = $1 FOR UPDATE`,
+        [id]
+      );
+      const wd = wdRes.rows[0];
+      if (!wd) throw createHttpError(404, 'Withdrawal request not found.');
+      if (wd.status !== 'pending') {
+        throw createHttpError(409, `Withdrawal request is already ${wd.status}.`);
+      }
+
+      const amount = roundMoney(wd.amount);
+      let balance = null;
+      let transaction = null;
+
+      if (decision === 'paid') {
+        await client.query(
+          `UPDATE transactions SET status = 'completed' WHERE reference_id = $1`,
+          [`wd-req-${wd.id}`]
+        );
+      } else {
+        await client.query(
+          `UPDATE transactions SET status = 'reversed' WHERE reference_id = $1`,
+          [`wd-req-${wd.id}`]
+        );
+        const refundRes = await executeAtomicWalletTransaction({
+          userId: wd.user_id,
+          type: 'refund',
+          amountDelta: amount,
+          referenceId: `wd-refund-${wd.id}`,
+          status: 'completed',
+          client,
+        });
+        balance = refundRes.balance;
+        transaction = refundRes.transaction;
+      }
+
+      const updRes = await client.query(
+        `UPDATE withdrawal_requests
+            SET status = $1,
+                admin_note = $2,
+                reviewed_by = $3,
+                reviewed_at = NOW()
+          WHERE id = $4
+          RETURNING *`,
+        [decision, adminNote, req.user.id, wd.id]
+      );
+
+      return {
+        userId: wd.user_id,
+        withdrawal: { ...updRes.rows[0], amount },
+        balance,
+        transaction,
+      };
+    });
+
+    const io = req.app.get('io');
+    if (io && outcome.balance !== null) {
+      io.to(`user:${outcome.userId}`).emit('wallet:update', {
+        balance: outcome.balance,
+        transaction: outcome.transaction,
+      });
+    }
+
+    return res.json({ success: true, ...outcome });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+module.exports = router;

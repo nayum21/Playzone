@@ -1,0 +1,187 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import { Loader2, Dices } from 'lucide-react';
+import { formatMoney, playApi, playTone } from '../../api/client';
+import GameShell, { StakeControl } from './GameShell';
+
+const PICK_OPTIONS = [
+  { id: 'down', label: '7 Down', sub: '2 – 6', mult: 2 },
+  { id: 'seven', label: 'Lucky 7', sub: 'Exact 7', mult: 5 },
+  { id: 'up', label: '7 Up', sub: '8 – 12', mult: 2 },
+];
+
+export default function SevenUpDownGame({
+  balance,
+  onBack,
+  onBalanceChange,
+  onNotify,
+  soundEnabled,
+}) {
+  const [selection, setSelection] = useState('up');
+  const [stake, setStake] = useState('50');
+  const [rolling, setRolling] = useState(false);
+  const [lastOutcome, setLastOutcome] = useState(null);
+  const [history, setHistory] = useState([]);
+
+  const loadHistory = useCallback(async () => {
+    try {
+      const data = await playApi.getHistory('seven_up_down', 12);
+      setHistory(data.history || []);
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  useEffect(() => {
+    loadHistory();
+  }, [loadHistory]);
+
+  const activePick = PICK_OPTIONS.find((p) => p.id === selection) || PICK_OPTIONS[0];
+
+  async function handleRoll() {
+    const amount = Number(stake);
+    if (!amount || amount <= 0) {
+      onNotify('Enter a valid stake.', 'error');
+      return;
+    }
+    if (amount > balance) {
+      onNotify('Insufficient wallet balance.', 'error');
+      return;
+    }
+
+    setRolling(true);
+    try {
+      const data = await playApi.sevenUpDown({ selection, stake: amount });
+      await new Promise((r) => setTimeout(r, 400));
+      setLastOutcome(data.outcome);
+      onBalanceChange(data.balance);
+      loadHistory();
+      if (data.outcome.won) {
+        playTone('win', soundEnabled);
+        onNotify(
+          `Rolled ${data.outcome.total}! Won +${formatMoney(data.outcome.payout)}`,
+          'success'
+        );
+      } else {
+        playTone('click', soundEnabled);
+        onNotify(`Rolled ${data.outcome.total} (${data.outcome.bucket.toUpperCase()}).`, 'info');
+      }
+    } catch (err) {
+      onNotify(err.message, 'error');
+    } finally {
+      setRolling(false);
+    }
+  }
+
+  return (
+    <GameShell
+      title="7 Up 7 Down"
+      subtitle="Roll two dice — Under 7 (2×), Lucky 7 (5×), or Over 7 (2×)"
+      balance={balance}
+      onBack={onBack}
+      history={history}
+      renderHistoryRow={(item) => (
+        <div
+          key={item.id}
+          className="flex items-center justify-between rounded-xl border border-white/[0.06] bg-white/[0.025] px-3 py-2 text-xs"
+        >
+          <div className="flex items-center gap-2">
+            <span className="rounded-md bg-white/[0.08] px-2 py-0.5 font-mono text-[10px] font-bold text-white">
+              {item.result_data?.die1}+{item.result_data?.die2}={item.result_data?.total}
+            </span>
+            <span className="uppercase text-slate-400">{item.selection}</span>
+          </div>
+          <span
+            className={`font-mono font-bold ${
+              item.status === 'won' ? 'text-emerald-300' : 'text-rose-300'
+            }`}
+          >
+            {item.status === 'won' ? `+${formatMoney(item.payout)}` : `-${formatMoney(item.stake)}`}
+          </span>
+        </div>
+      )}
+    >
+      <section className="glass-card rounded-3xl border-emerald-500/20 p-5 sm:p-6">
+        {/* Twin Dice Display */}
+        <div className="flex flex-col items-center justify-center rounded-2xl border border-white/[0.07] bg-[#0B0E14]/65 py-6">
+          <div className="flex items-center gap-4">
+            <div
+              className={`flex h-20 w-20 items-center justify-center rounded-2xl border-2 border-emerald-400/40 bg-gradient-to-br from-white to-slate-200 font-mono text-4xl font-extrabold text-[#0B0E14] shadow-xl ${
+                rolling ? 'animate-bounce' : ''
+              }`}
+            >
+              {rolling ? '?' : lastOutcome?.die1 ?? 3}
+            </div>
+            <span className="font-mono text-2xl font-extrabold text-emerald-400">+</span>
+            <div
+              className={`flex h-20 w-20 items-center justify-center rounded-2xl border-2 border-emerald-400/40 bg-gradient-to-br from-white to-slate-200 font-mono text-4xl font-extrabold text-[#0B0E14] shadow-xl ${
+                rolling ? 'animate-bounce' : ''
+              }`}
+            >
+              {rolling ? '?' : lastOutcome?.die2 ?? 4}
+            </div>
+          </div>
+
+          <div className="mt-4 flex items-center gap-2 font-mono text-sm font-bold">
+            <span className="text-slate-400">Total:</span>
+            <span className="text-xl font-extrabold text-white">
+              {rolling ? '—' : lastOutcome?.total ?? 7}
+            </span>
+            {lastOutcome && !rolling && (
+              <span
+                className={`rounded-lg px-2.5 py-0.5 text-xs font-extrabold uppercase ${
+                  lastOutcome.won
+                    ? 'bg-emerald-500/20 text-emerald-300'
+                    : 'bg-rose-500/20 text-rose-300'
+                }`}
+              >
+                {lastOutcome.won ? `Won +${formatMoney(lastOutcome.payout)}` : lastOutcome.bucket}
+              </span>
+            )}
+          </div>
+        </div>
+
+        {/* Picker */}
+        <div className="mt-4 grid grid-cols-3 gap-2.5">
+          {PICK_OPTIONS.map((opt) => {
+            const active = selection === opt.id;
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                disabled={rolling}
+                onClick={() => setSelection(opt.id)}
+                className={`flex flex-col items-center justify-center rounded-2xl px-2 py-3.5 transition active:scale-95 ${
+                  active
+                    ? opt.id === 'seven'
+                      ? 'bg-amber-400 text-[#1D1303] ring-2 ring-amber-200'
+                      : 'bg-emerald-500 text-[#06120D] ring-2 ring-emerald-200'
+                    : 'border border-white/10 bg-white/[0.04] text-slate-200 hover:bg-white/[0.08]'
+                }`}
+              >
+                <span className="text-xs font-extrabold sm:text-sm">{opt.label}</span>
+                <span className="mt-0.5 font-mono text-[11px] font-bold opacity-85">{opt.mult}×</span>
+                <span className="text-[10px] opacity-75">{opt.sub}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="mt-5">
+          <StakeControl value={stake} onChange={setStake} balance={balance} disabled={rolling} />
+        </div>
+
+        <button
+          type="button"
+          disabled={rolling}
+          onClick={handleRoll}
+          className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-400 py-3.5 text-sm font-extrabold text-[#06120D] shadow-emerald transition hover:brightness-110 active:scale-[0.99] disabled:opacity-60"
+        >
+          {rolling ? <Loader2 className="h-4 w-4 animate-spin" /> : <Dices className="h-4 w-4" />}
+          {rolling
+            ? 'Rolling...'
+            : `Roll Dice • Win ${formatMoney((Number(stake) || 0) * activePick.mult)}`}
+        </button>
+      </section>
+    </GameShell>
+  );
+}

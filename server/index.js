@@ -1,0 +1,259 @@
+const path = require('path');
+const http = require('http');
+const express = require('express');
+const cors = require('cors');
+const dotenv = require('dotenv');
+const jwt = require('jsonwebtoken');
+const { Server } = require('socket.io');
+
+dotenv.config({ path: path.join(__dirname, '.env') });
+
+const { pool, query, checkConnection } = require('./config/db');
+const { apiLimiter } = require('./middleware/rateLimiter');
+const { getJwtSecret } = require('./services/otpService');
+const { createColorGameEngine } = require('./services/colorGameEngine');
+const authRoutes = require('./routes/auth');
+const walletRoutes = require('./routes/wallet');
+const gameRoutes = require('./routes/games');
+const colourRoutes = require('./routes/colour');
+const arcadeGameRoutes = require('./routes/arcadeGames');
+const userRoutes = require('./routes/user');
+const adminRoutes = require('./routes/admin');
+const paymentRoutes = require('./routes/payments');
+
+const IS_PROD = String(process.env.NODE_ENV || '').trim().toLowerCase() === 'production';
+const PORT = Number(process.env.PORT) || 5000;
+
+// Guard critical environment variables in production
+if (IS_PROD) {
+  if (!process.env.DATABASE_URL) {
+    console.error('[FATAL] DATABASE_URL must be set in production.');
+    process.exit(1);
+  }
+  if (
+    !process.env.JWT_SECRET ||
+    process.env.JWT_SECRET.length < 16 ||
+    process.env.JWT_SECRET.startsWith('dev_playzone_')
+  ) {
+    console.error('[FATAL] Replace JWT_SECRET with a strong random secret (>= 16 chars) in production.');
+    process.exit(1);
+  }
+}
+
+// Parse comma-separated FRONTEND_URL (falls back to CLIENT_ORIGIN for backward compatibility)
+// Supports exact domains and wildcard subdomains like https://*.vercel.app
+const RAW_FRONTEND_ORIGINS =
+  process.env.FRONTEND_URL ||
+  process.env.CLIENT_ORIGIN ||
+  (IS_PROD ? '' : 'http://localhost:5173,http://127.0.0.1:5173');
+const ALLOWED_ORIGINS = RAW_FRONTEND_ORIGINS.split(',')
+  .map((origin) => origin.trim().replace(/\/$/, ''))
+  .filter(Boolean);
+
+function isOriginAllowed(origin) {
+  // Allow same-origin / non-browser requests (curl, health checks, server-to-server)
+  if (!origin) return true;
+  if (!IS_PROD) {
+    // Allow any localhost / 127.0.0.1 / private LAN port in local development
+    if (/^https?:\/\/(localhost|127\.0\.0\.1|192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+)(:\d+)?$/i.test(origin)) {
+      return true;
+    }
+    if (ALLOWED_ORIGINS.length === 0) return true;
+  }
+  if (ALLOWED_ORIGINS.includes('*')) return true;
+
+  const cleanOrigin = origin.replace(/\/$/, '');
+  return ALLOWED_ORIGINS.some((pattern) => {
+    if (pattern === cleanOrigin) return true;
+    if (pattern.includes('*.')) {
+      const escaped = pattern
+        .replace(/[.+?^${}()|[\]\\]/g, '\\$&')
+        .replace('\\*\\.', '([a-zA-Z0-9-]+\\.)+');
+      return new RegExp(`^${escaped}$`).test(cleanOrigin);
+    }
+    return false;
+  });
+}
+
+function corsOriginValidator(origin, callback) {
+  if (isOriginAllowed(origin)) {
+    return callback(null, true);
+  }
+  return callback(new Error(`CORS blocked for origin: ${origin}`));
+}
+
+const app = express();
+const server = http.createServer(app);
+const io = new Server(server, {
+  cors: {
+    origin: corsOriginValidator,
+    methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE', 'OPTIONS'],
+    credentials: true,
+  },
+});
+
+const colorGameEngine = createColorGameEngine(io);
+app.set('io', io);
+app.set('colorGameEngine', colorGameEngine);
+
+// Baseline security & parsing middleware
+app.disable('x-powered-by');
+app.set('trust proxy', 1);
+app.use(
+  cors({
+    origin: corsOriginValidator,
+    methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization'],
+    credentials: true,
+  })
+);
+app.use(express.json({ limit: '2mb' }));
+app.use('/api', apiLimiter);
+
+// Health check
+app.get('/api/health', async (_req, res) => {
+  let dbStatus = 'disconnected';
+  try {
+    await checkConnection();
+    dbStatus = 'connected';
+  } catch {
+    dbStatus = 'disconnected';
+  }
+  return res.json({
+    status: 'ok',
+    service: 'PlayZone API',
+    database: dbStatus,
+    env: process.env.NODE_ENV || 'development',
+    demoTopupEnabled: process.env.ENABLE_DEMO_TOPUP === 'true',
+    timestamp: new Date().toISOString(),
+  });
+});
+
+// Routes
+app.use('/api/auth', authRoutes);
+app.use('/api/wallet', walletRoutes);
+app.use('/api/payments', paymentRoutes);
+app.use('/api/colour', colourRoutes);
+app.use('/api/play', arcadeGameRoutes);
+app.use('/api/user', userRoutes);
+app.use('/api/admin', adminRoutes);
+app.use('/api/games', gameRoutes);
+
+// 404 handler for unknown API routes
+app.use('/api/*', (_req, res) => {
+  res.status(404).json({ error: 'API endpoint not found.' });
+});
+
+// Centralized error handler
+app.use((err, _req, res, _next) => {
+  const status = err.status || 500;
+  if (status >= 500) {
+    console.error('[API Error]', err);
+  }
+  const payload = {
+    error:
+      status >= 500 && process.env.NODE_ENV === 'production'
+        ? 'Internal server error.'
+        : err.message || 'Request failed.',
+  };
+  if (typeof err.attemptsRemaining === 'number') {
+    payload.attemptsRemaining = err.attemptsRemaining;
+  }
+  res.status(status).json(payload);
+});
+
+// Socket.io optional JWT auth (public lobby ticks work; user-specific wallet room requires valid JWT)
+io.use(async (socket, next) => {
+  const token = socket.handshake.auth?.token;
+  if (!token) {
+    return next();
+  }
+  try {
+    const decoded = jwt.verify(token, getJwtSecret());
+    const userRes = await query(
+      `SELECT id, role, username, is_banned FROM users WHERE id = $1`,
+      [decoded.sub]
+    );
+    const user = userRes.rows[0];
+    if (!user || user.is_banned) {
+      socket.user = null;
+      return next();
+    }
+    socket.user = { id: user.id, role: user.role, username: user.username };
+  } catch {
+    // Reject invalid auth silently by not joining user/admin rooms
+    socket.user = null;
+  }
+  return next();
+});
+
+io.on('connection', (socket) => {
+  const snapshot = colorGameEngine.getPublicSnapshot();
+  socket.emit('roundId', {
+    roundId: snapshot.roundId,
+    roundCode: snapshot.roundCode,
+    status: snapshot.status,
+    secondsLeft: snapshot.secondsLeft,
+    locked: snapshot.locked,
+    dbConnected: snapshot.dbConnected,
+  });
+  socket.emit('timer', {
+    secondsLeft: snapshot.secondsLeft,
+    roundId: snapshot.roundId,
+    roundCode: snapshot.roundCode,
+    status: snapshot.status,
+    locked: snapshot.locked,
+    onlinePlayers: snapshot.onlinePlayers,
+  });
+  socket.emit('color:state', snapshot);
+
+  if (socket.user?.id) {
+    socket.join(`user:${socket.user.id}`);
+    if (socket.user.role === 'admin') {
+      socket.join('admin');
+      colorGameEngine
+        .getAdminSnapshot()
+        .then((adminSnap) => socket.emit('admin:colour_update', adminSnap))
+        .catch(() => {});
+    }
+  }
+
+  socket.on('disconnect', () => {
+    // Automatic room cleanup handled by Socket.io
+  });
+});
+
+async function bootstrap() {
+  try {
+    const dbInfo = await checkConnection();
+    console.log(`[DB] Connected to PostgreSQL (${dbInfo.server_time.toISOString()})`);
+  } catch (err) {
+    console.warn(
+      `[DB] PostgreSQL connection failed (${err.message}). Make sure Postgres is running and run server/schema.sql.`
+    );
+  }
+
+  await colorGameEngine.start();
+
+  server.listen(PORT, () => {
+    console.log(`PlayZone server running on http://localhost:${PORT} [${process.env.NODE_ENV || 'development'}]`);
+  });
+}
+
+function shutdown(signal) {
+  console.log(`\nReceived ${signal}. Shutting down gracefully...`);
+  colorGameEngine.stop();
+  server.close(async () => {
+    try {
+      await pool.end();
+    } catch {
+      // ignore close errors
+    }
+    process.exit(0);
+  });
+}
+
+process.on('SIGINT', () => shutdown('SIGINT'));
+process.on('SIGTERM', () => shutdown('SIGTERM'));
+
+bootstrap();

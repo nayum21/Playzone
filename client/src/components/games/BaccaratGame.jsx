@@ -1,0 +1,205 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import { Layers, Loader2 } from 'lucide-react';
+import { formatMoney, playApi, playTone } from '../../api/client';
+import GameShell, { StakeControl } from './GameShell';
+import PlayingCard from './PlayingCard';
+
+const SIDES = [
+  { id: 'player', label: 'Player', mult: 2, active: 'bg-sky-500 text-white ring-2 ring-sky-200' },
+  { id: 'tie', label: 'Tie', mult: 9, active: 'bg-emerald-500 text-[#06120D] ring-2 ring-emerald-200' },
+  { id: 'banker', label: 'Banker', mult: 1.95, active: 'bg-rose-500 text-white ring-2 ring-rose-200' },
+];
+
+export default function BaccaratGame({
+  balance,
+  onBack,
+  onBalanceChange,
+  onNotify,
+  soundEnabled,
+}) {
+  const [selection, setSelection] = useState('player');
+  const [stake, setStake] = useState('50');
+  const [dealing, setDealing] = useState(false);
+  const [lastOutcome, setLastOutcome] = useState(null);
+  const [history, setHistory] = useState([]);
+
+  const activeSide = SIDES.find((s) => s.id === selection) || SIDES[0];
+
+  const loadHistory = useCallback(async () => {
+    try {
+      const res = await playApi.getHistory('baccarat', 12);
+      setHistory(res.history || []);
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  useEffect(() => {
+    loadHistory();
+  }, [loadHistory]);
+
+  async function handleDeal() {
+    const amount = Number(stake);
+    if (!amount || amount <= 0) return onNotify('Enter a valid stake.', 'error');
+    if (amount > balance) return onNotify('Insufficient wallet balance.', 'error');
+
+    setDealing(true);
+    try {
+      const res = await playApi.baccarat({ selection, stake: amount });
+      await new Promise((r) => setTimeout(r, 420));
+      setLastOutcome(res.outcome);
+      onBalanceChange(res.balance);
+      loadHistory();
+
+      if (res.outcome.won) {
+        playTone('win', soundEnabled);
+        onNotify(`${res.outcome.winner.toUpperCase()} wins! +${formatMoney(res.outcome.payout)}`, 'success');
+      } else if (res.outcome.status === 'refunded') {
+        playTone('coin', soundEnabled);
+        onNotify('Tie — Player/Banker stake refunded.', 'info');
+      } else {
+        playTone('click', soundEnabled);
+        onNotify(`${res.outcome.winner.toUpperCase()} wins (${res.outcome.playerTotal} vs ${res.outcome.bankerTotal}).`, 'info');
+      }
+    } catch (err) {
+      onNotify(err.message, 'error');
+    } finally {
+      setDealing(false);
+    }
+  }
+
+  return (
+    <GameShell
+      title="Baccarat"
+      subtitle="Punto Banco 2–3 card rules • Player 2× • Banker 1.95× • Tie 9×"
+      balance={balance}
+      onBack={onBack}
+      history={history}
+      renderHistoryRow={(item) => (
+        <div
+          key={item.id}
+          className="flex items-center justify-between rounded-xl border border-white/[0.06] bg-white/[0.025] px-3 py-2 text-xs"
+        >
+          <div className="flex items-center gap-2">
+            <span className="rounded-md bg-white/[0.08] px-2 py-0.5 font-mono text-[10px] font-bold uppercase text-white">
+              P:{item.result_data?.playerTotal ?? 0} vs B:{item.result_data?.bankerTotal ?? 0}
+            </span>
+            <span className="capitalize text-slate-400">
+              {item.result_data?.winner} (pick: {item.selection})
+            </span>
+          </div>
+          <span
+            className={`font-mono font-bold ${
+              item.status === 'won'
+                ? 'text-emerald-300'
+                : item.status === 'refunded'
+                  ? 'text-sky-300'
+                  : 'text-rose-300'
+            }`}
+          >
+            {item.status === 'won'
+              ? `+${formatMoney(item.payout)}`
+              : item.status === 'refunded'
+                ? 'Push'
+                : `-${formatMoney(item.stake)}`}
+          </span>
+        </div>
+      )}
+    >
+      <section className="glass-card space-y-5 rounded-3xl border-emerald-500/20 p-5 sm:p-6">
+        <div className="grid grid-cols-1 gap-4 rounded-2xl border border-white/[0.07] bg-gradient-to-br from-sky-500/10 via-[#0B0E14] to-rose-500/10 p-4 sm:grid-cols-2">
+          {/* Player */}
+          <div className="flex flex-col items-center">
+            <div className="mb-2 flex items-center gap-2 text-xs font-extrabold uppercase text-sky-300">
+              <span>Player</span>
+              {lastOutcome && !dealing && (
+                <span className="rounded bg-sky-500/20 px-2 py-0.5 font-mono text-white">
+                  {lastOutcome.playerTotal}
+                </span>
+              )}
+            </div>
+            <div className="flex items-center gap-2">
+              {(dealing || !lastOutcome ? [null, null] : lastOutcome.playerCards).map((c, i) => (
+                <PlayingCard
+                  key={i}
+                  size="md"
+                  faceDown={dealing || !c}
+                  card={c}
+                  highlight={
+                    !lastOutcome || dealing
+                      ? 'none'
+                      : lastOutcome.winner === 'player'
+                        ? 'win'
+                        : 'none'
+                  }
+                />
+              ))}
+            </div>
+          </div>
+
+          {/* Banker */}
+          <div className="flex flex-col items-center">
+            <div className="mb-2 flex items-center gap-2 text-xs font-extrabold uppercase text-rose-300">
+              <span>Banker</span>
+              {lastOutcome && !dealing && (
+                <span className="rounded bg-rose-500/20 px-2 py-0.5 font-mono text-white">
+                  {lastOutcome.bankerTotal}
+                </span>
+              )}
+            </div>
+            <div className="flex items-center gap-2">
+              {(dealing || !lastOutcome ? [null, null] : lastOutcome.bankerCards).map((c, i) => (
+                <PlayingCard
+                  key={i}
+                  size="md"
+                  faceDown={dealing || !c}
+                  card={c}
+                  highlight={
+                    !lastOutcome || dealing
+                      ? 'none'
+                      : lastOutcome.winner === 'banker'
+                        ? 'win'
+                        : 'none'
+                  }
+                />
+              ))}
+            </div>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-3 gap-2.5">
+          {SIDES.map((s) => (
+            <button
+              key={s.id}
+              type="button"
+              disabled={dealing}
+              onClick={() => setSelection(s.id)}
+              className={`flex flex-col items-center justify-center rounded-2xl py-3.5 transition active:scale-95 ${
+                selection === s.id
+                  ? s.active
+                  : 'border border-white/10 bg-white/[0.04] text-slate-200 hover:bg-white/[0.08]'
+              }`}
+            >
+              <span className="text-sm font-extrabold">{s.label}</span>
+              <span className="mt-0.5 font-mono text-xs font-bold opacity-90">{s.mult}×</span>
+            </button>
+          ))}
+        </div>
+
+        <StakeControl value={stake} onChange={setStake} balance={balance} disabled={dealing} />
+
+        <button
+          type="button"
+          disabled={dealing}
+          onClick={handleDeal}
+          className="inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-400 py-3.5 text-sm font-extrabold text-[#06120D] shadow-emerald disabled:opacity-60"
+        >
+          {dealing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Layers className="h-4 w-4" />}
+          {dealing
+            ? 'Dealing...'
+            : `Bet ${activeSide.label.toUpperCase()} • Win ${formatMoney((Number(stake) || 0) * activeSide.mult)}`}
+        </button>
+      </section>
+    </GameShell>
+  );
+}
