@@ -40,35 +40,41 @@ if (IS_PROD) {
   }
 }
 
-// Parse comma-separated FRONTEND_URL (falls back to CLIENT_ORIGIN for backward compatibility)
+// Always allow the deployed Vercel frontend and local Vite dev origin,
+// plus any comma-separated origins from FRONTEND_URL / CLIENT_ORIGIN.
 // Supports exact domains and wildcard subdomains like https://*.vercel.app
-const RAW_FRONTEND_ORIGINS =
-  process.env.FRONTEND_URL ||
-  process.env.CLIENT_ORIGIN ||
-  (IS_PROD ? '' : 'http://localhost:5173,http://127.0.0.1:5173');
-const ALLOWED_ORIGINS = RAW_FRONTEND_ORIGINS.split(',')
-  .map((origin) => origin.trim().replace(/\/$/, ''))
+const DEFAULT_ALLOWED_ORIGINS = [
+  'https://playzone-xi-nine.vercel.app',
+  'http://localhost:5173',
+];
+const ENV_ALLOWED_ORIGINS = [process.env.FRONTEND_URL, process.env.CLIENT_ORIGIN]
+  .filter(Boolean)
+  .flatMap((value) => String(value).split(','))
+  .map((origin) => origin.trim().replace(/^['"]|['"]$/g, '').replace(/\/$/, ''))
   .filter(Boolean);
+const ALLOWED_ORIGINS = Array.from(
+  new Set([...DEFAULT_ALLOWED_ORIGINS, ...ENV_ALLOWED_ORIGINS])
+);
 
 function isOriginAllowed(origin) {
   // Allow same-origin / non-browser requests (curl, health checks, server-to-server)
   if (!origin) return true;
+  const cleanOrigin = origin.trim().replace(/\/$/, '');
   if (!IS_PROD) {
     // Allow any localhost / 127.0.0.1 / private LAN port in local development
-    if (/^https?:\/\/(localhost|127\.0\.0\.1|192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+)(:\d+)?$/i.test(origin)) {
+    if (/^https?:\/\/(localhost|127\.0\.0\.1|192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+)(:\d+)?$/i.test(cleanOrigin)) {
       return true;
     }
     if (ALLOWED_ORIGINS.length === 0) return true;
   }
   if (ALLOWED_ORIGINS.includes('*')) return true;
 
-  const cleanOrigin = origin.replace(/\/$/, '');
   return ALLOWED_ORIGINS.some((pattern) => {
     if (pattern === cleanOrigin) return true;
     if (pattern.includes('*.')) {
       const escaped = pattern
         .replace(/[.+?^${}()|[\]\\]/g, '\\$&')
-        .replace('\\*\\.', '([a-zA-Z0-9-]+\\.)+');
+        .replace(/\*\\\./g, '([a-zA-Z0-9-]+\\.)+');
       return new RegExp(`^${escaped}$`).test(cleanOrigin);
     }
     return false;
@@ -82,14 +88,18 @@ function corsOriginValidator(origin, callback) {
   return callback(new Error(`CORS blocked for origin: ${origin}`));
 }
 
+const corsOptions = {
+  origin: corsOriginValidator,
+  methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization'],
+  credentials: true,
+  optionsSuccessStatus: 204,
+};
+
 const app = express();
 const server = http.createServer(app);
 const io = new Server(server, {
-  cors: {
-    origin: corsOriginValidator,
-    methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE', 'OPTIONS'],
-    credentials: true,
-  },
+  cors: corsOptions,
 });
 
 const colorGameEngine = createColorGameEngine(io);
@@ -99,14 +109,8 @@ app.set('colorGameEngine', colorGameEngine);
 // Baseline security & parsing middleware
 app.disable('x-powered-by');
 app.set('trust proxy', 1);
-app.use(
-  cors({
-    origin: corsOriginValidator,
-    methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization'],
-    credentials: true,
-  })
-);
+app.use(cors(corsOptions));
+app.options('*', cors(corsOptions));
 app.use(express.json({ limit: '2mb' }));
 app.use('/api', apiLimiter);
 
