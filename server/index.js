@@ -1,3 +1,4 @@
+const fs = require('fs');
 const path = require('path');
 const http = require('http');
 const express = require('express');
@@ -117,9 +118,12 @@ app.use('/api', apiLimiter);
 // Health check
 app.get('/api/health', async (_req, res) => {
   let dbStatus = 'disconnected';
+  let schemaReady = false;
   try {
     await checkConnection();
     dbStatus = 'connected';
+    const schemaCheck = await query(`SELECT to_regclass('public.users') IS NOT NULL AS ready`);
+    schemaReady = Boolean(schemaCheck.rows[0]?.ready);
   } catch {
     dbStatus = 'disconnected';
   }
@@ -127,6 +131,7 @@ app.get('/api/health', async (_req, res) => {
     status: 'ok',
     service: 'PlayZone API',
     database: dbStatus,
+    schemaReady,
     env: process.env.NODE_ENV || 'development',
     demoTopupEnabled: process.env.ENABLE_DEMO_TOPUP === 'true',
     timestamp: new Date().toISOString(),
@@ -227,13 +232,21 @@ io.on('connection', (socket) => {
   });
 });
 
+async function ensureDatabaseSchema() {
+  const schemaPath = path.join(__dirname, 'schema.sql');
+  const sql = fs.readFileSync(schemaPath, 'utf8');
+  await pool.query(sql);
+  console.log('[DB] Schema verified/initialized from schema.sql');
+}
+
 async function bootstrap() {
   try {
     const dbInfo = await checkConnection();
     console.log(`[DB] Connected to PostgreSQL (${dbInfo.server_time.toISOString()})`);
+    await ensureDatabaseSchema();
   } catch (err) {
     console.warn(
-      `[DB] PostgreSQL connection failed (${err.message}). Make sure Postgres is running and run server/schema.sql.`
+      `[DB] PostgreSQL connection/schema initialization failed (${err.message}). Make sure Postgres is running and schema.sql is valid.`
     );
   }
 
