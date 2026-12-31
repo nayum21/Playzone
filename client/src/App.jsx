@@ -70,6 +70,7 @@ export default function App() {
     isAuthenticated,
     applySession,
     logout,
+    refreshBalance,
     setLiveBalance,
     updateUser,
   } = useAuth();
@@ -220,8 +221,9 @@ export default function App() {
       if (mounted) setIsConnected(false);
     });
     socket.on('wallet:update', (payload) => {
-      if (mounted && typeof payload?.balance === 'number') {
-        setLiveBalance(payload.balance);
+      const next = Number(payload?.balance);
+      if (mounted && Number.isFinite(next)) {
+        setLiveBalance(next);
       }
     });
     const shouldPaintColorTick = () =>
@@ -287,6 +289,11 @@ export default function App() {
     });
     socket.on('color:my_result', (summary) => {
       if (!mounted) return;
+      if (summary?.balance !== undefined && summary?.balance !== null) {
+        const next = Number(summary.balance);
+        if (Number.isFinite(next)) setLiveBalance(next);
+      }
+      refreshBalance().catch(() => {});
       refreshMyBets();
       if (summary.totalPayout > 0) {
         playTone('win', soundRef.current);
@@ -302,12 +309,20 @@ export default function App() {
       }
     });
 
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        refreshBalance().catch(() => {});
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+
     return () => {
       mounted = false;
+      document.removeEventListener('visibilitychange', handleVisibility);
       socketRef.current = null;
       socket.disconnect();
     };
-  }, [isAuthenticated, token, setLiveBalance, refreshMyBets, showToast]);
+  }, [isAuthenticated, token, setLiveBalance, refreshBalance, refreshMyBets, showToast]);
 
   const handleDemoTopup = useCallback(
     async (amount = 1000) => {
@@ -333,11 +348,17 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, []);
 
-  const handleNavChange = useCallback((tab) => {
-    setActiveTab(tab);
-    setActiveGameId(null);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  }, []);
+  const handleNavChange = useCallback(
+    (tab) => {
+      setActiveTab(tab);
+      setActiveGameId(null);
+      if (tab === 'home' || tab === 'wallet' || tab === 'profile') {
+        refreshBalance().catch(() => {});
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    },
+    [refreshBalance]
+  );
 
   const handleAuthSuccess = useCallback(
     (data) => {
@@ -353,11 +374,18 @@ export default function App() {
     const gameMeta = GAMES.find((g) => g.id === activeGameId);
     if (!gameMeta) return null;
 
-    const backToLobby = () => setActiveGameId(null);
+    const backToLobby = () => {
+      setActiveGameId(null);
+      refreshBalance().catch(() => {});
+    };
+    const safeBalanceChange = (nextVal) => {
+      const numeric = Number(nextVal);
+      if (Number.isFinite(numeric)) setLiveBalance(numeric);
+    };
     const sharedProps = {
       balance,
       onBack: backToLobby,
-      onBalanceChange: setLiveBalance,
+      onBalanceChange: safeBalanceChange,
       onNotify: showToast,
       soundEnabled,
     };
@@ -382,7 +410,7 @@ export default function App() {
               setMyColorBets((prev) => prev.filter((b) => b.id !== tempId));
             }}
             onBetPlaced={(data, tempId) => {
-              if (typeof data.balance === 'number') setLiveBalance(data.balance);
+              if (Number.isFinite(Number(data?.balance))) setLiveBalance(Number(data.balance));
               if (data.bet) {
                 setMyColorBets((prev) => {
                   const replaced = prev.map((b) => (b.id === tempId ? data.bet : b));
@@ -622,6 +650,7 @@ export default function App() {
             onBalanceSync={setLiveBalance}
             onUserUpdated={updateUser}
             onNotify={showToast}
+            onAdminClick={() => navigate('/admin')}
             onLogout={() => {
               logout();
               setAuthView('login');

@@ -369,6 +369,7 @@ function createColorGameEngine(io) {
                 type: 'win',
                 amountDelta: outcome.payout,
                 referenceId: `win-bet-${bet.id}`,
+                allowBanned: true,
                 client,
               });
               summary.latestBalance = walletResult.balance;
@@ -404,9 +405,10 @@ function createColorGameEngine(io) {
         betsCount: summary.betsCount,
         totalStake: summary.totalStake,
         totalPayout: summary.totalPayout,
+        balance: summary.latestBalance,
       });
       if (summary.latestBalance !== null) {
-        io.to(room).emit('wallet:update', { balance: summary.latestBalance });
+        io.to(room).emit('wallet:update', { balance: Number(summary.latestBalance) });
       }
     }
 

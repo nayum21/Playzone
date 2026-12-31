@@ -4,6 +4,7 @@ import {
   Wallet,
   History,
   Share2,
+  Shield,
   ShieldCheck,
   Edit3,
   Check,
@@ -72,6 +73,7 @@ export default function UserPanelView({
   onBalanceSync,
   onUserUpdated,
   onNotify,
+  onAdminClick,
   onLogout,
   initialSection = 'profile',
 }) {
@@ -347,15 +349,26 @@ export default function UserPanelView({
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2">
             <div className="rounded-2xl border border-emerald-500/25 bg-emerald-500/[0.08] px-4 py-2 text-right">
               <div className="text-[10px] font-semibold uppercase tracking-wider text-emerald-300">
                 Balance
               </div>
-              <div className="font-mono text-base font-extrabold text-white sm:text-lg">
+              <div className="tabular-nums font-mono text-base font-extrabold text-white sm:text-lg">
                 {formatMoney(balance)}
               </div>
             </div>
+            {user?.role === 'admin' && onAdminClick && (
+              <button
+                type="button"
+                onClick={onAdminClick}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-[#E11D48]/40 bg-[#E11D48]/15 px-3.5 py-3 text-xs font-bold text-[#FDA4AF] transition hover:bg-[#E11D48]/25 active:scale-95"
+                title="Open Admin Panel"
+              >
+                <Shield className="h-4 w-4 text-[#F43F5E]" />
+                <span>Admin Panel</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={onLogout}
