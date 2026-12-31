@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { authApi } from '../../api/client';
 import OtpInput from './OtpInput';
+import TurnstileWidget, { getTurnstileSiteKey } from './TurnstileWidget';
 
 export default function RegisterScreen({ onSuccess, onSwitchToLogin }) {
   const [step, setStep] = useState(1); // 1: Account Details, 2: 6-digit OTP verification
@@ -48,6 +49,14 @@ export default function RegisterScreen({ onSuccess, onSwitchToLogin }) {
   const [requireOtp, setRequireOtp] = useState(true);
   const [emailOtpEnabled, setEmailOtpEnabled] = useState(false);
   const [smsOtpEnabled, setSmsOtpEnabled] = useState(false);
+  const [turnstileEnabled, setTurnstileEnabled] = useState(Boolean(getTurnstileSiteKey()));
+  const [turnstileToken, setTurnstileToken] = useState('');
+  const [turnstileReset, setTurnstileReset] = useState(0);
+
+  const resetCaptcha = () => {
+    setTurnstileToken('');
+    setTurnstileReset((n) => n + 1);
+  };
 
   useEffect(() => {
     let active = true;
@@ -63,6 +72,9 @@ export default function RegisterScreen({ onSuccess, onSwitchToLogin }) {
         }
         if (typeof cfg?.smsOtpEnabled === 'boolean') {
           setSmsOtpEnabled(cfg.smsOtpEnabled);
+        }
+        if (typeof cfg?.turnstileEnabled === 'boolean') {
+          setTurnstileEnabled(cfg.turnstileEnabled && Boolean(getTurnstileSiteKey()));
         }
       })
       .catch(() => {
@@ -116,6 +128,10 @@ export default function RegisterScreen({ onSuccess, onSwitchToLogin }) {
       setError('Password must be at least 8 characters long.');
       return;
     }
+    if (turnstileEnabled && !turnstileToken) {
+      setError('Please wait a moment for the security check to complete.');
+      return;
+    }
 
     setLoading(true);
     try {
@@ -126,6 +142,7 @@ export default function RegisterScreen({ onSuccess, onSwitchToLogin }) {
           email: email.trim().toLowerCase() || null,
           password,
           referralCode: referralCode.trim().toUpperCase() || undefined,
+          turnstileToken,
         });
         try {
           localStorage.removeItem('playzone_ref_code');
@@ -139,6 +156,7 @@ export default function RegisterScreen({ onSuccess, onSwitchToLogin }) {
       const res = await authApi.sendOtp({
         identifier: targetIdentifier,
         purpose: 'register',
+        turnstileToken,
       });
       setOtpIdentifier(res.identifier || targetIdentifier);
       setOtp('');
@@ -150,6 +168,7 @@ export default function RegisterScreen({ onSuccess, onSwitchToLogin }) {
       setError(err.message);
     } finally {
       setLoading(false);
+      resetCaptcha();
     }
   }
 
@@ -157,11 +176,16 @@ export default function RegisterScreen({ onSuccess, onSwitchToLogin }) {
     if (cooldown > 0 || !otpIdentifier) return;
     setError('');
     setInfo('');
+    if (turnstileEnabled && !turnstileToken) {
+      setError('Please wait a moment for the security check to complete.');
+      return;
+    }
     setLoading(true);
     try {
       const res = await authApi.sendOtp({
         identifier: otpIdentifier,
         purpose: 'register',
+        turnstileToken,
       });
       setCooldown(30);
       if (res.devOtp) {
@@ -172,6 +196,7 @@ export default function RegisterScreen({ onSuccess, onSwitchToLogin }) {
       setError(err.message);
     } finally {
       setLoading(false);
+      resetCaptcha();
     }
   }
 
@@ -182,6 +207,10 @@ export default function RegisterScreen({ onSuccess, onSwitchToLogin }) {
 
     if (otp.replace(/\D/g, '').length !== 6) {
       setError('Enter the full 6-digit verification code.');
+      return;
+    }
+    if (turnstileEnabled && !turnstileToken) {
+      setError('Please wait a moment for the security check to complete.');
       return;
     }
 
@@ -202,6 +231,7 @@ export default function RegisterScreen({ onSuccess, onSwitchToLogin }) {
         password,
         verificationToken: verifyRes.verificationToken,
         referralCode: referralCode.trim().toUpperCase() || undefined,
+        turnstileToken,
       });
       try {
         localStorage.removeItem('playzone_ref_code');
@@ -212,6 +242,7 @@ export default function RegisterScreen({ onSuccess, onSwitchToLogin }) {
       onSuccess(regRes);
     } catch (err) {
       setError(err.message);
+      resetCaptcha();
     } finally {
       setLoading(false);
     }
@@ -358,6 +389,12 @@ export default function RegisterScreen({ onSuccess, onSwitchToLogin }) {
                 </div>
               )}
 
+              <TurnstileWidget
+                enabled={turnstileEnabled}
+                onToken={setTurnstileToken}
+                resetSignal={turnstileReset}
+              />
+
               <button
                 type="submit"
                 disabled={loading}
@@ -458,6 +495,12 @@ export default function RegisterScreen({ onSuccess, onSwitchToLogin }) {
                   </button>
                 </div>
               )}
+
+              <TurnstileWidget
+                enabled={turnstileEnabled}
+                onToken={setTurnstileToken}
+                resetSignal={turnstileReset}
+              />
 
               <button
                 type="submit"

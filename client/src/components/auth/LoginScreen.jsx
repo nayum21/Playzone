@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { authApi } from '../../api/client';
 import OtpInput from './OtpInput';
+import TurnstileWidget, { getTurnstileSiteKey } from './TurnstileWidget';
 
 export default function LoginScreen({ onSuccess, onSwitchToRegister }) {
   const [mode, setMode] = useState('password'); // 'password' | 'otp'
@@ -30,6 +31,30 @@ export default function LoginScreen({ onSuccess, onSwitchToRegister }) {
   const [sendingOtp, setSendingOtp] = useState(false);
   const [error, setError] = useState('');
   const [info, setInfo] = useState('');
+  const [turnstileEnabled, setTurnstileEnabled] = useState(Boolean(getTurnstileSiteKey()));
+  const [turnstileToken, setTurnstileToken] = useState('');
+  const [turnstileReset, setTurnstileReset] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+    authApi
+      .getConfig()
+      .then((cfg) => {
+        if (!active) return;
+        if (typeof cfg?.turnstileEnabled === 'boolean') {
+          setTurnstileEnabled(cfg.turnstileEnabled && Boolean(getTurnstileSiteKey()));
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const resetCaptcha = () => {
+    setTurnstileToken('');
+    setTurnstileReset((n) => n + 1);
+  };
 
   useEffect(() => {
     if (cooldown <= 0) return undefined;
@@ -42,6 +67,7 @@ export default function LoginScreen({ onSuccess, onSwitchToRegister }) {
     setDevOtp('');
     setError('');
     setInfo('');
+    resetCaptcha();
   }
 
   async function handleSendOtp() {
@@ -52,9 +78,17 @@ export default function LoginScreen({ onSuccess, onSwitchToRegister }) {
       setError('Enter your registered email or phone number first.');
       return;
     }
+    if (turnstileEnabled && !turnstileToken) {
+      setError('Please wait a moment for the security check to complete.');
+      return;
+    }
     setSendingOtp(true);
     try {
-      const res = await authApi.sendOtp({ identifier: identifier.trim(), purpose: 'login' });
+      const res = await authApi.sendOtp({
+        identifier: identifier.trim(),
+        purpose: 'login',
+        turnstileToken,
+      });
       setOtpSent(true);
       setCooldown(30);
       if (res.devOtp) {
@@ -65,6 +99,7 @@ export default function LoginScreen({ onSuccess, onSwitchToRegister }) {
       setError(err.message);
     } finally {
       setSendingOtp(false);
+      resetCaptcha();
     }
   }
 
@@ -91,18 +126,23 @@ export default function LoginScreen({ onSuccess, onSwitchToRegister }) {
       setError('Enter the 6-digit OTP code.');
       return;
     }
+    if (turnstileEnabled && !turnstileToken) {
+      setError('Please wait a moment for the security check to complete.');
+      return;
+    }
 
     setLoading(true);
     try {
       const payload =
         mode === 'password'
-          ? { mode: 'password', identifier: identifier.trim(), password }
-          : { mode: 'otp', identifier: identifier.trim(), otp: otp.trim() };
+          ? { mode: 'password', identifier: identifier.trim(), password, turnstileToken }
+          : { mode: 'otp', identifier: identifier.trim(), otp: otp.trim(), turnstileToken };
 
       const data = await authApi.login(payload);
       onSuccess(data);
     } catch (err) {
       setError(err.message);
+      resetCaptcha();
     } finally {
       setLoading(false);
     }
@@ -260,6 +300,12 @@ export default function LoginScreen({ onSuccess, onSwitchToRegister }) {
                 </button>
               </div>
             )}
+
+            <TurnstileWidget
+              enabled={turnstileEnabled}
+              onToken={setTurnstileToken}
+              resetSignal={turnstileReset}
+            />
 
             <button
               type="submit"

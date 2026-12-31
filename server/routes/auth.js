@@ -24,6 +24,7 @@ const {
   authenticate,
 } = require('../middleware/auth');
 const { authLimiter, otpLimiter } = require('../middleware/rateLimiter');
+const { verifyTurnstile, isTurnstileConfigured } = require('../middleware/turnstile');
 const {
   isEmail,
   normalizeEmail,
@@ -55,6 +56,7 @@ router.get('/config', (_req, res) => {
     smsOtpEnabled: isSmsConfigured(),
     emailOtpEnabled: isEmailConfigured(),
     requireOtpForRegister: isOtpRequiredForRegister(),
+    turnstileEnabled: isTurnstileConfigured(),
   });
 });
 
@@ -75,7 +77,7 @@ async function findUserByIdentifier(identifier) {
  * POST /api/auth/send-otp
  * Body: { identifier, purpose: 'register' | 'login' | 'verify' | 'reset_password' }
  */
-router.post('/send-otp', otpLimiter, async (req, res, next) => {
+router.post('/send-otp', otpLimiter, verifyTurnstile, async (req, res, next) => {
   try {
     const rawIdentifier = req.body?.identifier;
     const purpose = String(req.body?.purpose || 'login').toLowerCase();
@@ -154,7 +156,7 @@ router.post('/verify-otp', authLimiter, async (req, res, next) => {
  * POST /api/auth/register
  * Body: { username, phone, email, password, verificationToken?, otp? }
  */
-router.post('/register', authLimiter, async (req, res, next) => {
+router.post('/register', authLimiter, verifyTurnstile, async (req, res, next) => {
   try {
     const username = String(req.body?.username || '').trim();
     const phone = normalizePhone(req.body?.phone);
@@ -295,7 +297,7 @@ router.post('/register', authLimiter, async (req, res, next) => {
  * Password mode: { mode: 'password', identifier, password }
  * OTP mode     : { mode: 'otp', identifier, otp | verificationToken }
  */
-router.post('/login', authLimiter, async (req, res, next) => {
+router.post('/login', authLimiter, verifyTurnstile, async (req, res, next) => {
   try {
     const rawIdentifier = req.body?.identifier;
     const identifier = normalizeIdentifier(rawIdentifier);
