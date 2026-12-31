@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" width="640" height="360">
+  <defs>
+  <radialGradient id="bgGlow" cx="50%" cy="48%" r="65%">
+    <stop offset="0%" stop-color="#FF2E4D" stop-opacity="0.34"/>
+    <stop offset="55%" stop-color="#220A10" stop-opacity="0.9"/>
+    <stop offset="100%" stop-color="#0A0708"/>
+  </radialGradient>
+  <radialGradient id="orangeGlow" cx="50%" cy="50%" r="50%">
+    <stop offset="0%" stop-color="#F97316" stop-opacity="0.65"/>
+    <stop offset="100%" stop-color="#F97316" stop-opacity="0"/>
+  </radialGradient>
+  <radialGradient id="redGlow" cx="50%" cy="50%" r="50%">
+    <stop offset="0%" stop-color="#FF2E4D" stop-opacity="0.75"/>
+    <stop offset="100%" stop-color="#FF2E4D" stop-opacity="0"/>
+  </radialGradient>
+  <linearGradient id="fireGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+    <stop offset="0%" stop-color="#FF2E4D"/>
+    <stop offset="55%" stop-color="#EF4444"/>
+    <stop offset="100%" stop-color="#F97316"/>
+  </linearGradient>
+  <linearGradient id="goldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+    <stop offset="0%" stop-color="#FEF08A"/>
+    <stop offset="45%" stop-color="#F59E0B"/>
+    <stop offset="100%" stop-color="#B45309"/>
+  </linearGradient>
+  <linearGradient id="obsidianGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+    <stop offset="0%" stop-color="#2B1B1F"/>
+    <stop offset="100%" stop-color="#0D080A"/>
+  </linearGradient>
+  <filter id="glow" x="-40%" y="-40%" width="180%" height="180%">
+    <feGaussianBlur stdDeviation="6" result="blur"/>
+    <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+  </filter>
+  <filter id="softBlur" x="-50%" y="-50%" width="200%" height="200%">
+    <feGaussianBlur stdDeviation="16"/>
+  </filter>
+  <pattern id="grid" width="36" height="36" patternUnits="userSpaceOnUse">
+    <path d="M 36 0 L 0 0 0 36" fill="none" stroke="#FF2E4D" stroke-opacity="0.08" stroke-width="1"/>
+  </pattern>
+</defs>
+  <rect width="640" height="360" fill="#0A0708"/>
+  <rect width="640" height="360" fill="url(#bgGlow)"/>
+  <rect width="640" height="360" fill="url(#grid)"/>
+  
+    <circle cx="320" cy="175" r="165" fill="url(#orangeGlow)" filter="url(#softBlur)"/>
+    <g transform="translate(145 72) rotate(-7)">
+      <!-- Ticket base -->
+      <rect width="350" height="206" rx="22" fill="url(#obsidianGrad)" stroke="url(#fireGrad)" stroke-width="4" filter="url(#glow)"/>
+      <!-- Scratched golden reveal stripe -->
+      <path d="M22 145 L165 36 L265 44 L328 118 L185 178 Z" fill="url(#goldGrad)" opacity="0.95" filter="url(#glow)"/>
+      <!-- 3 glowing diamond prizes revealed -->
+      <polygon points="120,104 140,78 160,104 140,130" fill="#FFFFFF" opacity="0.95"/>
+      <polygon points="182,92 204,64 226,92 204,120" fill="#FF2E4D"/>
+      <polygon points="244,104 264,78 284,104 264,130" fill="#FFFFFF" opacity="0.95"/>
+      <!-- Shimmer streaks -->
+      <path d="M55 26 L90 26 L65 182 L30 182 Z" fill="#FFFFFF" opacity="0.08"/>
+    </g>
+    <!-- Flying coins -->
+    <circle cx="112" cy="106" r="22" fill="url(#goldGrad)" stroke="#FEF9C3" stroke-width="2" filter="url(#glow)"/>
+    <circle cx="526" cy="238" r="26" fill="url(#goldGrad)" stroke="#FEF9C3" stroke-width="2" filter="url(#glow)"/>
+    <circle cx="512" cy="86" r="16" fill="url(#goldGrad)" stroke="#FEF9C3" stroke-width="1.5"/>
+    <circle cx="155" cy="245" r="4" fill="#FDE047" opacity="0.9" filter="url(#glow)"/>
+<circle cx="475" cy="140" r="4.5" fill="#FF2E4D" opacity="0.9" filter="url(#glow)"/>
+<circle cx="290" cy="48" r="4" fill="#F97316" opacity="0.9" filter="url(#glow)"/>
+<circle cx="365" cy="280" r="4" fill="#FDE047" opacity="0.9" filter="url(#glow)"/>
+  
+</svg>

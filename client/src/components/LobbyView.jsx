@@ -174,7 +174,7 @@ export default function LobbyView({
                   {section.games.filter((g) => g.status === 'live').length} live / {section.games.length}
                 </button>
               </div>
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+              <div className="grid grid-cols-2 gap-2.5 sm:gap-3 md:grid-cols-3">
                 {section.games.map((game, idx) => (
                   <GameCard key={game.id} game={game} onSelect={onSelectGame} index={idx} />
                 ))}

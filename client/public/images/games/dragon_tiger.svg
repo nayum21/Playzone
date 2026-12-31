@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" width="640" height="360">
+  <defs>
+  <radialGradient id="bgGlow" cx="50%" cy="48%" r="65%">
+    <stop offset="0%" stop-color="#FF2E4D" stop-opacity="0.34"/>
+    <stop offset="55%" stop-color="#220A10" stop-opacity="0.9"/>
+    <stop offset="100%" stop-color="#0A0708"/>
+  </radialGradient>
+  <radialGradient id="orangeGlow" cx="50%" cy="50%" r="50%">
+    <stop offset="0%" stop-color="#F97316" stop-opacity="0.65"/>
+    <stop offset="100%" stop-color="#F97316" stop-opacity="0"/>
+  </radialGradient>
+  <radialGradient id="redGlow" cx="50%" cy="50%" r="50%">
+    <stop offset="0%" stop-color="#FF2E4D" stop-opacity="0.75"/>
+    <stop offset="100%" stop-color="#FF2E4D" stop-opacity="0"/>
+  </radialGradient>
+  <linearGradient id="fireGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+    <stop offset="0%" stop-color="#FF2E4D"/>
+    <stop offset="55%" stop-color="#EF4444"/>
+    <stop offset="100%" stop-color="#F97316"/>
+  </linearGradient>
+  <linearGradient id="goldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+    <stop offset="0%" stop-color="#FEF08A"/>
+    <stop offset="45%" stop-color="#F59E0B"/>
+    <stop offset="100%" stop-color="#B45309"/>
+  </linearGradient>
+  <linearGradient id="obsidianGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+    <stop offset="0%" stop-color="#2B1B1F"/>
+    <stop offset="100%" stop-color="#0D080A"/>
+  </linearGradient>
+  <filter id="glow" x="-40%" y="-40%" width="180%" height="180%">
+    <feGaussianBlur stdDeviation="6" result="blur"/>
+    <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+  </filter>
+  <filter id="softBlur" x="-50%" y="-50%" width="200%" height="200%">
+    <feGaussianBlur stdDeviation="16"/>
+  </filter>
+  <pattern id="grid" width="36" height="36" patternUnits="userSpaceOnUse">
+    <path d="M 36 0 L 0 0 0 36" fill="none" stroke="#FF2E4D" stroke-opacity="0.08" stroke-width="1"/>
+  </pattern>
+</defs>
+  <rect width="640" height="360" fill="#0A0708"/>
+  <rect width="640" height="360" fill="url(#bgGlow)"/>
+  <rect width="640" height="360" fill="url(#grid)"/>
+  
+    <circle cx="170" cy="165" r="145" fill="url(#redGlow)" filter="url(#softBlur)"/>
+    <circle cx="470" cy="165" r="145" fill="url(#orangeGlow)" filter="url(#softBlur)"/>
+    <!-- Dragon flame wing sweep -->
+    <path d="M20 260 Q95 95 250 110 Q180 140 165 180 Q215 160 270 175 Q185 215 140 280 Z" fill="url(#fireGrad)" opacity="0.88" filter="url(#glow)"/>
+    <path d="M60 190 Q120 110 215 128 Q170 158 145 205 Z" fill="#FCA5A5" opacity="0.35"/>
+    <!-- Tiger claw lightning slash -->
+    <path d="M620 260 Q545 95 390 110 Q460 140 475 180 Q425 160 370 175 Q455 215 500 280 Z" fill="url(#goldGrad)" opacity="0.88" filter="url(#glow)"/>
+    <path d="M580 190 Q520 110 425 128 Q470 158 495 205 Z" fill="#FEF3C7" opacity="0.38"/>
+    <!-- Floating angled cards -->
+    <g transform="translate(215 95) rotate(-14)">
+      <rect width="94" height="134" rx="12" fill="url(#obsidianGrad)" stroke="#FF2E4D" stroke-width="3" filter="url(#glow)"/>
+      <path d="M47 42 L68 67 L47 92 L26 67 Z" fill="#FF2E4D"/>
+    </g>
+    <g transform="translate(345 78) rotate(14)">
+      <rect width="94" height="134" rx="12" fill="url(#obsidianGrad)" stroke="#F59E0B" stroke-width="3" filter="url(#glow)"/>
+      <circle cx="47" cy="67" r="20" fill="url(#goldGrad)"/>
+    </g>
+    <!-- Central clash spark -->
+    <path d="M320 40 L328 165 L320 290 L312 165 Z" fill="#FFFFFF" opacity="0.85" filter="url(#glow)"/>
+    <circle cx="320" cy="165" r="20" fill="#FFF7ED" filter="url(#glow)"/>
+    <circle cx="290" cy="90" r="3" fill="#FF2E4D" opacity="0.9" filter="url(#glow)"/>
+<circle cx="350" cy="85" r="3.5" fill="#FBBF24" opacity="0.9" filter="url(#glow)"/>
+<circle cx="270" cy="220" r="3" fill="#F97316" opacity="0.9" filter="url(#glow)"/>
+<circle cx="375" cy="235" r="2.5" fill="#FF2E4D" opacity="0.9" filter="url(#glow)"/>
+<circle cx="180" cy="70" r="2.5" fill="#FDBA74" opacity="0.9" filter="url(#glow)"/>
+<circle cx="455" cy="65" r="2.5" fill="#FDBA74" opacity="0.9" filter="url(#glow)"/>
+  
+</svg>

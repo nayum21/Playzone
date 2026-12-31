@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" width="640" height="360">
+  <defs>
+  <radialGradient id="bgGlow" cx="50%" cy="48%" r="65%">
+    <stop offset="0%" stop-color="#FF2E4D" stop-opacity="0.34"/>
+    <stop offset="55%" stop-color="#220A10" stop-opacity="0.9"/>
+    <stop offset="100%" stop-color="#0A0708"/>
+  </radialGradient>
+  <radialGradient id="orangeGlow" cx="50%" cy="50%" r="50%">
+    <stop offset="0%" stop-color="#F97316" stop-opacity="0.65"/>
+    <stop offset="100%" stop-color="#F97316" stop-opacity="0"/>
+  </radialGradient>
+  <radialGradient id="redGlow" cx="50%" cy="50%" r="50%">
+    <stop offset="0%" stop-color="#FF2E4D" stop-opacity="0.75"/>
+    <stop offset="100%" stop-color="#FF2E4D" stop-opacity="0"/>
+  </radialGradient>
+  <linearGradient id="fireGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+    <stop offset="0%" stop-color="#FF2E4D"/>
+    <stop offset="55%" stop-color="#EF4444"/>
+    <stop offset="100%" stop-color="#F97316"/>
+  </linearGradient>
+  <linearGradient id="goldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+    <stop offset="0%" stop-color="#FEF08A"/>
+    <stop offset="45%" stop-color="#F59E0B"/>
+    <stop offset="100%" stop-color="#B45309"/>
+  </linearGradient>
+  <linearGradient id="obsidianGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+    <stop offset="0%" stop-color="#2B1B1F"/>
+    <stop offset="100%" stop-color="#0D080A"/>
+  </linearGradient>
+  <filter id="glow" x="-40%" y="-40%" width="180%" height="180%">
+    <feGaussianBlur stdDeviation="6" result="blur"/>
+    <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+  </filter>
+  <filter id="softBlur" x="-50%" y="-50%" width="200%" height="200%">
+    <feGaussianBlur stdDeviation="16"/>
+  </filter>
+  <pattern id="grid" width="36" height="36" patternUnits="userSpaceOnUse">
+    <path d="M 36 0 L 0 0 0 36" fill="none" stroke="#FF2E4D" stroke-opacity="0.08" stroke-width="1"/>
+  </pattern>
+</defs>
+  <rect width="640" height="360" fill="#0A0708"/>
+  <rect width="640" height="360" fill="url(#bgGlow)"/>
+  <rect width="640" height="360" fill="url(#grid)"/>
+  
+    <circle cx="320" cy="155" r="165" fill="url(#redGlow)" filter="url(#softBlur)"/>
+    <!-- Shockwave burst rings -->
+    <circle cx="320" cy="145" r="115" fill="none" stroke="#F97316" stroke-width="2.5" stroke-dasharray="14 10" opacity="0.55" filter="url(#glow)"/>
+    <circle cx="320" cy="145" r="150" fill="none" stroke="#FF2E4D" stroke-width="1.5" opacity="0.3"/>
+    <!-- Left balloon -->
+    <g transform="translate(175 180) rotate(-14)">
+      <ellipse rx="52" ry="66" fill="url(#goldGrad)" opacity="0.88" filter="url(#glow)"/>
+      <ellipse cx="-16" cy="-22" rx="12" ry="22" fill="#FFFFFF" opacity="0.45" transform="rotate(18 -16 -22)"/>
+      <path d="M0 66 Q-12 95 6 125" stroke="#FDE047" stroke-width="2.5" fill="none" opacity="0.6"/>
+    </g>
+    <!-- Right balloon -->
+    <g transform="translate(465 180) rotate(16)">
+      <ellipse rx="50" ry="64" fill="#991B1B" stroke="#FF2E4D" stroke-width="2" opacity="0.92"/>
+      <ellipse cx="-15" cy="-20" rx="11" ry="20" fill="#FCA5A5" opacity="0.4" transform="rotate(18 -15 -20)"/>
+      <path d="M0 64 Q12 95 -6 125" stroke="#FF2E4D" stroke-width="2.5" fill="none" opacity="0.6"/>
+    </g>
+    <!-- Hero center balloon -->
+    <g transform="translate(320 142)">
+      <ellipse rx="78" ry="96" fill="url(#fireGrad)" stroke="#FECACA" stroke-width="2" filter="url(#glow)"/>
+      <ellipse cx="-24" cy="-32" rx="18" ry="34" fill="#FFFFFF" opacity="0.48" transform="rotate(18 -24 -32)"/>
+      <polygon points="0,96 -10,110 10,110" fill="#FF2E4D"/>
+      <path d="M0 110 Q-16 148 8 185" stroke="#FCA5A5" stroke-width="3" fill="none"/>
+    </g>
+    <circle cx="240" cy="70" r="5" fill="#FDE047" opacity="0.9" filter="url(#glow)"/>
+<circle cx="410" cy="65" r="5.5" fill="#F97316" opacity="0.9" filter="url(#glow)"/>
+<circle cx="225" cy="220" r="4" fill="#FFFFFF" opacity="0.9" filter="url(#glow)"/>
+<circle cx="418" cy="215" r="4" fill="#FDE047" opacity="0.9" filter="url(#glow)"/>
+<circle cx="320" cy="25" r="4.5" fill="#FF2E4D" opacity="0.9" filter="url(#glow)"/>
+  
+</svg>
