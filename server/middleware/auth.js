@@ -49,7 +49,7 @@ async function authenticate(req, res, next) {
 
     let decoded;
     try {
-      decoded = jwt.verify(token, getJwtSecret());
+      decoded = jwt.verify(token, getJwtSecret(), { algorithms: ['HS256'] });
     } catch {
       return res.status(401).json({ error: 'Invalid or expired session token.' });
     }

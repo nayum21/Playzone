@@ -502,8 +502,8 @@ function createColorGameEngine(io) {
     }
 
     const amount = roundMoney(stake);
-    if (!Number.isFinite(amount) || amount <= 0) {
-      throw createHttpError(400, 'Stake must be a positive number.');
+    if (!Number.isFinite(amount) || amount < 1 || amount > 100000) {
+      throw createHttpError(400, 'Stake must be between 1 and 100,000.');
     }
 
     const betId = crypto.randomUUID();

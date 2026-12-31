@@ -343,10 +343,10 @@ router.post('/login', authLimiter, async (req, res, next) => {
         userRow.is_verified = true;
       }
     } else {
-      if (!password) {
+      if (!password || typeof password !== 'string' || password.length > 128) {
         throw createHttpError(400, 'Password is required.');
       }
-      const passwordOk = await bcrypt.compare(String(password), userRow.password_hash);
+      const passwordOk = await bcrypt.compare(password, userRow.password_hash);
       if (!passwordOk) {
         throw createHttpError(401, 'Invalid credentials.');
       }

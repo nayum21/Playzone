@@ -181,7 +181,7 @@ router.post('/change-password', async (req, res, next) => {
     const currentPassword = String(req.body?.currentPassword || '');
     const newPassword = String(req.body?.newPassword || '');
 
-    if (!currentPassword) {
+    if (!currentPassword || currentPassword.length > 128) {
       throw createHttpError(400, 'Enter your current password.');
     }
     if (!isValidPassword(newPassword)) {

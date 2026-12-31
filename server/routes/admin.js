@@ -15,7 +15,7 @@ const {
   tryQualifyReferral,
 } = require('../services/referralService');
 const { GAMES_CATALOG } = require('../data/gamesCatalog');
-const { createHttpError } = require('../utils/validators');
+const { assertUuid, createHttpError } = require('../utils/validators');
 
 const router = express.Router();
 const GAME_TITLE_MAP = new Map(GAMES_CATALOG.map((g) => [g.id, g.title]));
@@ -195,6 +195,9 @@ router.patch('/games/settings/bulk', async (req, res, next) => {
 router.patch('/games/:gameId/status', async (req, res, next) => {
   try {
     const gameId = req.params.gameId;
+    if (!GAME_TITLE_MAP.has(gameId)) {
+      throw createHttpError(404, 'Unknown game ID.');
+    }
     const payload = {};
     if (req.body?.paused !== undefined) payload.paused = Boolean(req.body.paused);
     if (req.body?.payoutScale !== undefined) payload.payoutScale = req.body.payoutScale;
@@ -361,7 +364,7 @@ router.post('/users/:userId/wallet', async (req, res, next) => {
 
 router.patch('/users/:userId/status', async (req, res, next) => {
   try {
-    const targetUserId = req.params.userId;
+    const targetUserId = assertUuid(req.params.userId, 'user ID');
     const isBanned = Boolean(req.body?.isBanned);
 
     if (targetUserId === req.user.id && isBanned) {
@@ -444,7 +447,7 @@ router.get('/transactions', async (req, res, next) => {
 
 router.post('/transactions/:txId/review', async (req, res, next) => {
   try {
-    const txId = req.params.txId;
+    const txId = assertUuid(req.params.txId, 'transaction ID');
     const decision = String(req.body?.decision || '').toLowerCase();
     if (decision !== 'approve' && decision !== 'reject') {
       throw createHttpError(400, 'Decision must be approve or reject.');
@@ -744,7 +747,7 @@ router.get('/payments/deposits', async (req, res, next) => {
 
 router.post('/payments/deposits/:id/review', async (req, res, next) => {
   try {
-    const id = req.params.id;
+    const id = assertUuid(req.params.id, 'deposit ID');
     const decision = String(req.body?.decision || '').toLowerCase();
     const adminNote = req.body?.adminNote ? String(req.body.adminNote).trim().slice(0, 300) : null;
 
@@ -853,7 +856,7 @@ router.get('/payments/withdrawals', async (req, res, next) => {
 
 router.post('/payments/withdrawals/:id/review', async (req, res, next) => {
   try {
-    const id = req.params.id;
+    const id = assertUuid(req.params.id, 'withdrawal ID');
     const decision = String(req.body?.decision || '').toLowerCase();
     const adminNote = req.body?.adminNote ? String(req.body.adminNote).trim().slice(0, 300) : null;
 

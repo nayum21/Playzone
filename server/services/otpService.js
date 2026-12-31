@@ -32,7 +32,7 @@ function signVerificationToken({ identifier, purpose }) {
 
 function verifyVerificationToken(token, expectedPurpose) {
   try {
-    const payload = jwt.verify(token, getJwtSecret());
+    const payload = jwt.verify(token, getJwtSecret(), { algorithms: ['HS256'] });
     if (!payload.otpVerified || !payload.identifier) {
       throw createHttpError(400, 'Invalid OTP verification token.');
     }

@@ -3,6 +3,7 @@ const path = require('path');
 const http = require('http');
 const express = require('express');
 const cors = require('cors');
+const helmet = require('helmet');
 const dotenv = require('dotenv');
 const jwt = require('jsonwebtoken');
 const { Server } = require('socket.io');
@@ -72,7 +73,7 @@ function isOriginAllowed(origin) {
     }
     if (ALLOWED_ORIGINS.length === 0) return true;
   }
-  if (ALLOWED_ORIGINS.includes('*')) return true;
+  if (ALLOWED_ORIGINS.includes('*')) return false;
 
   return ALLOWED_ORIGINS.some((pattern) => {
     if (pattern === cleanOrigin) return true;
@@ -114,6 +115,12 @@ app.set('colorGameEngine', colorGameEngine);
 // Baseline security & parsing middleware
 app.disable('x-powered-by');
 app.set('trust proxy', 1);
+app.use(
+  helmet({
+    crossOriginResourcePolicy: { policy: 'cross-origin' },
+    contentSecurityPolicy: false,
+  })
+);
 app.use(compression({ threshold: 1024 }));
 app.use(cors(corsOptions));
 app.options('*', cors(corsOptions));
@@ -183,7 +190,7 @@ io.use(async (socket, next) => {
     return next();
   }
   try {
-    const decoded = jwt.verify(token, getJwtSecret());
+    const decoded = jwt.verify(token, getJwtSecret(), { algorithms: ['HS256'] });
     const userRes = await query(
       `SELECT id, role, username, is_banned FROM users WHERE id = $1`,
       [decoded.sub]
