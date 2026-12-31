@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowDownRight, ArrowUpRight, Dices, Loader2 } from 'lucide-react';
 import { formatMoney, playApi } from '../../api/client';
 import { soundManager } from '../../utils/soundManager';
+import { prependHistory, roundCoins } from '../../utils/optimistic';
 import GameShell, { StakeControl } from './GameShell';
 
 const SNAKES = { 19: 8, 24: 12, 16: 4 };
@@ -54,6 +55,9 @@ export default function SnakesLaddersGame({
     if (!amount || amount <= 0) return onNotify('Enter a valid stake.', 'error');
     if (amount > balance) return onNotify('Insufficient wallet balance.', 'error');
 
+    const prevBalance = balance;
+    soundManager.ludo.diceRoll();
+    onBalanceChange(roundCoins(balance - amount));
     setPlaying(true);
     setPos(1);
     setLastEvent('');
@@ -63,7 +67,6 @@ export default function SnakesLaddersGame({
       const res = await playApi.snakesLadders({ stake: amount });
       const steps = res.outcome.steps || [];
       let idx = 0;
-      soundManager.ludo.diceRoll();
 
       if (timerRef.current) clearInterval(timerRef.current);
       timerRef.current = setInterval(() => {
@@ -73,7 +76,7 @@ export default function SnakesLaddersGame({
           timerRef.current = null;
           setLastOutcome(res.outcome);
           onBalanceChange(res.balance);
-          loadHistory();
+          setHistory((prev) => prependHistory(prev, res.bet));
           setPlaying(false);
           if (res.outcome.multiplier > 0) {
             soundManager.ludo.homeWin();
@@ -99,8 +102,9 @@ export default function SnakesLaddersGame({
           soundManager.ludo.tokenMove();
         }
         idx += 1;
-      }, 550);
+      }, 340);
     } catch (err) {
+      onBalanceChange(prevBalance);
       setPlaying(false);
       onNotify(err.message, 'error');
     }

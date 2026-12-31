@@ -506,41 +506,86 @@ function createColorGameEngine(io) {
       throw createHttpError(400, 'Stake must be a positive number.');
     }
 
-    const result = await withTransaction(async (client) => {
-      const roundCheck = await client.query(
-        `SELECT id, status FROM game_rounds WHERE id = $1 FOR SHARE`,
-        [state.roundId]
-      );
+    const betId = crypto.randomUUID();
+    const betRef = `bet-${betId}`;
+
+    // Single atomic PostgreSQL CTE: checks open round, locks & debits user, inserts tx + bet
+    const cteRes = await query(
+      `WITH round_ok AS (
+         SELECT id
+           FROM game_rounds
+          WHERE id = $1::uuid
+            AND status = 'open'
+            FOR SHARE
+       ),
+       locked AS (
+         SELECT id, wallet_balance, is_banned
+           FROM users
+          WHERE id = $2::uuid
+            AND EXISTS (SELECT 1 FROM round_ok)
+            FOR UPDATE
+       ),
+       updated AS (
+         UPDATE users u
+            SET wallet_balance = ROUND((l.wallet_balance - $3::numeric), 2)
+           FROM locked l
+          WHERE u.id = l.id
+            AND l.is_banned = false
+            AND l.wallet_balance >= $3::numeric
+         RETURNING u.wallet_balance AS final_balance
+       ),
+       tx_ins AS (
+         INSERT INTO transactions (user_id, type, amount, balance_after, reference_id, status)
+         SELECT $2::uuid, 'bet', -$3::numeric, u.final_balance, $4, 'completed'
+           FROM updated u
+         RETURNING id, user_id, type, amount, balance_after, reference_id, status, created_at
+       ),
+       bet_ins AS (
+         INSERT INTO bets (id, user_id, round_id, game_type, selection, stake, payout, status)
+         SELECT $5::uuid, $2::uuid, $1::uuid, 'colour_prediction', $6, $3::numeric, 0, 'placed'
+           FROM updated u
+         RETURNING id, user_id, round_id, game_type, selection, stake, payout, status, created_at
+       )
+       SELECT
+         (SELECT final_balance FROM updated) AS final_balance,
+         (SELECT row_to_json(tx_ins) FROM tx_ins) AS tx_row,
+         (SELECT row_to_json(bet_ins) FROM bet_ins) AS bet_row`,
+      [state.roundId, userId, amount.toFixed(2), betRef, betId, sel]
+    );
+
+    const row = cteRes.rows[0];
+    if (!row || !row.bet_row) {
+      const [roundCheck, userCheck] = await Promise.all([
+        query(`SELECT status FROM game_rounds WHERE id = $1::uuid`, [state.roundId]),
+        query(`SELECT wallet_balance, is_banned FROM users WHERE id = $1::uuid`, [userId]),
+      ]);
       if (!roundCheck.rows[0] || roundCheck.rows[0].status !== 'open') {
         throw createHttpError(409, 'Round is no longer accepting bets.');
       }
+      const u = userCheck.rows[0];
+      if (!u) throw createHttpError(404, 'User not found.');
+      if (u.is_banned) throw createHttpError(403, 'Account is suspended.');
+      throw createHttpError(400, 'Insufficient wallet balance.');
+    }
 
-      const betId = crypto.randomUUID();
-      const walletRes = await executeAtomicWalletTransaction({
-        userId,
-        type: 'bet',
-        amountDelta: -amount,
-        referenceId: `bet-${betId}`,
-        client,
-      });
-
-      const betRes = await client.query(
-        `INSERT INTO bets (id, user_id, round_id, game_type, selection, stake, payout, status)
-         VALUES ($1, $2, $3, 'colour_prediction', $4, $5, 0, 'placed')
-         RETURNING id, user_id, round_id, game_type, selection, stake, payout, status, created_at`,
-        [betId, userId, state.roundId, sel, amount.toFixed(2)]
-      );
-
-      return {
-        bet: {
-          ...betRes.rows[0],
-          stake: Number(betRes.rows[0].stake),
-          payout: Number(betRes.rows[0].payout),
-        },
-        balance: walletRes.balance,
-        transaction: walletRes.transaction,
-      };
-    });
+    const result = {
+      bet: {
+        ...row.bet_row,
+        stake: Number(row.bet_row.stake),
+        payout: Number(row.bet_row.payout),
+      },
+      balance: roundMoney(row.final_balance),
+      transaction: {
+        id: row.tx_row.id,
+        user_id: row.tx_row.user_id,
+        type: row.tx_row.type,
+        amount: Number(row.tx_row.amount),
+        balance_after: Number(row.tx_row.balance_after),
+        reference_id: row.tx_row.reference_id,
+        status: row.tx_row.status,
+        created_at: row.tx_row.created_at,
+      },
+    };
 
     io.to(`user:${userId}`).emit('wallet:update', {
       balance: result.balance,

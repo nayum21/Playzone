@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Loader2, Plane, Sparkles } from 'lucide-react';
 import { formatMoney, playApi } from '../../api/client';
 import { soundManager } from '../../utils/soundManager';
+import { roundCoins } from '../../utils/optimistic';
 import GameShell, { StakeControl } from './GameShell';
 
 export default function AviatorGame({
@@ -110,13 +111,16 @@ export default function AviatorGame({
       return;
     }
 
+    const prevBalance = balance;
+    soundManager.crash.takeoff();
+    onBalanceChange(roundCoins(balance - amount));
     setBusy(true);
     try {
       const res = await playApi.aviatorStart({ stake: amount });
       onBalanceChange(res.balance);
       startFlightLoops(res.flight);
-      soundManager.crash.takeoff();
     } catch (err) {
+      onBalanceChange(prevBalance);
       if (err.data?.activeFlight) {
         startFlightLoops(err.data.activeFlight);
       }
@@ -129,6 +133,7 @@ export default function AviatorGame({
   async function handleCashout() {
     if (!flight || busy) return;
     setBusy(true);
+    soundManager.crash.cashout();
     stopLoops();
     const roundId = flight.roundId;
     activeFlightRef.current = null;
@@ -152,7 +157,6 @@ export default function AviatorGame({
           payout: res.payout,
         });
         onBalanceChange(res.balance);
-        soundManager.crash.cashout();
         onNotify(`Cashed out at ${res.multiplier.toFixed(2)}× • +${formatMoney(res.payout)}!`, 'success');
       }
       loadHistory();

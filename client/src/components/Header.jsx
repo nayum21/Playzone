@@ -1,9 +1,9 @@
-import React from 'react';
+import React, { memo } from 'react';
 import { Wallet, Zap, Plus, Loader2, User, Shield, Download, Volume2, VolumeX } from 'lucide-react';
 import AnimatedBalance from './AnimatedBalance';
 import { soundManager } from '../utils/soundManager';
 
-export default function Header({
+function Header({
   balance,
   balanceBump,
   onLogoClick,
@@ -142,3 +142,5 @@ export default function Header({
     </header>
   );
 }
+
+export default memo(Header);

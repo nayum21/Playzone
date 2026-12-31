@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Flame, Loader2 } from 'lucide-react';
 import { formatMoney, playApi } from '../../api/client';
 import { soundManager } from '../../utils/soundManager';
+import { prependHistory, roundCoins, sleep } from '../../utils/optimistic';
 import GameShell, { StakeControl } from './GameShell';
 import PlayingCard from './PlayingCard';
 
@@ -49,16 +50,20 @@ export default function DragonTigerGame({
       return;
     }
 
-    setDealing(true);
+    const prevBalance = balance;
     soundManager.cards.chipBet();
+    soundManager.cards.cardDeal();
+    onBalanceChange(roundCoins(balance - amount));
+    setDealing(true);
     try {
-      const data = await playApi.dragonTiger({ selection, stake: amount });
-      soundManager.cards.cardDeal();
-      await new Promise((r) => setTimeout(r, 420));
+      const [data] = await Promise.all([
+        playApi.dragonTiger({ selection, stake: amount }),
+        sleep(200),
+      ]);
       soundManager.cards.cardFlip();
       setLastOutcome(data.outcome);
       onBalanceChange(data.balance);
-      loadHistory();
+      setHistory((prev) => prependHistory(prev, data.bet));
       if (data.outcome.won) {
         soundManager.cards.winPot();
         onNotify(
@@ -70,6 +75,7 @@ export default function DragonTigerGame({
         onNotify(`${data.outcome.winner.toUpperCase()} wins this deal.`, 'info');
       }
     } catch (err) {
+      onBalanceChange(prevBalance);
       onNotify(err.message, 'error');
     } finally {
       setDealing(false);

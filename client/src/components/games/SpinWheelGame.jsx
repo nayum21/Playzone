@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Compass, Loader2 } from 'lucide-react';
 import { formatMoney, playApi } from '../../api/client';
 import { soundManager } from '../../utils/soundManager';
+import { prependHistory, roundCoins, sleep } from '../../utils/optimistic';
 import GameShell, { StakeControl } from './GameShell';
 
 const SEGMENTS = [
@@ -67,22 +68,24 @@ export default function SpinWheelGame({
       return;
     }
 
+    const prevBalance = balance;
+    soundManager.wheel.spinStart();
+    onBalanceChange(roundCoins(balance - amount));
     setSpinning(true);
     try {
       const res = await playApi.spinWheel({ stake: amount });
       const idx = res.outcome.segmentIndex;
       // Land pointer (top = 0deg) at center of segment idx
       const targetAngle = 360 - (idx * SLICE_DEG + SLICE_DEG / 2);
-      soundManager.wheel.spinStart();
       setRotation((prev) => {
         const normalized = prev % 360;
         return prev + (360 - normalized) + 1440 + targetAngle;
       });
 
-      await new Promise((r) => setTimeout(r, 2900));
+      await sleep(1450);
       setLastOutcome(res.outcome);
       onBalanceChange(res.balance);
-      loadHistory();
+      setHistory((prev) => prependHistory(prev, res.bet));
 
       const seg = res.outcome.segment;
       if (seg.multiplier >= 1) {
@@ -93,6 +96,7 @@ export default function SpinWheelGame({
         onNotify(`Landed on ${seg.label} (${formatMoney(res.outcome.payout)})`, 'info');
       }
     } catch (err) {
+      onBalanceChange(prevBalance);
       onNotify(err.message, 'error');
     } finally {
       setSpinning(false);
@@ -134,7 +138,7 @@ export default function SpinWheelGame({
             className="h-64 w-64 drop-shadow-2xl sm:h-72 sm:w-72"
             style={{
               transform: `rotate(${rotation}deg)`,
-              transition: spinning ? 'transform 2.8s cubic-bezier(0.14, 0.76, 0.16, 1)' : 'none',
+              transition: spinning ? 'transform 1.4s cubic-bezier(0.14, 0.76, 0.16, 1)' : 'none',
             }}
           >
             <circle cx="150" cy="150" r="144" fill="#0B0E14" stroke="rgba(16,185,129,0.5)" strokeWidth="4" />

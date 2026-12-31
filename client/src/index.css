@@ -11,6 +11,17 @@
     overflow-x: hidden;
   }
 
+  /* Eliminate 300ms mobile tap delay & tap flash on interactive controls */
+  button,
+  [role='button'],
+  a,
+  input,
+  select,
+  textarea {
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+
   /* Custom subtle matte-crimson dark scrollbar */
   ::-webkit-scrollbar {
     width: 6px;
@@ -41,27 +52,31 @@
   }
 
   .glass-card-hover {
-    transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1),
-      border-color 0.24s ease,
-      box-shadow 0.24s ease;
+    transition: transform 0.11s cubic-bezier(0.22, 1, 0.36, 1),
+      opacity 0.11s ease,
+      border-color 0.12s ease;
+    will-change: transform;
   }
 
   .glass-card-hover:hover {
-    transform: translateY(-3px);
+    transform: translateY(-2px);
     border-color: rgba(255, 46, 77, 0.55);
-    box-shadow: 0 14px 34px -10px rgba(255, 46, 77, 0.38);
   }
 
-  /* Fiery Crimson-to-Orange CTA button with hover shine sweep & tap bounce */
+  .glass-card-hover:active {
+    transform: scale(0.97);
+  }
+
+  /* Fiery Crimson-to-Orange CTA button with crisp GPU press response */
   .btn-crimson {
     position: relative;
     overflow: hidden;
     background-image: linear-gradient(135deg, #FF2E4D 0%, #F97316 100%);
     color: #ffffff;
-    box-shadow: 0 8px 24px -6px rgba(255, 46, 77, 0.52);
-    transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1),
-      box-shadow 0.22s ease,
-      filter 0.22s ease;
+    box-shadow: 0 8px 22px -6px rgba(255, 46, 77, 0.5);
+    transition: transform 0.09s cubic-bezier(0.22, 1, 0.36, 1),
+      opacity 0.09s ease;
+    will-change: transform;
   }
   .btn-crimson::before {
     content: '';
@@ -74,40 +89,62 @@
       transparent 80%
     );
     transform: translateX(-120%);
-    transition: transform 0.55s ease;
+    transition: transform 0.35s ease;
     pointer-events: none;
   }
   .btn-crimson:hover:not(:disabled) {
     transform: scale(1.02);
-    box-shadow: 0 12px 30px -6px rgba(255, 46, 77, 0.68);
-    filter: brightness(1.06);
   }
   .btn-crimson:hover:not(:disabled)::before {
     transform: translateX(120%);
   }
   .btn-crimson:active:not(:disabled) {
     transform: scale(0.95);
+    opacity: 0.92;
   }
 
-  /* Subtle outward crimson pulse ring for key CTAs */
+  /* GPU-only outward crimson pulse ring (transform + opacity, zero shadow repaint) */
   .cta-pulse-ring {
-    animation: pulse-ring 2.2s ease-out infinite;
+    position: relative;
+  }
+  .cta-pulse-ring::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    border: 2px solid rgba(255, 46, 77, 0.55);
+    pointer-events: none;
+    animation: pulse-ring-gpu 2.1s ease-out infinite;
+    will-change: transform, opacity;
   }
 
-  /* Pulsing LIVE badge */
+  /* Pulsing LIVE badge (GPU transform + opacity only) */
   .live-badge {
     animation: live-pulse 1.5s ease-in-out infinite;
-    box-shadow: 0 0 14px -2px rgba(255, 46, 77, 0.65);
+    box-shadow: 0 0 12px -2px rgba(255, 46, 77, 0.55);
+    will-change: transform, opacity;
   }
 
-  /* Staggered card entry animation */
+  /* Crisp staggered card entry animation */
   .stagger-card {
-    animation: fade-in-up 0.42s ease-in-out both;
+    animation: fade-in-up 0.24s ease-out both;
+    transition: transform 0.1s cubic-bezier(0.22, 1, 0.36, 1),
+      opacity 0.1s ease,
+      border-color 0.12s ease;
+    will-change: transform;
+  }
+
+  /* Per-game dynamic hover accent without JS re-renders */
+  .game-card-accent:hover {
+    border-color: var(--card-accent, #FF2E4D);
+  }
+  .game-card-accent:active {
+    transform: scale(0.96);
   }
 
   /* Modal / QR bounce-in animation */
   .modal-bounce-in {
-    animation: modal-bounce 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation: modal-bounce 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
   }
 
   .bg-grid-pattern {
@@ -126,5 +163,17 @@
   .no-scrollbar {
     -ms-overflow-style: none;
     scrollbar-width: none;
+  }
+}
+
+@keyframes pulse-ring-gpu {
+  0% {
+    opacity: 0.65;
+    transform: scale(1);
+  }
+  80%,
+  100% {
+    opacity: 0;
+    transform: scale(1.08);
   }
 }

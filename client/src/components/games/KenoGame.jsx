@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Grid3X3, Loader2, Shuffle, Trash2 } from 'lucide-react';
 import { formatMoney, playApi } from '../../api/client';
 import { soundManager } from '../../utils/soundManager';
+import { prependHistory, roundCoins } from '../../utils/optimistic';
 import GameShell, { StakeControl } from './GameShell';
 
 export default function KenoGame({
@@ -61,18 +62,20 @@ export default function KenoGame({
     if (!amount || amount <= 0) return onNotify('Enter a valid stake.', 'error');
     if (amount > balance) return onNotify('Insufficient wallet balance.', 'error');
 
+    const prevBalance = balance;
+    soundManager.wheel.ballDrop();
+    onBalanceChange(roundCoins(balance - amount));
     setDrawing(true);
     try {
       const res = await playApi.keno({ stake: amount, picks });
       const drawnNums = res.outcome.drawn || [];
       setDrawn(drawnNums);
-      soundManager.wheel.ballDrop();
       drawnNums.slice(0, 4).forEach((num, idx) => {
-        setTimeout(() => soundManager.wheel.numberPop(num), idx * 55);
+        setTimeout(() => soundManager.wheel.numberPop(num), idx * 45);
       });
       setLastOutcome(res.outcome);
       onBalanceChange(res.balance);
-      loadHistory();
+      setHistory((prev) => prependHistory(prev, res.bet));
 
       if (res.outcome.won) {
         soundManager.wheel.winHit();
@@ -85,6 +88,7 @@ export default function KenoGame({
         onNotify(`${res.outcome.hitCount} hits — no payout this draw.`, 'info');
       }
     } catch (err) {
+      onBalanceChange(prevBalance);
       onNotify(err.message, 'error');
     } finally {
       setDrawing(false);

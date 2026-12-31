@@ -1,11 +1,11 @@
-import React from 'react';
+import React, { memo } from 'react';
 import { ArrowLeft, Coins, History, Volume2, VolumeX, Wallet } from 'lucide-react';
 import { formatMoney } from '../../api/client';
 import { isSoundEnabled, subscribeSound, toggleSound } from '../../utils/soundManager';
 
 export const STAKE_PRESETS = [10, 50, 100, 500];
 
-export function StakeControl({ value, onChange, balance, disabled = false }) {
+export const StakeControl = memo(function StakeControl({ value, onChange, balance, disabled = false }) {
   const numeric = Number(value) || 0;
   return (
     <div className="space-y-2.5">
@@ -55,7 +55,7 @@ export function StakeControl({ value, onChange, balance, disabled = false }) {
       </div>
     </div>
   );
-}
+});
 
 export default function GameShell({
   title,

@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Loader2, Sparkles, Ticket } from 'lucide-react';
 import { formatMoney, playApi } from '../../api/client';
 import { soundManager } from '../../utils/soundManager';
+import { prependHistory, roundCoins } from '../../utils/optimistic';
 import GameShell, { StakeControl } from './GameShell';
 
 export default function ScratchCardsGame({
@@ -35,7 +36,7 @@ export default function ScratchCardsGame({
     setRevealedFinal(true);
     setScratched([0, 1, 2, 3, 4, 5, 6, 7, 8]);
     onBalanceChange(activeCard.nextBalance);
-    loadHistory();
+    setHistory((prev) => prependHistory(prev, activeCard.bet));
     if (activeCard.won) {
       soundManager.cards.winPot();
       onNotify(
@@ -53,6 +54,9 @@ export default function ScratchCardsGame({
     if (!amount || amount <= 0) return onNotify('Enter a valid stake.', 'error');
     if (amount > balance) return onNotify('Insufficient wallet balance.', 'error');
 
+    const prevBalance = balance;
+    soundManager.ui.click();
+    onBalanceChange(roundCoins(balance - amount));
     setBuying(true);
     setScratched([]);
     setRevealedFinal(false);
@@ -64,9 +68,10 @@ export default function ScratchCardsGame({
         payout: res.outcome.payout,
         won: res.outcome.won,
         nextBalance: res.balance,
+        bet: res.bet,
       });
-      soundManager.ui.click();
     } catch (err) {
+      onBalanceChange(prevBalance);
       onNotify(err.message, 'error');
     } finally {
       setBuying(false);

@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Loader2, SlidersHorizontal } from 'lucide-react';
 import { formatMoney, playApi } from '../../api/client';
 import { soundManager } from '../../utils/soundManager';
+import { prependHistory, roundCoins } from '../../utils/optimistic';
 import GameShell, { StakeControl } from './GameShell';
 
 export default function DiceGame({
@@ -44,13 +45,15 @@ export default function DiceGame({
       return;
     }
 
-    setRolling(true);
+    const prevBalance = balance;
     soundManager.dice.roll();
+    onBalanceChange(roundCoins(balance - amount));
+    setRolling(true);
     try {
       const data = await playApi.dice({ target, condition, stake: amount });
       setLastOutcome(data.outcome);
       onBalanceChange(data.balance);
-      loadHistory();
+      setHistory((prev) => prependHistory(prev, data.bet));
       if (data.outcome.won) {
         soundManager.ui.win();
         onNotify(
@@ -62,6 +65,7 @@ export default function DiceGame({
         onNotify(`Rolled ${data.outcome.roll.toFixed(2)} — missed target.`, 'info');
       }
     } catch (err) {
+      onBalanceChange(prevBalance);
       onNotify(err.message, 'error');
     } finally {
       setRolling(false);

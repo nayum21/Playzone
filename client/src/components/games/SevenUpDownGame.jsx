@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Loader2, Dices } from 'lucide-react';
 import { formatMoney, playApi } from '../../api/client';
 import { soundManager } from '../../utils/soundManager';
+import { prependHistory, roundCoins, sleep } from '../../utils/optimistic';
 import GameShell, { StakeControl } from './GameShell';
 
 const PICK_OPTIONS = [
@@ -48,14 +49,18 @@ export default function SevenUpDownGame({
       return;
     }
 
-    setRolling(true);
+    const prevBalance = balance;
     soundManager.dice.roll();
+    onBalanceChange(roundCoins(balance - amount));
+    setRolling(true);
     try {
-      const data = await playApi.sevenUpDown({ selection, stake: amount });
-      await new Promise((r) => setTimeout(r, 400));
+      const [data] = await Promise.all([
+        playApi.sevenUpDown({ selection, stake: amount }),
+        sleep(200),
+      ]);
       setLastOutcome(data.outcome);
       onBalanceChange(data.balance);
-      loadHistory();
+      setHistory((prev) => prependHistory(prev, data.bet));
       if (data.outcome.won) {
         soundManager.ui.win();
         onNotify(
@@ -67,6 +72,7 @@ export default function SevenUpDownGame({
         onNotify(`Rolled ${data.outcome.total} (${data.outcome.bucket.toUpperCase()}).`, 'info');
       }
     } catch (err) {
+      onBalanceChange(prevBalance);
       onNotify(err.message, 'error');
     } finally {
       setRolling(false);

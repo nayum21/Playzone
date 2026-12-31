@@ -11,6 +11,7 @@ dotenv.config({ path: path.join(__dirname, '.env') });
 
 const { pool, query, checkConnection } = require('./config/db');
 const { getConfiguredAdmins } = require('./config/admins');
+const compression = require('./middleware/compression');
 const { apiLimiter } = require('./middleware/rateLimiter');
 const { getJwtSecret } = require('./services/otpService');
 const { createColorGameEngine } = require('./services/colorGameEngine');
@@ -113,6 +114,7 @@ app.set('colorGameEngine', colorGameEngine);
 // Baseline security & parsing middleware
 app.disable('x-powered-by');
 app.set('trust proxy', 1);
+app.use(compression({ threshold: 1024 }));
 app.use(cors(corsOptions));
 app.options('*', cors(corsOptions));
 app.use(express.json({ limit: '2mb' }));

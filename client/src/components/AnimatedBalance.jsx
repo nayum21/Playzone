@@ -1,10 +1,10 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { memo, useEffect, useRef, useState } from 'react';
 import { formatMoney } from '../api/client';
 
 /**
  * Smooth roll / count-up animation whenever wallet balance loads or updates.
  */
-export default function AnimatedBalance({ value, prefix = '', className = '' }) {
+function AnimatedBalance({ value, prefix = '', className = '' }) {
   const target = Number(value) || 0;
   const [display, setDisplay] = useState(target);
   const currentRef = useRef(target);
@@ -19,7 +19,7 @@ export default function AnimatedBalance({ value, prefix = '', className = '' }) 
       return undefined;
     }
 
-    const duration = 520;
+    const duration = 240;
     const startTime = performance.now();
 
     const tick = (now) => {
@@ -51,3 +51,5 @@ export default function AnimatedBalance({ value, prefix = '', className = '' }) 
     </span>
   );
 }
+
+export default memo(AnimatedBalance);

@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Bomb, Gem, Loader2, Sparkles } from 'lucide-react';
 import { formatMoney, playApi } from '../../api/client';
 import { soundManager } from '../../utils/soundManager';
+import { roundCoins } from '../../utils/optimistic';
 import GameShell, { StakeControl } from './GameShell';
 
 const MINE_PRESETS = [1, 3, 5, 10, 15, 20];
@@ -53,13 +54,16 @@ export default function MinesGame({
       return;
     }
 
+    const prevBalance = balance;
+    soundManager.ui.click();
+    onBalanceChange(roundCoins(balance - amount));
     setBusy(true);
     try {
       const data = await playApi.minesStart({ stake: amount, minesCount });
       setGame(data.game);
       onBalanceChange(data.balance);
-      soundManager.ui.click();
     } catch (err) {
+      onBalanceChange(prevBalance);
       if (err.data?.activeGame) {
         setGame(err.data.activeGame);
       }
@@ -72,6 +76,7 @@ export default function MinesGame({
   async function handleTileClick(tileIndex) {
     if (!isOpen || busy || revealedSet.has(tileIndex)) return;
     setBusy(true);
+    soundManager.ui.click();
     try {
       const data = await playApi.minesReveal({ roundId: game.roundId, tileIndex });
       setGame(data.game);
@@ -101,11 +106,11 @@ export default function MinesGame({
   async function handleCashout() {
     if (!isOpen || busy || (game?.revealedTiles?.length || 0) === 0) return;
     setBusy(true);
+    soundManager.mines.cashout();
     try {
       const data = await playApi.minesCashout({ roundId: game.roundId });
       setGame(data.game);
       onBalanceChange(data.balance);
-      soundManager.mines.cashout();
       onNotify(
         `Cashed out +${formatMoney(data.game.payout)} at ${data.game.multiplier}×!`,
         'success'

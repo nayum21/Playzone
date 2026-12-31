@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { memo, useCallback, useState } from 'react';
 import { Flame, Lock, Play, Users } from 'lucide-react';
 import { getGameAccentColor, getGameBannerUrl } from './GameArtwork';
 
@@ -26,31 +26,29 @@ function getDisplayPlayers(id = '') {
   return 110 + hash;
 }
 
-export default function GameCard({ game, onSelect, index = 0, accentColor }) {
+function GameCard({ game, onSelect, index = 0, accentColor }) {
   const [imgFailed, setImgFailed] = useState(false);
-  const [hovered, setHovered] = useState(false);
   const isLive = game.status === 'live';
   const bannerSrc = getGameBannerUrl(game);
   const accent = accentColor || getGameAccentColor(game);
-  const delayMs = Math.min(index, 12) * 40;
+  const delayMs = Math.min(index, 8) * 28;
   const isHot = HOT_GAMES.has(game.id);
   const isNew = NEW_GAMES.has(game.id);
   const players = getDisplayPlayers(game.id);
 
+  const handleClick = useCallback(() => onSelect(game), [onSelect, game]);
+
   return (
     <button
       type="button"
-      onClick={() => onSelect(game)}
-      onMouseEnter={() => setHovered(true)}
-      onMouseLeave={() => setHovered(false)}
+      onClick={handleClick}
       style={{
         animationDelay: `${delayMs}ms`,
-        borderColor: hovered ? accent : 'rgba(255,255,255,0.12)',
-        boxShadow: hovered
-          ? `0 14px 32px -10px ${accent}77, 0 0 0 1px ${accent}55`
-          : '0 8px 24px rgba(0,0,0,0.45)',
+        '--card-accent': accent,
+        borderColor: 'rgba(255,255,255,0.12)',
+        boxShadow: '0 8px 22px rgba(0,0,0,0.42)',
       }}
-      className="stagger-card group relative flex aspect-[4/3] w-full flex-col justify-between overflow-hidden rounded-2xl border bg-[#111114] text-left transition-all duration-300 hover:-translate-y-1 focus:outline-none active:scale-[0.96]"
+      className="stagger-card game-card-accent group relative flex aspect-[4/3] w-full flex-col justify-between overflow-hidden rounded-2xl border bg-[#111114] text-left hover:-translate-y-1 focus:outline-none"
     >
       {/* Full-bleed vibrant game banner — NO uniform red tint or filter */}
       {bannerSrc && !imgFailed ? (
@@ -59,7 +57,7 @@ export default function GameCard({ game, onSelect, index = 0, accentColor }) {
           alt={game.title}
           loading="lazy"
           onError={() => setImgFailed(true)}
-          className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-105"
+          className="absolute inset-0 h-full w-full object-cover transition-transform duration-200 ease-out group-hover:scale-105 will-change-transform"
         />
       ) : (
         <div
@@ -151,3 +149,5 @@ export default function GameCard({ game, onSelect, index = 0, accentColor }) {
     </button>
   );
 }
+
+export default memo(GameCard);

@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { CheckCircle2, AlertTriangle, Loader2 } from 'lucide-react';
 import { useAuth } from './context/AuthContext';
 import {
+  api,
   colourApi,
   createAuthenticatedSocket,
   formatMoney,
@@ -78,6 +79,11 @@ export default function App() {
   const [routePath, setRoutePath] = useState(() =>
     typeof window !== 'undefined' ? window.location.pathname : '/'
   );
+
+  // Wake up Render backend before the user taps their first bet
+  useEffect(() => {
+    api.get('/health', { timeout: 10000 }).catch(() => {});
+  }, []);
 
   // Capture ?ref=CODE from invite link and persist for signup
   useEffect(() => {
@@ -331,9 +337,24 @@ export default function App() {
             onNotify={showToast}
             soundEnabled={soundEnabled}
             onToggleSound={handleToggleSound}
-            onBetPlaced={(data) => {
+            onOptimisticBet={({ tempBet, stake }) => {
+              setLiveBalance(Math.max(0, Math.round((balance - stake) * 100) / 100));
+              setMyColorBets((prev) => [tempBet, ...prev]);
+            }}
+            onBetRollback={({ tempId, prevBalance }) => {
+              setLiveBalance(prevBalance);
+              setMyColorBets((prev) => prev.filter((b) => b.id !== tempId));
+            }}
+            onBetPlaced={(data, tempId) => {
               if (typeof data.balance === 'number') setLiveBalance(data.balance);
-              if (data.bet) setMyColorBets((prev) => [data.bet, ...prev]);
+              if (data.bet) {
+                setMyColorBets((prev) => {
+                  const replaced = prev.map((b) => (b.id === tempId ? data.bet : b));
+                  return replaced.some((b) => b.id === data.bet.id)
+                    ? replaced
+                    : [data.bet, ...prev.filter((b) => b.id !== tempId)];
+                });
+              }
             }}
           />
         );

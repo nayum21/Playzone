@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Bomb, Gem, Layers, Loader2, Sparkles } from 'lucide-react';
 import { formatMoney, playApi } from '../../api/client';
 import { soundManager } from '../../utils/soundManager';
+import { roundCoins } from '../../utils/optimistic';
 import GameShell, { StakeControl } from './GameShell';
 
 export default function TowerGame({
@@ -44,13 +45,16 @@ export default function TowerGame({
     if (!amount || amount <= 0) return onNotify('Enter a valid stake.', 'error');
     if (amount > balance) return onNotify('Insufficient wallet balance.', 'error');
 
+    const prevBalance = balance;
+    soundManager.ui.click();
+    onBalanceChange(roundCoins(balance - amount));
     setBusy(true);
     try {
       const res = await playApi.towerStart({ stake: amount, difficulty });
       setGame(res.game);
       onBalanceChange(res.balance);
-      soundManager.ui.click();
     } catch (err) {
+      onBalanceChange(prevBalance);
       if (err.data?.activeGame) setGame(err.data.activeGame);
       onNotify(err.message, 'error');
     } finally {
@@ -86,11 +90,11 @@ export default function TowerGame({
   async function handleCashout() {
     if (!isOpen || busy || (game?.currentFloor || 0) === 0) return;
     setBusy(true);
+    soundManager.mines.cashout();
     try {
       const res = await playApi.towerCashout({ roundId: game.roundId });
       setGame(res.game);
       onBalanceChange(res.balance);
-      soundManager.mines.cashout();
       onNotify(`Cashed out +${formatMoney(res.game.payout)} at ${res.game.multiplier}×!`, 'success');
       loadState();
     } catch (err) {

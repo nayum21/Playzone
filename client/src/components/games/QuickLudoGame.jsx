@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Dices, Loader2, Trophy } from 'lucide-react';
 import { formatMoney, playApi } from '../../api/client';
 import { soundManager } from '../../utils/soundManager';
+import { prependHistory, roundCoins } from '../../utils/optimistic';
 import GameShell, { StakeControl } from './GameShell';
 
 export default function QuickLudoGame({
@@ -39,6 +40,9 @@ export default function QuickLudoGame({
     if (!amount || amount <= 0) return onNotify('Enter a valid stake.', 'error');
     if (amount > balance) return onNotify('Insufficient wallet balance.', 'error');
 
+    const prevBalance = balance;
+    soundManager.ludo.diceRoll();
+    onBalanceChange(roundCoins(balance - amount));
     setRacing(true);
     setLastOutcome(null);
     setPlayerPos(0);
@@ -48,7 +52,6 @@ export default function QuickLudoGame({
       const res = await playApi.quickLudo({ stake: amount });
       const turns = res.outcome.turns || [];
       let idx = 0;
-      soundManager.ludo.diceRoll();
 
       if (timerRef.current) clearInterval(timerRef.current);
       timerRef.current = setInterval(() => {
@@ -58,7 +61,7 @@ export default function QuickLudoGame({
           timerRef.current = null;
           setLastOutcome(res.outcome);
           onBalanceChange(res.balance);
-          loadHistory();
+          setHistory((prev) => prependHistory(prev, res.bet));
           setRacing(false);
           if (res.outcome.winner === 'player') {
             soundManager.ludo.homeWin();
@@ -77,8 +80,9 @@ export default function QuickLudoGame({
         setBotPos(turn.botPos);
         soundManager.ludo.tokenMove();
         idx += 1;
-      }, 420);
+      }, 280);
     } catch (err) {
+      onBalanceChange(prevBalance);
       setRacing(false);
       onNotify(err.message, 'error');
     }

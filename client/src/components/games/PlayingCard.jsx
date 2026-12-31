@@ -1,6 +1,6 @@
-import React from 'react';
+import React, { memo } from 'react';
 
-export default function PlayingCard({
+function PlayingCard({
   card,
   faceDown = false,
   highlight = 'none', // 'none' | 'win' | 'joker' | 'lose'
@@ -54,3 +54,5 @@ export default function PlayingCard({
     </div>
   );
 }
+
+export default memo(PlayingCard);

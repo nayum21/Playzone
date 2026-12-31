@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Disc3, Loader2 } from 'lucide-react';
 import { formatMoney, playApi } from '../../api/client';
 import { soundManager } from '../../utils/soundManager';
+import { prependHistory, roundCoins, sleep } from '../../utils/optimistic';
 import GameShell, { StakeControl } from './GameShell';
 
 const RED_NUMS = new Set([
@@ -64,20 +65,24 @@ export default function RouletteGame({
       return;
     }
 
-    setSpinning(true);
+    const prevBalance = balance;
     soundManager.cards.chipBet();
+    soundManager.wheel.spinStart();
+    onBalanceChange(roundCoins(balance - amount));
+    setSpinning(true);
     try {
       const payload =
         betType === 'number'
           ? { stake: amount, betType: 'number', number: selectedNumber }
           : { stake: amount, betType };
-      const res = await playApi.roulette(payload);
-      soundManager.wheel.spinStart();
-      await new Promise((r) => setTimeout(r, 700));
+      const [res] = await Promise.all([
+        playApi.roulette(payload),
+        sleep(320),
+      ]);
       soundManager.wheel.ballDrop();
       setLastOutcome(res.outcome);
       onBalanceChange(res.balance);
-      loadHistory();
+      setHistory((prev) => prependHistory(prev, res.bet));
 
       if (res.outcome.won) {
         soundManager.wheel.winHit();
@@ -93,6 +98,7 @@ export default function RouletteGame({
         );
       }
     } catch (err) {
+      onBalanceChange(prevBalance);
       onNotify(err.message, 'error');
     } finally {
       setSpinning(false);

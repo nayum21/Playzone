@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Layers, Loader2 } from 'lucide-react';
 import { formatMoney, playApi } from '../../api/client';
 import { soundManager } from '../../utils/soundManager';
+import { prependHistory, roundCoins, sleep } from '../../utils/optimistic';
 import GameShell, { StakeControl } from './GameShell';
 import PlayingCard from './PlayingCard';
 
@@ -43,16 +44,20 @@ export default function BaccaratGame({
     if (!amount || amount <= 0) return onNotify('Enter a valid stake.', 'error');
     if (amount > balance) return onNotify('Insufficient wallet balance.', 'error');
 
-    setDealing(true);
+    const prevBalance = balance;
     soundManager.cards.chipBet();
+    soundManager.cards.cardDeal();
+    onBalanceChange(roundCoins(balance - amount));
+    setDealing(true);
     try {
-      const res = await playApi.baccarat({ selection, stake: amount });
-      soundManager.cards.cardDeal();
-      await new Promise((r) => setTimeout(r, 420));
+      const [res] = await Promise.all([
+        playApi.baccarat({ selection, stake: amount }),
+        sleep(200),
+      ]);
       soundManager.cards.cardFlip();
       setLastOutcome(res.outcome);
       onBalanceChange(res.balance);
-      loadHistory();
+      setHistory((prev) => prependHistory(prev, res.bet));
 
       if (res.outcome.won) {
         soundManager.cards.winPot();
@@ -65,6 +70,7 @@ export default function BaccaratGame({
         onNotify(`${res.outcome.winner.toUpperCase()} wins (${res.outcome.playerTotal} vs ${res.outcome.bankerTotal}).`, 'info');
       }
     } catch (err) {
+      onBalanceChange(prevBalance);
       onNotify(err.message, 'error');
     } finally {
       setDealing(false);

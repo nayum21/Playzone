@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Loader2, Triangle } from 'lucide-react';
 import { formatMoney, playApi } from '../../api/client';
 import { soundManager } from '../../utils/soundManager';
+import { prependHistory, roundCoins } from '../../utils/optimistic';
 import GameShell, { StakeControl } from './GameShell';
 
 const MULTIPLIERS_MAP = {
@@ -65,6 +66,9 @@ export default function PlinkoGame({
       return;
     }
 
+    const prevBalance = balance;
+    soundManager.wheel.tick();
+    onBalanceChange(roundCoins(balance - amount));
     setDropping(true);
     setActiveSlot(null);
     setLastOutcome(null);
@@ -76,7 +80,7 @@ export default function PlinkoGame({
       setBallPos({ row: 0, col: 0 });
 
       for (let r = 0; r < path.length; r += 1) {
-        await new Promise((resolve) => setTimeout(resolve, rows === 12 ? 95 : 120));
+        await new Promise((resolve) => setTimeout(resolve, rows === 12 ? 60 : 80));
         col += path[r];
         setBallPos({ row: r + 1, col });
         soundManager.wheel.tick();
@@ -85,7 +89,7 @@ export default function PlinkoGame({
       setActiveSlot(res.outcome.slotIndex);
       setLastOutcome(res.outcome);
       onBalanceChange(res.balance);
-      loadHistory();
+      setHistory((prev) => prependHistory(prev, res.bet));
 
       if (res.outcome.multiplier >= 1) {
         soundManager.wheel.winHit();
@@ -95,6 +99,7 @@ export default function PlinkoGame({
         onNotify(`Landed on ${res.outcome.multiplier}× (${formatMoney(res.outcome.payout)})`, 'info');
       }
     } catch (err) {
+      onBalanceChange(prevBalance);
       onNotify(err.message, 'error');
     } finally {
       setDropping(false);

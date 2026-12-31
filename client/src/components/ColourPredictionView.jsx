@@ -66,6 +66,8 @@ export default function ColourPredictionView({
   onNotify,
   soundEnabled: soundEnabledProp,
   onToggleSound,
+  onOptimisticBet,
+  onBetRollback,
   onBetPlaced,
 }) {
   const [modalPick, setModalPick] = useState(null);
@@ -145,21 +147,41 @@ export default function ColourPredictionView({
       return;
     }
 
+    const pick = modalPick;
+    const prevBalance = walletBalance;
+    const tempId = `opt-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    const tempBet = {
+      id: tempId,
+      selection: pick,
+      stake: numericAmount,
+      payout: 0,
+      status: 'confirming',
+      pending: true,
+    };
+
+    // Instant <16ms UX: audio, close modal, deduct balance, show bet placed immediately
+    soundManager.cards.chipBet();
+    setModalPick(null);
+    if (onOptimisticBet) {
+      onOptimisticBet({ tempBet, stake: numericAmount });
+    }
     setSubmitting(true);
+
     try {
       const data = await colourApi.placeBet({
         roundId: gameState.roundId,
-        selection: modalPick,
+        selection: pick,
         stake: numericAmount,
       });
-      onBetPlaced(data);
-      soundManager.cards.chipBet();
+      onBetPlaced(data, tempId);
       onNotify(
-        `Bet ${formatMoney(numericAmount)} on ${String(modalPick).toUpperCase()}`,
+        `Bet ${formatMoney(numericAmount)} on ${String(pick).toUpperCase()}`,
         'success'
       );
-      setModalPick(null);
     } catch (err) {
+      if (onBetRollback) {
+        onBetRollback({ tempId, prevBalance });
+      }
       onNotify(err.message || 'Could not place bet', 'error');
     } finally {
       setSubmitting(false);

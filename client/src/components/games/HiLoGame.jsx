@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { ArrowDown, ArrowUp, Loader2 } from 'lucide-react';
 import { formatMoney, playApi } from '../../api/client';
 import { soundManager } from '../../utils/soundManager';
+import { prependHistory, roundCoins } from '../../utils/optimistic';
 import GameShell, { StakeControl } from './GameShell';
 import PlayingCard from './PlayingCard';
 
@@ -56,8 +57,10 @@ export default function HiLoGame({
     if (!amount || amount <= 0) return onNotify('Enter a valid stake.', 'error');
     if (amount > balance) return onNotify('Insufficient wallet balance.', 'error');
 
-    setBusy(true);
+    const prevBalance = balance;
     soundManager.cards.cardDeal();
+    onBalanceChange(roundCoins(balance - amount));
+    setBusy(true);
     try {
       const res = await playApi.hiLo({
         stake: amount,
@@ -70,7 +73,7 @@ export default function HiLoGame({
       }
       soundManager.cards.cardFlip();
       onBalanceChange(res.balance);
-      loadHistory();
+      setHistory((prev) => prependHistory(prev, res.bet));
 
       if (res.outcome.won) {
         soundManager.cards.winPot();
@@ -83,6 +86,7 @@ export default function HiLoGame({
         onNotify(`Drew ${res.outcome.nextCard.code}. Missed ${direction.toUpperCase()}.`, 'info');
       }
     } catch (err) {
+      onBalanceChange(prevBalance);
       onNotify(err.message, 'error');
     } finally {
       setBusy(false);

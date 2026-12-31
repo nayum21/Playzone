@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Loader2, Sparkles } from 'lucide-react';
 import { formatMoney, playApi } from '../../api/client';
 import { soundManager } from '../../utils/soundManager';
+import { prependHistory, roundCoins, sleep } from '../../utils/optimistic';
 import GameShell, { StakeControl } from './GameShell';
 
 export default function CoinFlipGame({
@@ -40,14 +41,18 @@ export default function CoinFlipGame({
       return;
     }
 
-    setFlipping(true);
+    const prevBalance = balance;
     soundManager.dice.coinFlip();
+    onBalanceChange(roundCoins(balance - amount));
+    setFlipping(true);
     try {
-      const data = await playApi.coinFlip({ selection, stake: amount });
-      await new Promise((r) => setTimeout(r, 450));
+      const [data] = await Promise.all([
+        playApi.coinFlip({ selection, stake: amount }),
+        sleep(220),
+      ]);
       setLastOutcome(data.outcome);
       onBalanceChange(data.balance);
-      loadHistory();
+      setHistory((prev) => prependHistory(prev, data.bet));
       if (data.outcome.won) {
         soundManager.ui.win();
         onNotify(`Won +${formatMoney(data.outcome.payout)}! Landed ${data.outcome.flip.toUpperCase()}`, 'success');
@@ -56,6 +61,7 @@ export default function CoinFlipGame({
         onNotify(`Landed ${data.outcome.flip.toUpperCase()}. Try again!`, 'info');
       }
     } catch (err) {
+      onBalanceChange(prevBalance);
       onNotify(err.message, 'error');
     } finally {
       setFlipping(false);

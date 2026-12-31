@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Crown, Loader2 } from 'lucide-react';
 import { formatMoney, playApi } from '../../api/client';
 import { soundManager } from '../../utils/soundManager';
+import { prependHistory, roundCoins, sleep } from '../../utils/optimistic';
 import GameShell, { StakeControl } from './GameShell';
 import PlayingCard from './PlayingCard';
 
@@ -40,16 +41,20 @@ export default function TeenPattiGame({
       return;
     }
 
-    setDealing(true);
+    const prevBalance = balance;
     soundManager.cards.chipBet();
+    soundManager.cards.cardDeal();
+    onBalanceChange(roundCoins(balance - amount));
+    setDealing(true);
     try {
-      const res = await playApi.teenPatti({ stake: amount });
-      soundManager.cards.cardDeal();
-      await new Promise((r) => setTimeout(r, 420));
+      const [res] = await Promise.all([
+        playApi.teenPatti({ stake: amount }),
+        sleep(220),
+      ]);
       soundManager.cards.cardFlip();
       setLastOutcome(res.outcome);
       onBalanceChange(res.balance);
-      loadHistory();
+      setHistory((prev) => prependHistory(prev, res.bet));
 
       if (res.outcome.winner === 'player') {
         soundManager.cards.winPot();
@@ -65,6 +70,7 @@ export default function TeenPattiGame({
         onNotify(`Dealer wins with ${res.outcome.dealerRank}.`, 'info');
       }
     } catch (err) {
+      onBalanceChange(prevBalance);
       onNotify(err.message, 'error');
     } finally {
       setDealing(false);

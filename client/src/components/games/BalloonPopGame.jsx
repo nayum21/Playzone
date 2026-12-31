@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Loader2, Sparkles, Wind } from 'lucide-react';
 import { formatMoney, playApi } from '../../api/client';
 import { soundManager } from '../../utils/soundManager';
+import { roundCoins } from '../../utils/optimistic';
 import GameShell, { StakeControl } from './GameShell';
 
 export default function BalloonPopGame({
@@ -42,13 +43,16 @@ export default function BalloonPopGame({
     if (!amount || amount <= 0) return onNotify('Enter a valid stake.', 'error');
     if (amount > balance) return onNotify('Insufficient wallet balance.', 'error');
 
+    const prevBalance = balance;
+    soundManager.ui.click();
+    onBalanceChange(roundCoins(balance - amount));
     setBusy(true);
     try {
       const res = await playApi.balloonStart({ stake: amount });
       setGame(res.game);
       onBalanceChange(res.balance);
-      soundManager.ui.click();
     } catch (err) {
+      onBalanceChange(prevBalance);
       if (err.data?.activeGame) setGame(err.data.activeGame);
       onNotify(err.message, 'error');
     } finally {
@@ -85,11 +89,11 @@ export default function BalloonPopGame({
   async function handleCashout() {
     if (!isOpen || busy || pumps === 0) return;
     setBusy(true);
+    soundManager.mines.cashout();
     try {
       const res = await playApi.balloonCashout({ roundId: game.roundId });
       setGame(res.game);
       onBalanceChange(res.balance);
-      soundManager.mines.cashout();
       onNotify(`Cashed out +${formatMoney(res.game.payout)} at ${res.game.multiplier}×!`, 'success');
       loadState();
     } catch (err) {

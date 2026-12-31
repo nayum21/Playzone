@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Club, Loader2 } from 'lucide-react';
 import { formatMoney, playApi } from '../../api/client';
 import { soundManager } from '../../utils/soundManager';
+import { roundCoins } from '../../utils/optimistic';
 import GameShell, { StakeControl } from './GameShell';
 import PlayingCard from './PlayingCard';
 
@@ -50,11 +51,13 @@ export default function BlackjackGame({
     if (!amount || amount <= 0) return onNotify('Enter a valid stake.', 'error');
     if (amount > balance) return onNotify('Insufficient wallet balance.', 'error');
 
-    setBusy(true);
+    const prevBalance = balance;
     soundManager.cards.chipBet();
+    soundManager.cards.cardDeal();
+    onBalanceChange(roundCoins(balance - amount));
+    setBusy(true);
     try {
       const res = await playApi.blackjackStart({ stake: amount });
-      soundManager.cards.cardDeal();
       setGame(res.game);
       onBalanceChange(res.balance);
       if (res.game.status === 'settled') {
@@ -67,6 +70,7 @@ export default function BlackjackGame({
         soundManager.cards.cardFlip();
       }
     } catch (err) {
+      onBalanceChange(prevBalance);
       if (err.data?.activeGame) setGame(err.data.activeGame);
       onNotify(err.message, 'error');
     } finally {

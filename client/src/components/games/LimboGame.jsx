@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Loader2, Zap } from 'lucide-react';
 import { formatMoney, playApi } from '../../api/client';
 import { soundManager } from '../../utils/soundManager';
+import { prependHistory, roundCoins } from '../../utils/optimistic';
 import GameShell, { StakeControl } from './GameShell';
 
 const TARGET_PRESETS = [1.5, 2, 5, 10, 25];
@@ -49,13 +50,15 @@ export default function LimboGame({
       return;
     }
 
-    setRolling(true);
+    const prevBalance = balance;
     soundManager.crash.takeoff();
+    onBalanceChange(roundCoins(balance - amount));
+    setRolling(true);
     try {
       const res = await playApi.limbo({ stake: amount, targetMultiplier: numericTarget });
       setLastOutcome(res.outcome);
       onBalanceChange(res.balance);
-      loadHistory();
+      setHistory((prev) => prependHistory(prev, res.bet));
 
       if (res.outcome.won) {
         soundManager.crash.cashout();
@@ -71,6 +74,7 @@ export default function LimboGame({
         );
       }
     } catch (err) {
+      onBalanceChange(prevBalance);
       onNotify(err.message, 'error');
     } finally {
       setRolling(false);

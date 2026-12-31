@@ -1,10 +1,10 @@
-import React, { useMemo, useState } from 'react';
+import React, { memo, useMemo, useState } from 'react';
 import { Search, X, Sparkles, Flame, Radio, ChevronRight, ShieldCheck } from 'lucide-react';
 import { CATEGORIES, GAMES, LIVE_GAMES_COUNT } from '../data/games';
 import GameCard from './GameCard';
 import InstallAppBanner from './InstallAppBanner';
 
-export default function LobbyView({
+function LobbyView({
   username,
   colorGame,
   onSelectGame,
@@ -213,3 +213,5 @@ export default function LobbyView({
     </div>
   );
 }
+
+export default memo(LobbyView);

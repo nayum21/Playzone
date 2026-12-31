@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { CircleDot, Loader2, Sparkles } from 'lucide-react';
 import { formatMoney, playApi } from '../../api/client';
 import { soundManager } from '../../utils/soundManager';
+import { roundCoins } from '../../utils/optimistic';
 import GameShell, { StakeControl } from './GameShell';
 
 const SHOT_MULTS = [1, 1.45, 2.18, 3.27, 4.91, 7.36];
@@ -42,14 +43,17 @@ export default function PenaltyShootoutGame({
     if (!amount || amount <= 0) return onNotify('Enter a valid stake.', 'error');
     if (amount > balance) return onNotify('Insufficient wallet balance.', 'error');
 
+    const prevBalance = balance;
+    soundManager.ui.click();
+    onBalanceChange(roundCoins(balance - amount));
     setBusy(true);
     setLastShot(null);
     try {
       const res = await playApi.penaltyStart({ stake: amount });
       setGame(res.game);
       onBalanceChange(res.balance);
-      soundManager.ui.click();
     } catch (err) {
+      onBalanceChange(prevBalance);
       if (err.data?.activeGame) setGame(err.data.activeGame);
       onNotify(err.message, 'error');
     } finally {
@@ -90,11 +94,11 @@ export default function PenaltyShootoutGame({
   async function handleCashout() {
     if (!isOpen || busy || (game?.goals || 0) === 0) return;
     setBusy(true);
+    soundManager.mines.cashout();
     try {
       const res = await playApi.penaltyCashout({ roundId: game.roundId });
       setGame(res.game);
       onBalanceChange(res.balance);
-      soundManager.mines.cashout();
       onNotify(`Cashed out +${formatMoney(res.game.payout)} (${res.game.multiplier}×)!`, 'success');
       loadState();
     } catch (err) {

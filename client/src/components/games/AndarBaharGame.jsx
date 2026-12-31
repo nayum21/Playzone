@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Loader2, Spade } from 'lucide-react';
 import { formatMoney, playApi } from '../../api/client';
 import { soundManager } from '../../utils/soundManager';
+import { prependHistory, roundCoins } from '../../utils/optimistic';
 import GameShell, { StakeControl } from './GameShell';
 import PlayingCard from './PlayingCard';
 
@@ -51,10 +52,12 @@ export default function AndarBaharGame({
       return;
     }
 
+    const prevBalance = balance;
+    soundManager.cards.chipBet();
+    onBalanceChange(roundCoins(balance - amount));
     setDealing(true);
     setLastOutcome(null);
     setVisibleCards([]);
-    soundManager.cards.chipBet();
 
     try {
       const data = await playApi.andarBahar({ selection, stake: amount });
@@ -62,8 +65,8 @@ export default function AndarBaharGame({
       setJokerCard(data.outcome.jokerCard);
       soundManager.cards.cardFlip();
 
-      // Animate dealing cards one by one (capped speed so long sequences finish quickly)
-      const stepMs = seq.length > 14 ? 70 : seq.length > 8 ? 110 : 160;
+      // Animate dealing cards one by one (snappy cap so long sequences stay crisp)
+      const stepMs = seq.length > 14 ? 45 : seq.length > 8 ? 75 : 110;
       let idx = 0;
 
       if (timerRef.current) clearInterval(timerRef.current);
@@ -76,7 +79,7 @@ export default function AndarBaharGame({
           timerRef.current = null;
           setLastOutcome(data.outcome);
           onBalanceChange(data.balance);
-          loadHistory();
+          setHistory((prev) => prependHistory(prev, data.bet));
           setDealing(false);
 
           if (data.outcome.won) {
@@ -92,6 +95,7 @@ export default function AndarBaharGame({
         }
       }, stepMs);
     } catch (err) {
+      onBalanceChange(prevBalance);
       setDealing(false);
       onNotify(err.message, 'error');
     }

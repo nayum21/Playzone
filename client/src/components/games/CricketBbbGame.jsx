@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Loader2, Trophy } from 'lucide-react';
 import { formatMoney, playApi } from '../../api/client';
 import { soundManager } from '../../utils/soundManager';
+import { prependHistory, roundCoins, sleep } from '../../utils/optimistic';
 import GameShell, { StakeControl } from './GameShell';
 
 const OUTCOMES = [
@@ -45,14 +46,18 @@ export default function CricketBbbGame({
     if (!amount || amount <= 0) return onNotify('Enter a valid stake.', 'error');
     if (amount > balance) return onNotify('Insufficient wallet balance.', 'error');
 
+    const prevBalance = balance;
+    soundManager.cricket.batHit();
+    onBalanceChange(roundCoins(balance - amount));
     setBowling(true);
     try {
-      const res = await playApi.cricketBbb({ selection, stake: amount });
-      soundManager.cricket.batHit();
-      await new Promise((r) => setTimeout(r, 450));
+      const [res] = await Promise.all([
+        playApi.cricketBbb({ selection, stake: amount }),
+        sleep(220),
+      ]);
       setLastOutcome(res.outcome);
       onBalanceChange(res.balance);
-      loadHistory();
+      setHistory((prev) => prependHistory(prev, res.bet));
 
       if (res.outcome.outcome === 'wicket') {
         soundManager.cricket.wicket();
@@ -66,6 +71,7 @@ export default function CricketBbbGame({
         onNotify(`Delivery: ${res.outcome.label}`, 'info');
       }
     } catch (err) {
+      onBalanceChange(prevBalance);
       onNotify(err.message, 'error');
     } finally {
       setBowling(false);
