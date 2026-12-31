@@ -2,11 +2,13 @@ import React, { useMemo, useState } from 'react';
 import { Search, X, Sparkles, Flame, Radio, ChevronRight, ShieldCheck } from 'lucide-react';
 import { CATEGORIES, GAMES, LIVE_GAMES_COUNT } from '../data/games';
 import GameCard from './GameCard';
+import InstallAppBanner from './InstallAppBanner';
 
 export default function LobbyView({
   username,
   colorGame,
   onSelectGame,
+  pwa = null,
   showHero = true,
 }) {
   const [search, setSearch] = useState('');
@@ -89,6 +91,8 @@ export default function LobbyView({
           </div>
         </section>
       )}
+
+      {showHero && <InstallAppBanner pwa={pwa} />}
 
       {/* Search + Live Toggle + Category Filter Tabs */}
       <section className="space-y-3">

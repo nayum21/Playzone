@@ -2,6 +2,7 @@ const crypto = require('crypto');
 const { query, withTransaction } = require('../config/db');
 const { executeAtomicWalletTransaction, roundMoney } = require('./walletService');
 const { getGamePayoutScale } = require('./gameSettings');
+const { scheduleReferralCheck } = require('./referralService');
 const { createHttpError } = require('../utils/validators');
 const { VALID_GAME_TYPES } = require('../data/gamesCatalog');
 
@@ -35,10 +36,14 @@ function formatBetRow(row) {
  * Emit private real-time wallet update to a single authenticated user room.
  */
 function emitUserWallet(io, userId, balance, transaction = null) {
-  if (!io || !userId) return;
-  const payload = { balance };
-  if (transaction) payload.transaction = transaction;
-  io.to(`user:${userId}`).emit('wallet:update', payload);
+  if (io && userId) {
+    const payload = { balance };
+    if (transaction) payload.transaction = transaction;
+    io.to(`user:${userId}`).emit('wallet:update', payload);
+  }
+  if (transaction?.type === 'bet') {
+    scheduleReferralCheck(userId, io);
+  }
 }
 
 /**

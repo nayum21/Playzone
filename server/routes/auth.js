@@ -14,6 +14,10 @@ const {
 } = require('../services/smsService');
 const { executeAtomicWalletTransaction, roundMoney } = require('../services/walletService');
 const {
+  ensureUserReferralCode,
+  attachReferralOnSignup,
+} = require('../services/referralService');
+const {
   PUBLIC_USER_COLUMNS,
   sanitizeUser,
   signAuthToken,
@@ -221,6 +225,27 @@ router.post('/register', authLimiter, async (req, res, next) => {
       );
 
       let userRow = insertRes.rows[0];
+      const generatedCode = await ensureUserReferralCode(userRow.id, client);
+      userRow = { ...userRow, referral_code: generatedCode };
+
+      const refCodeInput = req.body?.referralCode || req.body?.ref || '';
+      if (refCodeInput) {
+        const linked = await attachReferralOnSignup({
+          referredUserId: userRow.id,
+          referralCode: refCodeInput,
+          client,
+        });
+        if (linked) {
+          const freshRef = await client.query(
+            `SELECT referred_by_code FROM users WHERE id = $1`,
+            [userRow.id]
+          );
+          userRow = {
+            ...userRow,
+            referred_by_code: freshRef.rows[0]?.referred_by_code || null,
+          };
+        }
+      }
 
       if (Number.isFinite(welcomeBonus) && welcomeBonus > 0) {
         const bonusResult = await executeAtomicWalletTransaction({

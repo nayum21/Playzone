@@ -23,6 +23,18 @@ export default function RegisterScreen({ onSuccess, onSwitchToLogin }) {
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
+  const [referralCode, setReferralCode] = useState(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      return (
+        (params.get('ref') || localStorage.getItem('playzone_ref_code') || '')
+          .trim()
+          .toUpperCase()
+      );
+    } catch {
+      return '';
+    }
+  });
   const [showPassword, setShowPassword] = useState(false);
 
   const [otp, setOtp] = useState('');
@@ -113,7 +125,13 @@ export default function RegisterScreen({ onSuccess, onSwitchToLogin }) {
           phone: phone.trim() || null,
           email: email.trim().toLowerCase() || null,
           password,
+          referralCode: referralCode.trim().toUpperCase() || undefined,
         });
+        try {
+          localStorage.removeItem('playzone_ref_code');
+        } catch {
+          // ignore
+        }
         onSuccess(regRes);
         return;
       }
@@ -183,7 +201,13 @@ export default function RegisterScreen({ onSuccess, onSwitchToLogin }) {
         email: email.trim().toLowerCase() || null,
         password,
         verificationToken: verifyRes.verificationToken,
+        referralCode: referralCode.trim().toUpperCase() || undefined,
       });
+      try {
+        localStorage.removeItem('playzone_ref_code');
+      } catch {
+        // ignore
+      }
 
       onSuccess(regRes);
     } catch (err) {
@@ -311,6 +335,22 @@ export default function RegisterScreen({ onSuccess, onSwitchToLogin }) {
                 </div>
               </div>
 
+              <div>
+                <label className="mb-1.5 block text-xs font-semibold text-slate-300">
+                  Referral Code <span className="text-slate-500">(optional)</span>
+                </label>
+                <div className="flex items-center gap-2 rounded-2xl border border-[#2A161A] bg-[#0A0708]/85 px-3.5 py-2.5 focus-within:border-[#FF2E4D]/60">
+                  <span className="font-mono text-xs font-bold text-[#FF2E4D]">REF</span>
+                  <input
+                    type="text"
+                    value={referralCode}
+                    onChange={(e) => setReferralCode(e.target.value.toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 20))}
+                    placeholder="e.g. PZ74X9K2"
+                    className="w-full bg-transparent font-mono text-sm uppercase tracking-wider text-white outline-none placeholder:text-slate-500"
+                  />
+                </div>
+              </div>
+
               {error && (
                 <div className="flex items-start gap-2 rounded-xl border border-rose-400/35 bg-rose-500/10 px-3 py-2.5 text-xs font-medium text-rose-200">
                   <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
@@ -367,6 +407,22 @@ export default function RegisterScreen({ onSuccess, onSwitchToLogin }) {
                 >
                   {cooldown > 0 ? `Resend in ${cooldown}s` : 'Resend OTP'}
                 </button>
+              </div>
+
+              <div>
+                <label className="mb-1.5 block text-xs font-semibold text-slate-300">
+                  Referral Code <span className="text-slate-500">(optional)</span>
+                </label>
+                <div className="flex items-center gap-2 rounded-2xl border border-[#2A161A] bg-[#0A0708]/85 px-3.5 py-2.5 focus-within:border-[#FF2E4D]/60">
+                  <span className="font-mono text-xs font-bold text-[#FF2E4D]">REF</span>
+                  <input
+                    type="text"
+                    value={referralCode}
+                    onChange={(e) => setReferralCode(e.target.value.toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 20))}
+                    placeholder="e.g. PZ74X9K2"
+                    className="w-full bg-transparent font-mono text-sm uppercase tracking-wider text-white outline-none placeholder:text-slate-500"
+                  />
+                </div>
               </div>
 
               {error && (

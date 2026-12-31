@@ -3,7 +3,7 @@ const { query } = require('../config/db');
 const { getJwtSecret } = require('../services/otpService');
 
 const PUBLIC_USER_COLUMNS =
-  'id, username, phone, email, role, wallet_balance, is_verified, is_banned, created_at';
+  'id, username, phone, email, role, wallet_balance, is_verified, is_banned, referral_code, referred_by_code, created_at';
 
 function sanitizeUser(row) {
   if (!row) return null;
@@ -16,6 +16,8 @@ function sanitizeUser(row) {
     wallet_balance: Number(row.wallet_balance),
     is_verified: Boolean(row.is_verified),
     is_banned: Boolean(row.is_banned),
+    referral_code: row.referral_code || null,
+    referred_by_code: row.referred_by_code || null,
     created_at: row.created_at,
   };
 }

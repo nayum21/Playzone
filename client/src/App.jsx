@@ -11,6 +11,7 @@ import {
 import { GAMES } from './data/games';
 import Header from './components/Header';
 import BottomNav from './components/BottomNav';
+import { IosInstallModal, usePwaInstall } from './components/InstallAppBanner';
 import LobbyView from './components/LobbyView';
 import ColourPredictionView from './components/ColourPredictionView';
 import WalletView from './components/WalletView';
@@ -72,9 +73,27 @@ export default function App() {
   } = useAuth();
 
   const [authView, setAuthView] = useState('login');
+  const pwa = usePwaInstall();
   const [routePath, setRoutePath] = useState(() =>
     typeof window !== 'undefined' ? window.location.pathname : '/'
   );
+
+  // Capture ?ref=CODE from invite link and persist for signup
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    const refParam = (params.get('ref') || '').trim().toUpperCase();
+    if (refParam && /^[A-Z0-9-]{4,20}$/.test(refParam)) {
+      try {
+        localStorage.setItem('playzone_ref_code', refParam);
+      } catch {
+        // ignore storage errors
+      }
+      if (!isAuthenticated) {
+        setAuthView('register');
+      }
+    }
+  }, [isAuthenticated]);
   const [activeTab, setActiveTab] = useState('home');
   const [activeGameId, setActiveGameId] = useState(null);
 
@@ -458,6 +477,7 @@ export default function App() {
         username={user?.username}
         isAdmin={user?.role === 'admin'}
         isConnected={isConnected}
+        pwa={pwa}
         onLogoClick={() => handleNavChange('home')}
         onWalletClick={() => handleNavChange('wallet')}
         onProfileClick={() => handleNavChange('profile')}
@@ -494,6 +514,7 @@ export default function App() {
             username={user?.username}
             colorGame={colorGame}
             onSelectGame={handleSelectGame}
+            pwa={pwa}
             showHero
           />
         )}
@@ -505,6 +526,7 @@ export default function App() {
             username={user?.username}
             colorGame={colorGame}
             onSelectGame={handleSelectGame}
+            pwa={pwa}
             showHero={false}
           />
         )}
@@ -544,6 +566,11 @@ export default function App() {
       </main>
 
       <BottomNav activeTab={activeTab} onChange={handleNavChange} />
+      <IosInstallModal
+        open={pwa.iosGuideOpen}
+        isIos={pwa.isIos}
+        onClose={() => pwa.setIosGuideOpen(false)}
+      />
     </div>
   );
 }

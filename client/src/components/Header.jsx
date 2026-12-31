@@ -1,5 +1,5 @@
 import React from 'react';
-import { Wallet, Zap, Plus, Loader2, User, Shield } from 'lucide-react';
+import { Wallet, Zap, Plus, Loader2, User, Shield, Download } from 'lucide-react';
 import AnimatedBalance from './AnimatedBalance';
 
 export default function Header({
@@ -15,6 +15,7 @@ export default function Header({
   addingFunds = false,
   onDemoTopup,
   username,
+  pwa = null,
 }) {
   return (
     <header className="sticky top-0 z-40 border-b border-[#2A161A] bg-[#0A0708]/90 backdrop-blur-xl">
@@ -76,6 +77,18 @@ export default function Header({
                 <Plus className="h-3.5 w-3.5 stroke-[3]" />
               )}
               <span>Add Demo</span>
+            </button>
+          )}
+
+          {pwa?.canInstall && (
+            <button
+              type="button"
+              onClick={pwa.triggerInstall}
+              className="hidden shrink-0 items-center gap-1 rounded-xl border border-[#FF2E4D]/45 bg-[#FF2E4D]/15 px-2.5 py-1.5 text-[11px] font-bold text-rose-200 transition hover:scale-[1.02] hover:bg-[#FF2E4D] hover:text-white active:scale-95 md:inline-flex md:px-3 md:py-2 md:text-xs"
+              title="Install PlayZone App"
+            >
+              <Download className="h-3.5 w-3.5" />
+              <span>Install</span>
             </button>
           )}
 

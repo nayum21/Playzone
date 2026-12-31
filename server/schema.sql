@@ -90,6 +90,43 @@ CREATE INDEX IF NOT EXISTS idx_game_rounds_type_created
   ON game_rounds (game_type, created_at DESC);
 
 -- ---------------------------------------------------------------------------
+-- 10. Strict Referrer-Only Reward System (UUID-compatible migrations)
+-- ---------------------------------------------------------------------------
+ALTER TABLE users ADD COLUMN IF NOT EXISTS referral_code VARCHAR(20) UNIQUE;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS referred_by_code VARCHAR(20);
+
+CREATE TABLE IF NOT EXISTS referral_settings (
+  id                  INTEGER       PRIMARY KEY DEFAULT 1 CHECK (id = 1),
+  enabled             BOOLEAN       NOT NULL DEFAULT true,
+  bonus_amount        NUMERIC(10,2) NOT NULL DEFAULT 20.00 CHECK (bonus_amount >= 0),
+  min_deposit_amount  NUMERIC(10,2) NOT NULL DEFAULT 100.00 CHECK (min_deposit_amount >= 0),
+  updated_at          TIMESTAMPTZ   NOT NULL DEFAULT NOW()
+);
+
+INSERT INTO referral_settings (id, enabled, bonus_amount, min_deposit_amount)
+VALUES (1, true, 20.00, 100.00)
+ON CONFLICT (id) DO NOTHING;
+
+CREATE TABLE IF NOT EXISTS referrals (
+  id                SERIAL        PRIMARY KEY,
+  referrer_id       UUID          NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  referred_user_id  UUID          NOT NULL UNIQUE REFERENCES users(id) ON DELETE CASCADE,
+  status            VARCHAR(20)   NOT NULL DEFAULT 'pending'
+                                  CHECK (status IN ('pending', 'qualified', 'completed')),
+  bonus_amount      NUMERIC(10,2) NOT NULL DEFAULT 20.00 CHECK (bonus_amount >= 0),
+  first_deposit_at  TIMESTAMPTZ,
+  first_bet_at      TIMESTAMPTZ,
+  created_at        TIMESTAMPTZ   NOT NULL DEFAULT NOW(),
+  qualified_at      TIMESTAMPTZ,
+  CONSTRAINT referrals_no_self CHECK (referrer_id <> referred_user_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_referrals_referrer_created
+  ON referrals (referrer_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_referrals_status
+  ON referrals (status);
+
+-- ---------------------------------------------------------------------------
 -- 5. bets (shared across all 24 PlayZone games)
 -- ---------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS bets (

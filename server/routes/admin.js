@@ -9,6 +9,11 @@ const {
   bulkUpdateGameSettings,
 } = require('../services/gameSettings');
 const { formatPaymentSettings, getPaymentSettings, isSafeImageSource } = require('../services/paymentService');
+const {
+  getReferralSettings,
+  updateReferralSettings,
+  tryQualifyReferral,
+} = require('../services/referralService');
 const { GAMES_CATALOG } = require('../data/gamesCatalog');
 const { createHttpError } = require('../utils/validators');
 
@@ -535,6 +540,15 @@ router.post('/transactions/:txId/review', async (req, res, next) => {
         transaction: outcome.transaction,
       });
     }
+    if (
+      decision === 'approve' &&
+      outcome.transaction?.type === 'deposit' &&
+      outcome.transaction?.status === 'completed'
+    ) {
+      tryQualifyReferral({ referredUserId: outcome.userId, io }).catch((err) => {
+        console.warn('[referral] Legacy deposit qualification failed:', err.message);
+      });
+    }
 
     return res.json({ success: true, ...outcome });
   } catch (err) {
@@ -794,6 +808,11 @@ router.post('/payments/deposits/:id/review', async (req, res, next) => {
         transaction: outcome.transaction,
       });
     }
+    if (decision === 'approve') {
+      tryQualifyReferral({ referredUserId: outcome.userId, io }).catch((err) => {
+        console.warn('[referral] Deposit qualification failed:', err.message);
+      });
+    }
 
     return res.json({ success: true, ...outcome });
   } catch (err) {
@@ -908,6 +927,66 @@ router.post('/payments/withdrawals/:id/review', async (req, res, next) => {
     }
 
     return res.json({ success: true, ...outcome });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+// ---------------------------------------------------------------------------
+// Referral Program Control & Audit
+// ---------------------------------------------------------------------------
+router.get('/referrals', async (_req, res, next) => {
+  try {
+    const [settings, statsRes, listRes] = await Promise.all([
+      getReferralSettings(),
+      query(
+        `SELECT
+           COUNT(*)::int AS total_referrals,
+           COUNT(*) FILTER (WHERE status = 'completed')::int AS completed_referrals,
+           COUNT(*) FILTER (WHERE status <> 'completed')::int AS pending_referrals,
+           COALESCE(SUM(bonus_amount) FILTER (WHERE status = 'completed'), 0)::numeric(14,2) AS total_bonus_paid
+         FROM referrals`
+      ),
+      query(
+        `SELECT r.id, r.referrer_id, r.referred_user_id, r.status, r.bonus_amount,
+                r.first_deposit_at, r.first_bet_at, r.created_at, r.qualified_at,
+                u1.username AS referrer_username, u1.referral_code AS referrer_code,
+                u2.username AS referred_username
+           FROM referrals r
+           JOIN users u1 ON u1.id = r.referrer_id
+           JOIN users u2 ON u2.id = r.referred_user_id
+          ORDER BY r.created_at DESC
+          LIMIT 100`
+      ),
+    ]);
+
+    const s = statsRes.rows[0] || {};
+    return res.json({
+      settings,
+      stats: {
+        totalReferrals: Number(s.total_referrals || 0),
+        completedReferrals: Number(s.completed_referrals || 0),
+        pendingReferrals: Number(s.pending_referrals || 0),
+        totalBonusPaid: roundMoney(s.total_bonus_paid || 0),
+      },
+      referrals: listRes.rows.map((r) => ({
+        ...r,
+        bonus_amount: roundMoney(r.bonus_amount),
+      })),
+    });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+router.patch('/referrals/settings', async (req, res, next) => {
+  try {
+    const settings = await updateReferralSettings({
+      enabled: req.body?.enabled,
+      bonusAmount: req.body?.bonusAmount,
+      minDepositAmount: req.body?.minDepositAmount,
+    });
+    return res.json({ success: true, settings });
   } catch (err) {
     return next(err);
   }

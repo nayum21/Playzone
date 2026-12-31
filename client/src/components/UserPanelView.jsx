@@ -86,8 +86,16 @@ export default function UserPanelView({
     totalPayout: 0,
   });
   const [referralCode, setReferralCode] = useState(
-    user?.referral_code || `PZ-${String(user?.id || '').replace(/-/g, '').slice(0, 8).toUpperCase()}`
+    user?.referral_code || ''
   );
+  const [referralData, setReferralData] = useState({
+    enabled: true,
+    bonusAmount: 20,
+    minDepositAmount: 100,
+    stats: { totalInvited: 0, pendingCount: 0, completedCount: 0, totalEarned: 0 },
+    referrals: [],
+    rewardHint: '',
+  });
   const [editing, setEditing] = useState(false);
   const [editForm, setEditForm] = useState({
     username: user?.username || '',
@@ -151,9 +159,27 @@ export default function UserPanelView({
     }
   }, [onUserUpdated]);
 
+  const loadReferral = useCallback(async () => {
+    try {
+      const data = await userApi.getReferral();
+      if (data.referralCode) setReferralCode(data.referralCode);
+      setReferralData({
+        enabled: Boolean(data.enabled),
+        bonusAmount: Number(data.bonusAmount ?? 20),
+        minDepositAmount: Number(data.minDepositAmount ?? 100),
+        stats: data.stats || { totalInvited: 0, pendingCount: 0, completedCount: 0, totalEarned: 0 },
+        referrals: data.referrals || [],
+        rewardHint: data.rewardHint || '',
+      });
+    } catch {
+      // ignore
+    }
+  }, []);
+
   useEffect(() => {
     loadProfile();
-  }, [loadProfile]);
+    loadReferral();
+  }, [loadProfile, loadReferral]);
 
   // Load Wallet Ledger
   const loadTransactions = useCallback(
@@ -947,40 +973,84 @@ export default function UserPanelView({
 
       {/* ── 4. REFERRAL / INVITE SECTION ───────────────────────────────── */}
       {section === 'referral' && (
-        <section className="glass-card space-y-5 rounded-3xl border-emerald-500/25 p-5 sm:p-6">
-          <div className="flex items-start gap-3">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-emerald-500/20 text-emerald-300">
-              <Gift className="h-5 w-5" />
+        <section className="glass-card space-y-5 rounded-3xl border-[#FF2E4D]/35 p-5 shadow-crimson-sm sm:p-6">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="flex items-start gap-3">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#FF2E4D]/25 to-[#F97316]/20 text-[#FF2E4D]">
+                <Gift className="h-5 w-5" />
+              </div>
+              <div>
+                <h2 className="text-lg font-extrabold text-white">Refer &amp; Earn</h2>
+                <p className="mt-0.5 text-xs text-[#94A3B8]">
+                  Earn <span className="font-mono font-bold text-emerald-400">₹{formatMoney(referralData.bonusAmount)}</span> for every qualified friend!
+                </p>
+              </div>
             </div>
-            <div>
-              <h2 className="text-lg font-extrabold text-white">Invite Friends to PlayZone</h2>
-              <p className="mt-0.5 text-xs text-slate-400">
-                Share your unique referral code or invite link with one click.
-              </p>
+            <span className="rounded-full border border-emerald-400/35 bg-emerald-500/15 px-3 py-1 text-[10px] font-bold uppercase text-emerald-300">
+              Referrer-Only Bonus
+            </span>
+          </div>
+
+          {/* Live Referral Stats */}
+          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+            <div className="rounded-2xl border border-[#2A161A] bg-[#0A0708]/75 p-3">
+              <div className="text-[10px] font-bold uppercase text-[#94A3B8]">Invited</div>
+              <div className="mt-0.5 font-mono text-xl font-extrabold text-white">
+                {referralData.stats.totalInvited}
+              </div>
+            </div>
+            <div className="rounded-2xl border border-[#2A161A] bg-[#0A0708]/75 p-3">
+              <div className="text-[10px] font-bold uppercase text-[#94A3B8]">Pending</div>
+              <div className="mt-0.5 font-mono text-xl font-extrabold text-amber-300">
+                {referralData.stats.pendingCount}
+              </div>
+            </div>
+            <div className="rounded-2xl border border-[#2A161A] bg-[#0A0708]/75 p-3">
+              <div className="text-[10px] font-bold uppercase text-[#94A3B8]">Completed</div>
+              <div className="mt-0.5 font-mono text-xl font-extrabold text-emerald-300">
+                {referralData.stats.completedCount}
+              </div>
+            </div>
+            <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-3">
+              <div className="text-[10px] font-bold uppercase text-emerald-300">Earned</div>
+              <div className="mt-0.5 font-mono text-xl font-extrabold text-emerald-400">
+                ₹{formatMoney(referralData.stats.totalEarned)}
+              </div>
             </div>
           </div>
 
-          <div className="rounded-2xl border border-emerald-500/30 bg-[#0B0E14]/80 p-4">
-            <div className="text-[10px] font-bold uppercase tracking-widest text-slate-400">
+          <div className="rounded-2xl border border-[#FF2E4D]/35 bg-[#0A0708]/85 p-4">
+            <div className="text-[10px] font-bold uppercase tracking-widest text-[#94A3B8]">
               Your Unique Referral Code
             </div>
             <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
-              <span className="font-mono text-2xl font-extrabold tracking-widest text-emerald-300">
-                {referralCode}
+              <span className="font-mono text-2xl font-extrabold tracking-widest text-[#FF2E4D]">
+                {referralCode || '—'}
               </span>
-              <button
-                type="button"
-                onClick={() => handleCopy('code', referralCode)}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-400 px-4 py-2.5 text-xs font-extrabold text-[#06120D] shadow-emerald-sm transition hover:brightness-110 active:scale-95"
-              >
-                {copiedKey === 'code' ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
-                {copiedKey === 'code' ? 'Copied!' : 'Copy Code'}
-              </button>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => handleCopy('code', referralCode)}
+                  className="btn-crimson inline-flex items-center gap-1.5 rounded-xl px-4 py-2.5 text-xs font-extrabold"
+                >
+                  {copiedKey === 'code' ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+                  {copiedKey === 'code' ? 'Copied!' : 'Copy Code'}
+                </button>
+                <a
+                  href={`https://wa.me/?text=${encodeURIComponent(`Join PlayZone using my referral code ${referralCode}: ${inviteLink}`)}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-400/40 bg-emerald-500/15 px-3.5 py-2.5 text-xs font-bold text-emerald-300 transition hover:bg-emerald-500 hover:text-[#06120D]"
+                >
+                  <Share2 className="h-3.5 w-3.5" />
+                  WhatsApp
+                </a>
+              </div>
             </div>
           </div>
 
-          <div className="rounded-2xl border border-white/[0.08] bg-white/[0.03] p-4">
-            <div className="text-[10px] font-bold uppercase tracking-widest text-slate-400">
+          <div className="rounded-2xl border border-[#2A161A] bg-white/[0.02] p-4">
+            <div className="text-[10px] font-bold uppercase tracking-widest text-[#94A3B8]">
               Invite Link
             </div>
             <div className="mt-2 flex items-center gap-2">
@@ -988,12 +1058,12 @@ export default function UserPanelView({
                 type="text"
                 readOnly
                 value={inviteLink}
-                className="w-full rounded-xl border border-white/10 bg-[#0B0E14]/90 px-3 py-2 font-mono text-xs text-slate-200 outline-none"
+                className="w-full rounded-xl border border-[#2A161A] bg-[#0A0708]/90 px-3 py-2 font-mono text-xs text-slate-200 outline-none"
               />
               <button
                 type="button"
                 onClick={() => handleCopy('link', inviteLink)}
-                className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-emerald-400/35 bg-emerald-500/15 px-3.5 py-2 text-xs font-bold text-emerald-200 hover:bg-emerald-500 hover:text-[#06120D]"
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-[#FF2E4D]/40 bg-[#FF2E4D]/15 px-3.5 py-2 text-xs font-bold text-rose-200 hover:bg-[#FF2E4D] hover:text-white"
               >
                 {copiedKey === 'link' ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
                 Copy Link
@@ -1001,24 +1071,94 @@ export default function UserPanelView({
             </div>
           </div>
 
+          <div className="rounded-2xl border border-amber-400/30 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-200">
+            <strong>Strict Reward Rule:</strong>{' '}
+            {referralData.rewardHint ||
+              `Only YOU (the referrer) earn ₹${formatMoney(referralData.bonusAmount)} after your friend completes their 1st approved deposit (min ₹${formatMoney(referralData.minDepositAmount)}) AND places their 1st bet.`}
+          </div>
+
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             {[
-              { step: '1', title: 'Copy your code', desc: 'Tap Copy Code or Copy Link above.' },
-              { step: '2', title: 'Share with friends', desc: 'Send it over WhatsApp, Telegram, or SMS.' },
-              { step: '3', title: 'Play together', desc: 'Join live 60s Colour Prediction rounds together.' },
+              { step: '1', title: 'Friend signs up', desc: 'Using your referral code or link.' },
+              {
+                step: '2',
+                title: '1st Deposit & 1st Bet',
+                desc: `Min ₹${formatMoney(referralData.minDepositAmount)} approved deposit + 1 bet.`,
+              },
+              {
+                step: '3',
+                title: `You get ₹${formatMoney(referralData.bonusAmount)}`,
+                desc: 'Credited atomically to your wallet.',
+              },
             ].map((item) => (
               <div
                 key={item.step}
-                className="rounded-2xl border border-white/[0.06] bg-white/[0.025] p-3.5"
+                className="rounded-2xl border border-[#2A161A] bg-[#0A0708]/60 p-3.5"
               >
-                <div className="mb-1.5 flex h-6 w-6 items-center justify-center rounded-lg bg-emerald-500/20 font-mono text-xs font-extrabold text-emerald-300">
+                <div className="mb-1.5 flex h-6 w-6 items-center justify-center rounded-lg bg-[#FF2E4D]/20 font-mono text-xs font-extrabold text-[#FF2E4D]">
                   {item.step}
                 </div>
                 <div className="text-xs font-bold text-white">{item.title}</div>
-                <p className="mt-0.5 text-[11px] text-slate-400">{item.desc}</p>
+                <p className="mt-0.5 text-[11px] text-[#94A3B8]">{item.desc}</p>
               </div>
             ))}
           </div>
+
+          {referralData.referrals.length > 0 && (
+            <div className="space-y-2">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-[#94A3B8]">
+                Your Invited Friends ({referralData.referrals.length})
+              </h3>
+              <div className="overflow-x-auto rounded-2xl border border-[#2A161A]">
+                <table className="w-full min-w-[460px] text-left text-xs">
+                  <thead className="bg-white/[0.04] text-[10px] font-bold uppercase text-[#94A3B8]">
+                    <tr>
+                      <th className="px-3 py-2">Friend</th>
+                      <th className="px-3 py-2 text-center">Deposit</th>
+                      <th className="px-3 py-2 text-center">1st Bet</th>
+                      <th className="px-3 py-2 text-right">Reward</th>
+                      <th className="px-3 py-2 text-center">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#2A161A]">
+                    {referralData.referrals.map((r) => (
+                      <tr key={r.id}>
+                        <td className="px-3 py-2 font-bold text-white">{r.username}</td>
+                        <td className="px-3 py-2 text-center">
+                          {r.hasDeposited ? (
+                            <span className="text-emerald-400">✓</span>
+                          ) : (
+                            <span className="text-[#94A3B8]">—</span>
+                          )}
+                        </td>
+                        <td className="px-3 py-2 text-center">
+                          {r.hasBet ? (
+                            <span className="text-emerald-400">✓</span>
+                          ) : (
+                            <span className="text-[#94A3B8]">—</span>
+                          )}
+                        </td>
+                        <td className="px-3 py-2 text-right font-mono font-bold text-emerald-300">
+                          ₹{formatMoney(r.bonusAmount)}
+                        </td>
+                        <td className="px-3 py-2 text-center">
+                          <span
+                            className={`rounded-md px-2 py-0.5 text-[10px] font-bold uppercase ${
+                              r.status === 'completed'
+                                ? 'bg-emerald-500/20 text-emerald-300'
+                                : 'bg-amber-500/20 text-amber-300'
+                            }`}
+                          >
+                            {r.status}
+                          </span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
         </section>
       )}
 

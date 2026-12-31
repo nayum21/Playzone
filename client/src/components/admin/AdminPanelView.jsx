@@ -26,10 +26,12 @@ import {
   ArrowDownLeft,
   ArrowUpRight,
   QrCode,
+  Gift,
 } from 'lucide-react';
 import { adminApi, formatMoney } from '../../api/client';
 import { GAMES } from '../../data/games';
 import AdminPaymentsSection from './AdminPaymentsSection';
+import AdminReferralsSection from './AdminReferralsSection';
 
 const ADMIN_TABS = [
   { id: 'overview', label: 'Overview', icon: LayoutDashboard },
@@ -37,6 +39,7 @@ const ADMIN_TABS = [
   { id: 'withdrawals', label: 'Withdrawals', icon: ArrowUpRight },
   { id: 'payment_settings', label: 'UPI / QR Settings', icon: QrCode },
   { id: 'games', label: 'Game Control', icon: SlidersHorizontal },
+  { id: 'referrals', label: 'Referrals', icon: Gift },
   { id: 'users', label: 'Users & Wallets', icon: Users },
   { id: 'transactions', label: 'Transactions', icon: Receipt },
   { id: 'bets', label: 'Bet Logs', icon: History },
@@ -1375,6 +1378,8 @@ export default function AdminPanelView({
         {(tab === 'deposits' || tab === 'withdrawals' || tab === 'payment_settings') && (
           <AdminPaymentsSection mode={tab} onNotify={onNotify} />
         )}
+
+        {tab === 'referrals' && <AdminReferralsSection onNotify={onNotify} />}
       </main>
 
       {/* Manual Credit / Debit Wallet Modal (Portal above all stacking contexts) */}

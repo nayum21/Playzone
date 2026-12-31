@@ -151,6 +151,10 @@ export const adminApi = {
     api.get('/admin/payments/withdrawals', { params }).then((r) => r.data),
   reviewWithdrawalRequest: (id, payload) =>
     api.post(`/admin/payments/withdrawals/${id}/review`, payload).then((r) => r.data),
+  // Referrals Admin
+  getReferrals: () => api.get('/admin/referrals').then((r) => r.data),
+  updateReferralSettings: (payload) =>
+    api.patch('/admin/referrals/settings', payload).then((r) => r.data),
 };
 
 // User UPI / QR Payments API helpers

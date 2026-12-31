@@ -4,6 +4,11 @@ const { query } = require('../config/db');
 const { authenticate, PUBLIC_USER_COLUMNS, sanitizeUser } = require('../middleware/auth');
 const { GAMES_CATALOG } = require('../data/gamesCatalog');
 const {
+  ensureUserReferralCode,
+  getReferralSettings,
+} = require('../services/referralService');
+const { roundMoney } = require('../services/walletService');
+const {
   isEmail,
   normalizeEmail,
   normalizePhone,
@@ -58,7 +63,8 @@ router.get('/profile', async (req, res, next) => {
     }
 
     const s = statsRes.rows[0] || {};
-    const referralCode = buildReferralCode(userRow.id);
+    const referralCode =
+      userRow.referral_code || (await ensureUserReferralCode(userRow.id));
 
     return res.json({
       user: {
@@ -139,12 +145,13 @@ router.patch('/profile', async (req, res, next) => {
     );
 
     const updated = sanitizeUser(updateRes.rows[0]);
+    const refCode = updated.referral_code || (await ensureUserReferralCode(updated.id));
     return res.json({
       success: true,
       message: 'Profile updated successfully.',
       user: {
         ...updated,
-        referral_code: buildReferralCode(updated.id),
+        referral_code: refCode,
       },
     });
   } catch (err) {
@@ -303,15 +310,60 @@ router.get('/bets', async (req, res, next) => {
 
 /**
  * GET /api/user/referral
- * Returns unique referral code derived from user UUID.
+ * Returns real referral code, bonus rules, live stats, and invited user statuses.
  */
-router.get('/referral', (req, res) => {
-  const referralCode = buildReferralCode(req.user.id);
-  return res.json({
-    referralCode,
-    invitePath: `/?ref=${referralCode}`,
-    rewardHint: 'Share your unique code to invite friends to PlayZone.',
-  });
+router.get('/referral', async (req, res, next) => {
+  try {
+    const [referralCode, settings, listRes] = await Promise.all([
+      ensureUserReferralCode(req.user.id),
+      getReferralSettings(),
+      query(
+        `SELECT r.id, r.status, r.bonus_amount, r.first_deposit_at, r.first_bet_at,
+                r.created_at, r.qualified_at, u.username
+           FROM referrals r
+           JOIN users u ON u.id = r.referred_user_id
+          WHERE r.referrer_id = $1
+          ORDER BY r.created_at DESC
+          LIMIT 50`,
+        [req.user.id]
+      ),
+    ]);
+
+    const referrals = listRes.rows.map((r) => ({
+      id: r.id,
+      username: r.username,
+      status: r.status,
+      bonusAmount: roundMoney(r.bonus_amount),
+      hasDeposited: Boolean(r.first_deposit_at),
+      hasBet: Boolean(r.first_bet_at),
+      createdAt: r.created_at,
+      qualifiedAt: r.qualified_at,
+    }));
+
+    const completed = referrals.filter((r) => r.status === 'completed');
+    const pending = referrals.filter((r) => r.status !== 'completed');
+    const totalEarned = roundMoney(
+      completed.reduce((sum, r) => sum + Number(r.bonusAmount || 0), 0)
+    );
+
+    return res.json({
+      referralCode,
+      invitePath: `/?ref=${referralCode}`,
+      enabled: settings.enabled,
+      bonusAmount: settings.bonusAmount,
+      minDepositAmount: settings.minDepositAmount,
+      stats: {
+        totalInvited: referrals.length,
+        pendingCount: pending.length,
+        completedCount: completed.length,
+        totalEarned,
+      },
+      referrals,
+      rewardHint: `Earn ₹${settings.bonusAmount} ONLY after your friend makes their 1st approved deposit (min ₹${settings.minDepositAmount}) and places their 1st bet.`,
+    });
+  } catch (err) {
+    return next(err);
+  }
 });
 
 module.exports = router;

@@ -2,6 +2,7 @@ const crypto = require('crypto');
 const { query, withTransaction } = require('../config/db');
 const { executeAtomicWalletTransaction, roundMoney } = require('./walletService');
 const { getGamePayoutScale } = require('./gameSettings');
+const { scheduleReferralCheck } = require('./referralService');
 const { createHttpError } = require('../utils/validators');
 
 const DEFAULT_ROUND_DURATION = 60;
@@ -545,6 +546,7 @@ function createColorGameEngine(io) {
       balance: result.balance,
       transaction: result.transaction,
     });
+    scheduleReferralCheck(userId, io);
     emitAdminUpdate();
 
     return result;

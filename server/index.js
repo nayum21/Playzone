@@ -15,6 +15,7 @@ const { apiLimiter } = require('./middleware/rateLimiter');
 const { getJwtSecret } = require('./services/otpService');
 const { createColorGameEngine } = require('./services/colorGameEngine');
 const { loadGameSettingsFromDb, isGamePaused } = require('./services/gameSettings');
+const { backfillMissingReferralCodes } = require('./services/referralService');
 const authRoutes = require('./routes/auth');
 const walletRoutes = require('./routes/wallet');
 const gameRoutes = require('./routes/games');
@@ -269,6 +270,7 @@ async function bootstrap() {
     await ensureDatabaseSchema();
     await ensureConfiguredAdmins();
     await loadGameSettingsFromDb();
+    await backfillMissingReferralCodes();
   } catch (err) {
     console.warn(
       `[DB] PostgreSQL connection/schema initialization failed (${err.message}). Make sure Postgres is running and schema.sql is valid.`
