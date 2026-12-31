@@ -5,10 +5,19 @@ const SCRIPT_SRC = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render
 // Cloudflare official always-pass test site key for local dev only
 const DEV_TEST_SITE_KEY = '1x00000000000000000000AA';
 
+let warnedMissingKey = false;
+
 export function getTurnstileSiteKey() {
   const configured = String(import.meta.env.VITE_TURNSTILE_SITE_KEY || '').trim();
   if (configured) return configured;
-  return import.meta.env.DEV ? DEV_TEST_SITE_KEY : '';
+  if (import.meta.env.DEV) return DEV_TEST_SITE_KEY;
+  if (!warnedMissingKey && typeof console !== 'undefined') {
+    warnedMissingKey = true;
+    console.warn(
+      '[Turnstile] VITE_TURNSTILE_SITE_KEY is missing in this build. Set VITE_TURNSTILE_SITE_KEY in Vercel Environment Variables and redeploy.'
+    );
+  }
+  return '';
 }
 
 let scriptPromise = null;
@@ -84,7 +93,7 @@ export default function TurnstileWidget({
         widgetIdRef.current = turnstile.render(containerRef.current, {
           sitekey: siteKey,
           theme: 'dark',
-          appearance: 'interaction-only',
+          appearance: 'always',
           size: 'flexible',
           callback: (token) => onTokenRef.current?.(token || ''),
           'expired-callback': () => onTokenRef.current?.(''),
@@ -120,11 +129,19 @@ export default function TurnstileWidget({
     }
   }, [resetSignal, enabled, siteKey]);
 
-  if (!enabled || !siteKey) return null;
+  if (!enabled) return null;
+
+  if (!siteKey) {
+    return (
+      <div className={`rounded-xl border border-amber-400/35 bg-amber-500/10 px-3 py-2 text-center text-[11px] text-amber-200 ${className}`}>
+        Cloudflare Turnstile awaiting <code className="font-mono font-bold">VITE_TURNSTILE_SITE_KEY</code>
+      </div>
+    );
+  }
 
   return (
     <div
-      className={`flex min-h-[2px] w-full items-center justify-center overflow-hidden rounded-xl ${className}`}
+      className={`flex min-h-[65px] w-full items-center justify-center overflow-hidden rounded-xl ${className}`}
     >
       <div ref={containerRef} className="w-full" />
     </div>

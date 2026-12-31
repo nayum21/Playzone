@@ -31,7 +31,8 @@ export default function LoginScreen({ onSuccess, onSwitchToRegister }) {
   const [sendingOtp, setSendingOtp] = useState(false);
   const [error, setError] = useState('');
   const [info, setInfo] = useState('');
-  const [turnstileEnabled, setTurnstileEnabled] = useState(Boolean(getTurnstileSiteKey()));
+  const [turnstileEnabled, setTurnstileEnabled] = useState(true);
+  const [turnstileRequired, setTurnstileRequired] = useState(false);
   const [turnstileToken, setTurnstileToken] = useState('');
   const [turnstileReset, setTurnstileReset] = useState(0);
 
@@ -41,9 +42,10 @@ export default function LoginScreen({ onSuccess, onSwitchToRegister }) {
       .getConfig()
       .then((cfg) => {
         if (!active) return;
-        if (typeof cfg?.turnstileEnabled === 'boolean') {
-          setTurnstileEnabled(cfg.turnstileEnabled && Boolean(getTurnstileSiteKey()));
-        }
+        const hasSiteKey = Boolean(getTurnstileSiteKey());
+        const serverOn = Boolean(cfg?.turnstileEnabled);
+        setTurnstileEnabled(serverOn || hasSiteKey || true);
+        setTurnstileRequired(serverOn && hasSiteKey);
       })
       .catch(() => {});
     return () => {
@@ -78,7 +80,7 @@ export default function LoginScreen({ onSuccess, onSwitchToRegister }) {
       setError('Enter your registered email or phone number first.');
       return;
     }
-    if (turnstileEnabled && !turnstileToken) {
+    if (turnstileRequired && !turnstileToken) {
       setError('Please wait a moment for the security check to complete.');
       return;
     }
@@ -126,7 +128,7 @@ export default function LoginScreen({ onSuccess, onSwitchToRegister }) {
       setError('Enter the 6-digit OTP code.');
       return;
     }
-    if (turnstileEnabled && !turnstileToken) {
+    if (turnstileRequired && !turnstileToken) {
       setError('Please wait a moment for the security check to complete.');
       return;
     }

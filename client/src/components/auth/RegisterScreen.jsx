@@ -49,7 +49,8 @@ export default function RegisterScreen({ onSuccess, onSwitchToLogin }) {
   const [requireOtp, setRequireOtp] = useState(true);
   const [emailOtpEnabled, setEmailOtpEnabled] = useState(false);
   const [smsOtpEnabled, setSmsOtpEnabled] = useState(false);
-  const [turnstileEnabled, setTurnstileEnabled] = useState(Boolean(getTurnstileSiteKey()));
+  const [turnstileEnabled, setTurnstileEnabled] = useState(true);
+  const [turnstileRequired, setTurnstileRequired] = useState(false);
   const [turnstileToken, setTurnstileToken] = useState('');
   const [turnstileReset, setTurnstileReset] = useState(0);
 
@@ -73,9 +74,10 @@ export default function RegisterScreen({ onSuccess, onSwitchToLogin }) {
         if (typeof cfg?.smsOtpEnabled === 'boolean') {
           setSmsOtpEnabled(cfg.smsOtpEnabled);
         }
-        if (typeof cfg?.turnstileEnabled === 'boolean') {
-          setTurnstileEnabled(cfg.turnstileEnabled && Boolean(getTurnstileSiteKey()));
-        }
+        const hasSiteKey = Boolean(getTurnstileSiteKey());
+        const serverOn = Boolean(cfg?.turnstileEnabled);
+        setTurnstileEnabled(serverOn || hasSiteKey || true);
+        setTurnstileRequired(serverOn && hasSiteKey);
       })
       .catch(() => {
         // Keep default behavior if config endpoint is unavailable
@@ -128,7 +130,7 @@ export default function RegisterScreen({ onSuccess, onSwitchToLogin }) {
       setError('Password must be at least 8 characters long.');
       return;
     }
-    if (turnstileEnabled && !turnstileToken) {
+    if (turnstileRequired && !turnstileToken) {
       setError('Please wait a moment for the security check to complete.');
       return;
     }
@@ -176,7 +178,7 @@ export default function RegisterScreen({ onSuccess, onSwitchToLogin }) {
     if (cooldown > 0 || !otpIdentifier) return;
     setError('');
     setInfo('');
-    if (turnstileEnabled && !turnstileToken) {
+    if (turnstileRequired && !turnstileToken) {
       setError('Please wait a moment for the security check to complete.');
       return;
     }
@@ -209,7 +211,7 @@ export default function RegisterScreen({ onSuccess, onSwitchToLogin }) {
       setError('Enter the full 6-digit verification code.');
       return;
     }
-    if (turnstileEnabled && !turnstileToken) {
+    if (turnstileRequired && !turnstileToken) {
       setError('Please wait a moment for the security check to complete.');
       return;
     }
