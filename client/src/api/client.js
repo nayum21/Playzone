@@ -155,6 +155,10 @@ export const adminApi = {
   getReferrals: () => api.get('/admin/referrals').then((r) => r.data),
   updateReferralSettings: (payload) =>
     api.patch('/admin/referrals/settings', payload).then((r) => r.data),
+  // Persistent App Settings (`app_settings` table)
+  getAppSettings: () => api.get('/admin/app-settings').then((r) => r.data),
+  updateAppSetting: (key, value) =>
+    api.patch(`/admin/app-settings/${encodeURIComponent(key)}`, { value }).then((r) => r.data),
 };
 
 // User UPI / QR Payments API helpers

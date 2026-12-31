@@ -2,8 +2,11 @@ const crypto = require('crypto');
 const { query, withTransaction } = require('../config/db');
 const { executeAtomicWalletTransaction, roundMoney } = require('./walletService');
 const { getGamePayoutScale } = require('./gameSettings');
+const { getAppSetting, setAppSetting } = require('./appSettingsService');
 const { scheduleReferralCheck } = require('./referralService');
 const { createHttpError } = require('../utils/validators');
+
+const COLOUR_SETTINGS_KEY = 'colour_prediction_config';
 
 const DEFAULT_ROUND_DURATION = 60;
 const LOCK_LAST_SECONDS = 5;
@@ -407,12 +410,62 @@ function createColorGameEngine(io) {
       }
     }
 
+    if (usedManual) {
+      state.manualOverride = null;
+      persistColourConfig().catch((err) => {
+        console.warn('[ColourGame] Failed to clear settled override:', err.message);
+      });
+    }
+
     await openNewRound();
   }
 
-  function setManualOverride({ mode, number, color, adminUsername }) {
+  async function loadColourConfig() {
+    try {
+      const cfg = await getAppSetting(COLOUR_SETTINGS_KEY, null);
+      if (!cfg || typeof cfg !== 'object') return;
+      if (typeof cfg.paused === 'boolean') {
+        state.paused = cfg.paused;
+      }
+      if (Number.isInteger(cfg.roundDuration) && cfg.roundDuration >= 15 && cfg.roundDuration <= 300) {
+        state.roundDuration = cfg.roundDuration;
+        if (state.secondsLeft > cfg.roundDuration) {
+          state.secondsLeft = cfg.roundDuration;
+        }
+      }
+      if (cfg.manualOverride && typeof cfg.manualOverride === 'object' && Number.isInteger(cfg.manualOverride.number)) {
+        state.manualOverride = cfg.manualOverride;
+      }
+      console.log(
+        `[DB] Loaded Colour Prediction config (paused=${state.paused}, duration=${state.roundDuration}s, override=${state.manualOverride ? state.manualOverride.selectionLabel : 'auto'})`
+      );
+    } catch (err) {
+      console.warn('[ColourGame] Could not load persisted config:', err.message);
+    }
+  }
+
+  async function persistColourConfig(updatedBy = null) {
+    return setAppSetting(
+      COLOUR_SETTINGS_KEY,
+      {
+        paused: Boolean(state.paused),
+        roundDuration: state.roundDuration,
+        manualOverride: state.manualOverride || null,
+      },
+      updatedBy
+    );
+  }
+
+  async function setManualOverride({ mode, number, color, adminUsername, adminId = null }) {
     if (mode === 'auto' || (number === null && !color)) {
+      const prev = state.manualOverride;
       state.manualOverride = null;
+      try {
+        await persistColourConfig(adminId);
+      } catch (err) {
+        state.manualOverride = prev;
+        throw err;
+      }
       emitAdminUpdate();
       return { mode: 'auto', manualOverride: null };
     }
@@ -438,19 +491,31 @@ function createColorGameEngine(io) {
       throw createHttpError(400, 'Provide a winning number (0–9) or color.');
     }
 
-    state.manualOverride = {
+    const prev = state.manualOverride;
+    const nextOverride = {
       number: chosenNumber,
       colors: getColorsForNumber(chosenNumber),
       selectionLabel,
       setBy: adminUsername || 'admin',
       setAt: new Date().toISOString(),
     };
+    state.manualOverride = nextOverride;
+    try {
+      await persistColourConfig(adminId);
+    } catch (err) {
+      state.manualOverride = prev;
+      throw err;
+    }
 
     emitAdminUpdate();
     return { mode: 'manual', manualOverride: state.manualOverride };
   }
 
-  function updateSettings({ paused, roundDuration }) {
+  async function updateSettings({ paused, roundDuration, adminId = null }) {
+    const prevPaused = state.paused;
+    const prevDuration = state.roundDuration;
+    const prevSeconds = state.secondsLeft;
+
     if (paused !== undefined) {
       state.paused = Boolean(paused);
     }
@@ -464,6 +529,16 @@ function createColorGameEngine(io) {
         state.secondsLeft = sec;
       }
     }
+
+    try {
+      await persistColourConfig(adminId);
+    } catch (err) {
+      state.paused = prevPaused;
+      state.roundDuration = prevDuration;
+      state.secondsLeft = prevSeconds;
+      throw err;
+    }
+
     io.emit('color:state', getPublicSnapshot());
     emitAdminUpdate();
     return {
@@ -623,6 +698,7 @@ function createColorGameEngine(io) {
   }
 
   async function start() {
+    await loadColourConfig();
     await loadRecentHistory();
     await openNewRound();
 
@@ -683,6 +759,7 @@ function createColorGameEngine(io) {
     getAdminSnapshot,
     setManualOverride,
     updateSettings,
+    loadColourConfig,
     getHistory,
     placeBet,
     getUserBetsForCurrentRound,

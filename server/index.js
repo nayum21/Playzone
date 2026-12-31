@@ -287,8 +287,8 @@ async function bootstrap() {
   }
 
   await colorGameEngine.start();
-  if (isGamePaused('colour_prediction')) {
-    colorGameEngine.updateSettings({ paused: true });
+  if (isGamePaused('colour_prediction') && !colorGameEngine.getPublicSnapshot().paused) {
+    colorGameEngine.updateSettings({ paused: true }).catch(() => {});
   }
 
   server.listen(PORT, () => {

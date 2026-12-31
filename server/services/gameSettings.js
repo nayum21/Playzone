@@ -78,27 +78,30 @@ async function updateGameSettings(gameId, { paused, payoutScale } = {}) {
   const nextScale =
     payoutScale !== undefined ? clampPayoutScale(payoutScale) : current.payoutScale;
 
-  let updatedAt = new Date().toISOString();
-  try {
-    const saved = await persistGameRow(gameId, {
-      paused: nextPaused,
-      payoutScale: nextScale,
-    });
-    updatedAt = saved?.updated_at || updatedAt;
-  } catch (err) {
-    console.warn(`[gameSettings] Failed to persist ${gameId}:`, err.message);
-  }
-
-  gameState.set(gameId, {
+  // PostgreSQL is the single source of truth: persist FIRST and throw if DB fails
+  // (never silently return 200 with in-memory-only changes).
+  const saved = await persistGameRow(gameId, {
     paused: nextPaused,
     payoutScale: nextScale,
+  });
+
+  const persistedPaused = Boolean(saved.paused);
+  const persistedScale = Math.min(
+    MAX_PAYOUT_SCALE,
+    Math.max(MIN_PAYOUT_SCALE, Number(saved.payout_scale) || 1.0)
+  );
+  const updatedAt = saved.updated_at;
+
+  gameState.set(gameId, {
+    paused: persistedPaused,
+    payoutScale: persistedScale,
     updatedAt,
   });
 
   return {
     id: gameId,
-    paused: nextPaused,
-    payoutScale: nextScale,
+    paused: persistedPaused,
+    payoutScale: persistedScale,
     updatedAt,
   };
 }

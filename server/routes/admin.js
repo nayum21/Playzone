@@ -4,10 +4,12 @@ const { authenticate, requireRole, PUBLIC_USER_COLUMNS, sanitizeUser } = require
 const { executeAtomicWalletTransaction, roundMoney, formatTransaction } = require('../services/walletService');
 const {
   getAllGameSettings,
+  loadGameSettingsFromDb,
   setGamePaused,
   updateGameSettings,
   bulkUpdateGameSettings,
 } = require('../services/gameSettings');
+const { getAllAppSettings, setAppSetting } = require('../services/appSettingsService');
 const { formatPaymentSettings, getPaymentSettings, isSafeImageSource } = require('../services/paymentService');
 const {
   getReferralSettings,
@@ -105,14 +107,15 @@ router.get('/games/colour-prediction', async (req, res, next) => {
   }
 });
 
-router.post('/games/colour-prediction/override', (req, res, next) => {
+router.post('/games/colour-prediction/override', async (req, res, next) => {
   try {
     const engine = req.app.get('colorGameEngine');
-    const result = engine.setManualOverride({
+    const result = await engine.setManualOverride({
       mode: req.body?.mode,
       number: req.body?.number,
       color: req.body?.color,
       adminUsername: req.user.username,
+      adminId: req.user.id,
     });
     return res.json({ success: true, ...result });
   } catch (err) {
@@ -123,9 +126,10 @@ router.post('/games/colour-prediction/override', (req, res, next) => {
 router.patch('/games/colour-prediction/settings', async (req, res, next) => {
   try {
     const engine = req.app.get('colorGameEngine');
-    const updated = engine.updateSettings({
+    const updated = await engine.updateSettings({
       paused: req.body?.paused,
       roundDuration: req.body?.roundDuration,
+      adminId: req.user.id,
     });
     if (req.body?.paused !== undefined || req.body?.payoutScale !== undefined) {
       await updateGameSettings('colour_prediction', {
@@ -141,6 +145,8 @@ router.patch('/games/colour-prediction/settings', async (req, res, next) => {
 
 router.get('/games/settings', async (_req, res, next) => {
   try {
+    // Always hydrate from PostgreSQL so admin sees true persisted state
+    await loadGameSettingsFromDb();
     const statsRes = await query(
       `SELECT game_type,
               COUNT(*)::int AS total_bets,
@@ -184,7 +190,7 @@ router.patch('/games/settings/bulk', async (req, res, next) => {
     });
     if (req.body?.paused !== undefined) {
       const engine = req.app.get('colorGameEngine');
-      engine.updateSettings({ paused: Boolean(req.body.paused) });
+      await engine.updateSettings({ paused: Boolean(req.body.paused), adminId: req.user.id });
     }
     return res.json({ success: true, games: updated });
   } catch (err) {
@@ -207,7 +213,7 @@ router.patch('/games/:gameId/status', async (req, res, next) => {
         : await setGamePaused(gameId, Boolean(req.body?.paused));
     if (gameId === 'colour_prediction' && payload.paused !== undefined) {
       const engine = req.app.get('colorGameEngine');
-      engine.updateSettings({ paused: payload.paused });
+      await engine.updateSettings({ paused: payload.paused, adminId: req.user.id });
     }
     return res.json({ success: true, game: updated });
   } catch (err) {
@@ -990,6 +996,27 @@ router.patch('/referrals/settings', async (req, res, next) => {
       minDepositAmount: req.body?.minDepositAmount,
     });
     return res.json({ success: true, settings });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+// ---------------------------------------------------------------------------
+// Generic Persistent App Settings (PostgreSQL `app_settings` table)
+// ---------------------------------------------------------------------------
+router.get('/app-settings', async (_req, res, next) => {
+  try {
+    const settings = await getAllAppSettings();
+    return res.json({ settings });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+router.patch('/app-settings/:key', async (req, res, next) => {
+  try {
+    const setting = await setAppSetting(req.params.key, req.body?.value, req.user.id);
+    return res.json({ success: true, setting });
   } catch (err) {
     return next(err);
   }

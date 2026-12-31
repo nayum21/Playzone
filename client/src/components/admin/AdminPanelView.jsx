@@ -245,6 +245,9 @@ export default function AdminPanelView({
     try {
       const res = await adminApi.updateColourSettings(payload);
       setColourAdmin((prev) => (prev ? { ...prev, ...res } : prev));
+      if (res.roundDuration !== undefined) {
+        setRoundDurationInput(String(res.roundDuration));
+      }
       setGameSettings((prev) =>
         prev.map((g) => (g.id === 'colour_prediction' ? { ...g, paused: res.paused } : g))
       );

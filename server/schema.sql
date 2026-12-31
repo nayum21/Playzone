@@ -229,3 +229,13 @@ CREATE TABLE IF NOT EXISTS game_settings (
                              CHECK (payout_scale >= 0.50 AND payout_scale <= 1.20),
   updated_at    TIMESTAMPTZ  NOT NULL DEFAULT NOW()
 );
+
+-- ---------------------------------------------------------------------------
+-- 11. app_settings (PostgreSQL single source of truth for all admin configs)
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS app_settings (
+  key         VARCHAR(100) PRIMARY KEY,
+  value       JSONB        NOT NULL,
+  updated_by  UUID         REFERENCES users(id) ON DELETE SET NULL,
+  updated_at  TIMESTAMPTZ  NOT NULL DEFAULT NOW()
+);
