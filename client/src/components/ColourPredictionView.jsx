@@ -16,7 +16,7 @@ import {
   X,
 } from 'lucide-react';
 import { colourApi, formatMoney } from '../api/client';
-import { soundManager, subscribeSound, toggleSound } from '../utils/soundManager';
+import { getVolume, setVolume, soundManager, subscribeSound, subscribeVolume, toggleSound } from '../utils/soundManager';
 
 const PRESET_STAKES = [10, 50, 100, 500];
 
@@ -74,10 +74,12 @@ export default function ColourPredictionView({
   const [amountInput, setAmountInput] = useState('50');
   const [submitting, setSubmitting] = useState(false);
   const [localSound, setLocalSound] = useState(() => soundManager.isSoundEnabled());
+  const [volume, setVolumeState] = useState(() => getVolume());
   const soundEnabled = soundEnabledProp ?? localSound;
   const lastResultRoundRef = useRef(gameState.lastResult?.roundId || gameState.lastResult?.roundCode || null);
 
   useEffect(() => subscribeSound(setLocalSound), []);
+  useEffect(() => subscribeVolume(setVolumeState), []);
 
   const roundDuration = gameState.roundDuration || 60;
   const lockAtSeconds = gameState.lockAtSeconds || 5;
@@ -204,19 +206,33 @@ export default function ColourPredictionView({
         </button>
 
         <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={handleMuteClick}
-            title={soundEnabled ? 'Mute sound effects' : 'Unmute sound effects'}
-            aria-label={soundEnabled ? 'Mute sound effects' : 'Unmute sound effects'}
-            className={`inline-flex h-8 w-8 items-center justify-center rounded-full border transition ${
-              soundEnabled
-                ? 'border-emerald-400/35 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20'
-                : 'border-white/10 bg-white/[0.04] text-slate-400 hover:text-white'
-            }`}
-          >
-            {soundEnabled ? <Volume2 className="h-3.5 w-3.5" /> : <VolumeX className="h-3.5 w-3.5" />}
-          </button>
+          <div className="flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-2 py-1">
+            <button
+              type="button"
+              onClick={handleMuteClick}
+              title={soundEnabled ? 'Mute sound effects' : 'Unmute sound effects'}
+              aria-label={soundEnabled ? 'Mute sound effects' : 'Unmute sound effects'}
+              className={`inline-flex h-6 w-6 items-center justify-center rounded-full transition active:scale-95 ${
+                soundEnabled ? 'text-emerald-300 hover:bg-emerald-500/20' : 'text-slate-400 hover:text-white'
+              }`}
+            >
+              {soundEnabled ? <Volume2 className="h-3.5 w-3.5" /> : <VolumeX className="h-3.5 w-3.5" />}
+            </button>
+            <input
+              type="range"
+              min="0"
+              max="1"
+              step="0.05"
+              value={soundEnabled ? volume : 0}
+              onChange={(e) => {
+                const v = Number(e.target.value);
+                setVolume(v);
+                if (v > 0 && !soundEnabled) handleMuteClick();
+              }}
+              aria-label="Master sound volume"
+              className="hidden h-1 w-14 cursor-pointer appearance-none rounded-lg bg-white/15 accent-emerald-400 sm:block"
+            />
+          </div>
           <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/35 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-bold text-emerald-300">
             <span className="relative flex h-2 w-2">
               <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />

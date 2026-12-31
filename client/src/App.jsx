@@ -137,6 +137,11 @@ export default function App() {
 
   useEffect(() => soundManager.subscribeSound(setSoundEnabled), []);
 
+  // Preload & cache decoded AudioBuffers for the active game's sound pack on mount
+  useEffect(() => {
+    soundManager.preloadGameAudio(activeGameId);
+  }, [activeGameId]);
+
   const handleToggleSound = useCallback(() => {
     const next = soundManager.toggleSound();
     setSoundEnabled(next);

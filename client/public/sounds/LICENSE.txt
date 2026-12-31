@@ -1,0 +1,21 @@
+PlayZone Audio Assets License Notice
+====================================
+
+All sound files inside this directory (`public/sounds/`) are CC0 1.0 Universal (Public Domain):
+
+1. Kenney (https://www.kenney.nl)
+   - Casino Audio pack (cards, chips, dice)
+   - Impact Sounds pack (wood, glass, metal, punch, soft impacts, mining)
+   - Interface Sounds pack (tick, drop, glass, pluck, confirmation, error)
+   - UI Audio pack (click4.wav)
+   - RPG Audio pack (handleCoins, handleCoins2, knifeSlice, cloth2, metalLatch)
+   - Digital Audio pack (phaserUp2, lowThreeTone)
+   - Music Jingles pack (jingles_HIT04, jingles_HIT09)
+   Mirrored via https://github.com/receptron/mulmocast-media and https://github.com/Robj1925/free-sfx-library
+
+2. receptron / Stable Audio 3 CC0 recordings
+   - applause.wav (trimmed & downsampled to cricket/boundary.wav)
+   Source: https://github.com/receptron/jinglescript/tree/main/samples/sfx
+
+License: CC0 1.0 Universal (https://creativecommons.org/publicdomain/zero/1.0/)
+No attribution required; free for personal and commercial use.
