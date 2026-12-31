@@ -5,10 +5,17 @@
 @layer base {
   html,
   body {
-    background-color: #0A0708;
-    color: #F8FAFC;
+    background-color: #0D1017;
+    color: #F1F5F9;
+    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
     min-height: 100%;
     overflow-x: hidden;
+  }
+
+  /* Keep numeric readouts (balances, multipliers, odds, timers) jitter-free */
+  .font-mono,
+  [data-numeric='true'] {
+    font-variant-numeric: tabular-nums;
   }
 
   /* Eliminate 300ms mobile tap delay & tap flash on interactive controls */
@@ -22,127 +29,99 @@
     -webkit-tap-highlight-color: transparent;
   }
 
-  /* Custom subtle matte-crimson dark scrollbar */
+  /* Custom subtle midnight-slate scrollbar */
   ::-webkit-scrollbar {
     width: 6px;
     height: 6px;
   }
   ::-webkit-scrollbar-track {
-    background: #0A0708;
+    background: #0D1017;
   }
   ::-webkit-scrollbar-thumb {
-    background: #2A161A;
+    background: rgba(255, 255, 255, 0.12);
     border-radius: 9999px;
   }
   ::-webkit-scrollbar-thumb:hover {
-    background: rgba(255, 46, 77, 0.6);
+    background: rgba(255, 255, 255, 0.22);
   }
 }
 
 @layer utilities {
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+
   .glass-card {
-    background: linear-gradient(
-      145deg,
-      rgba(23, 16, 19, 0.97) 0%,
-      rgba(15, 10, 12, 0.97) 100%
-    );
-    border: 1px solid #2A161A;
+    background-color: #161B24;
+    border: 1px solid rgba(255, 255, 255, 0.07);
   }
 
   .glass-card-hover {
-    transition: transform 0.11s cubic-bezier(0.22, 1, 0.36, 1),
-      opacity 0.11s ease,
-      border-color 0.12s ease;
+    transition: transform 0.15s ease-out,
+      border-color 0.15s ease-out,
+      opacity 0.15s ease-out;
   }
 
   .glass-card-hover:hover {
     transform: translateY(-2px);
-    border-color: rgba(255, 46, 77, 0.55);
+    border-color: rgba(255, 255, 255, 0.16);
   }
 
   .glass-card-hover:active {
-    transform: scale(0.97);
+    transform: scale(0.98);
   }
 
-  /* Fiery Crimson-to-Orange CTA button with crisp GPU press response */
+  /* Clean modern rose-crimson primary CTA (no harsh glow or neon gradients) */
   .btn-crimson {
     position: relative;
     overflow: hidden;
-    background-image: linear-gradient(135deg, #FF2E4D 0%, #F97316 100%);
+    background-color: #E11D48;
     color: #ffffff;
-    box-shadow: 0 6px 18px -6px rgba(255, 46, 77, 0.45);
-    transition: transform 0.09s cubic-bezier(0.22, 1, 0.36, 1),
-      opacity 0.09s ease;
-  }
-  .btn-crimson::before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    background: linear-gradient(
-      115deg,
-      transparent 20%,
-      rgba(255, 255, 255, 0.28) 50%,
-      transparent 80%
-    );
-    transform: translateX(-120%);
-    transition: transform 0.35s ease;
-    pointer-events: none;
+    transition: transform 0.12s ease-out,
+      background-color 0.15s ease-out,
+      opacity 0.12s ease-out;
   }
   .btn-crimson:hover:not(:disabled) {
-    transform: scale(1.02);
-  }
-  .btn-crimson:hover:not(:disabled)::before {
-    transform: translateX(120%);
+    background-color: #F43F5E;
   }
   .btn-crimson:active:not(:disabled) {
-    transform: scale(0.95);
-    opacity: 0.92;
+    transform: scale(0.97);
+    opacity: 0.94;
   }
 
-  /* Subtle static crimson accent border (GPU-friendly, zero blur/repaint) */
+  /* Disabled infinite pulse rings for calm high-trust 60fps UI */
   .cta-pulse-ring {
     position: relative;
   }
-  .cta-pulse-ring::after {
-    content: '';
-    position: absolute;
-    inset: -2px;
-    border-radius: inherit;
-    border: 1.5px solid rgba(255, 46, 77, 0.45);
-    pointer-events: none;
-    animation: pulse-ring-gpu 2.4s ease-out infinite;
-  }
 
-  /* Pulsing LIVE badge (GPU opacity + transform only) */
+  /* Clean subtle LIVE badge */
   .live-badge {
-    animation: live-pulse 1.8s ease-in-out infinite;
+    border: 1px solid rgba(16, 185, 129, 0.3);
+    background-color: rgba(16, 185, 129, 0.12);
+    color: #34D399;
   }
 
-  /* Crisp staggered card entry animation (no permanent will-change VRAM hog) */
+  /* Subtle fast card entry */
   .stagger-card {
-    animation: fade-in-up 0.2s ease-out both;
-    transition: transform 0.1s cubic-bezier(0.22, 1, 0.36, 1),
-      opacity 0.1s ease,
-      border-color 0.12s ease;
+    animation: fade-in-up 0.18s ease-out both;
+    transition: transform 0.15s ease-out,
+      border-color 0.15s ease-out,
+      opacity 0.15s ease-out;
   }
 
-  /* Per-game dynamic hover accent without JS re-renders */
   .game-card-accent:hover {
-    border-color: var(--card-accent, #FF2E4D);
+    border-color: rgba(255, 255, 255, 0.22);
   }
   .game-card-accent:active {
-    transform: scale(0.96);
+    transform: scale(0.97);
   }
 
-  /* Modal / QR bounce-in animation */
   .modal-bounce-in {
-    animation: modal-bounce 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation: modal-bounce 0.18s ease-out both;
   }
 
   .bg-grid-pattern {
-    background-image: linear-gradient(rgba(255, 46, 77, 0.04) 1px, transparent 1px),
-      linear-gradient(90deg, rgba(255, 46, 77, 0.04) 1px, transparent 1px);
-    background-size: 34px 34px;
+    background-image: none;
   }
 
   .safe-bottom {

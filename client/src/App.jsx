@@ -534,17 +534,7 @@ export default function App() {
   const isPlayingGame = activeTab === 'games' && Boolean(activeGameId);
 
   return (
-    <div className="relative min-h-screen bg-[#0A0708] text-[#F8FAFC]">
-      {/* Zero-blur radial glow background — hidden completely while playing a game */}
-      {!isPlayingGame && (
-        <div
-          className="pointer-events-none fixed inset-0 bg-grid-pattern opacity-45"
-          style={{
-            backgroundImage:
-              'radial-gradient(ellipse 680px 360px at 50% -4%, rgba(255,46,77,0.16), transparent 70%), radial-gradient(ellipse 360px 280px at 95% 96%, rgba(249,115,22,0.09), transparent 70%)',
-          }}
-        />
-      )}
+    <div className="relative min-h-screen bg-[#0D1017] text-[#F1F5F9]">
 
       <Header
         balance={balance}
@@ -585,7 +575,7 @@ export default function App() {
         </div>
       )}
 
-      <main className="relative z-10 mx-auto w-full max-w-6xl px-3.5 pb-28 pt-4 sm:px-5 sm:pt-6">
+      <main className="relative z-10 mx-auto w-full max-w-6xl px-4 pb-28 pt-4 sm:px-5 sm:pt-5">
         {activeTab === 'home' && (
           <LobbyView
             username={user?.username}

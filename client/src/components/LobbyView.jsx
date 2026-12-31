@@ -44,53 +44,43 @@ function LobbyView({
   return (
     <div className="animate-fade-in-up space-y-5">
       {showHero && (
-        <section
-          className="glass-card relative overflow-hidden rounded-3xl border-[#FF2E4D]/35 p-5 shadow-crimson sm:p-6"
-          style={{
-            backgroundImage:
-              'radial-gradient(circle at 92% 10%, rgba(255,46,77,0.18), transparent 48%), radial-gradient(circle at 12% 95%, rgba(249,115,22,0.12), transparent 45%)',
-          }}
-        >
+        <section className="glass-card relative overflow-hidden rounded-2xl p-4 sm:p-6">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="max-w-lg">
-              <div className="live-badge inline-flex items-center gap-1.5 rounded-full border border-[#FF2E4D]/50 bg-[#230B10]/90 px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wider text-[#FF2E4D]">
-                <Sparkles className="h-3 w-3" />
-                {GAMES.length} Games • {LIVE_GAMES_COUNT} LIVE NOW
+              <div className="inline-flex items-center gap-1.5 rounded-full border border-[#10B981]/25 bg-[#10B981]/10 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[#34D399]">
+                <span className="h-1.5 w-1.5 rounded-full bg-[#10B981]" />
+                {LIVE_GAMES_COUNT} Live Arenas
               </div>
-              <h1 className="mt-2.5 text-2xl font-extrabold tracking-tight text-[#F8FAFC] sm:text-3xl">
-                Welcome back,{' '}
-                <span className="bg-gradient-to-r from-[#FF2E4D] via-[#EF4444] to-[#F97316] bg-clip-text text-transparent">
-                  {username || 'Player'}
-                </span>
+              <h1 className="mt-2.5 text-xl font-bold tracking-tight text-[#F1F5F9] sm:text-2xl">
+                Welcome back, {username || 'Player'}
               </h1>
-              <p className="mt-1.5 text-xs leading-relaxed text-[#94A3B8] sm:text-sm">
-                One atomic PostgreSQL wallet across every arena. Play Colour Prediction, Mines,
-                Dragon Tiger, Andar Bahar, Dice, 7 Up 7 Down &amp; Coin Flip live now.
+              <p className="mt-1 text-xs leading-relaxed text-[#94A3B8] sm:text-sm">
+                Instant settlements, one unified wallet, and 24 studio-crafted games.
               </p>
             </div>
 
             <button
               type="button"
               onClick={() => onSelectGame(GAMES.find((g) => g.id === 'colour_prediction'))}
-              className="btn-crimson cta-pulse-ring inline-flex shrink-0 items-center justify-center gap-1.5 rounded-2xl px-5 py-3 text-xs font-extrabold sm:text-sm"
+              className="btn-crimson inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl px-5 py-2.5 text-xs font-semibold sm:text-sm"
             >
               <Radio className="h-4 w-4" />
-              Play Now
+              Play Colour Live
               <ChevronRight className="h-4 w-4" />
             </button>
           </div>
 
-          <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-[#2A161A] pt-3.5 text-[11px] font-medium text-[#94A3B8]">
+          <div className="mt-4 flex flex-wrap items-center gap-4 border-t border-white/[0.07] pt-3 text-[11px] font-medium text-[#94A3B8]">
             <span className="inline-flex items-center gap-1.5">
-              <Flame className="h-3.5 w-3.5 text-[#FF2E4D]" />
-              Round #{colorGame?.roundCode || '—'} •{' '}
-              <span className="font-mono font-bold text-[#F97316]">
+              <Flame className="h-3.5 w-3.5 text-[#E11D48]" />
+              Round #{colorGame?.roundCode || '—'} ·{' '}
+              <span className="tabular-nums font-mono font-semibold text-[#F1F5F9]">
                 00:{String(colorGame?.secondsLeft ?? 0).padStart(2, '0')}
               </span>
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <ShieldCheck className="h-3.5 w-3.5 text-emerald-400" />
-              Atomic ledger settlement
+              <ShieldCheck className="h-3.5 w-3.5 text-[#10B981]" />
+              Atomic PostgreSQL wallet
             </span>
           </div>
         </section>
@@ -101,20 +91,20 @@ function LobbyView({
       {/* Search + Live Toggle + Category Filter Tabs */}
       <section className="space-y-3">
         <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
-          <div className="flex flex-1 items-center gap-2 rounded-2xl border border-[#2A161A] bg-[#150F11] px-3.5 py-2.5 transition focus-within:border-[#FF2E4D]/65 focus-within:shadow-crimson-sm">
-            <Search className="h-4 w-4 shrink-0 text-[#94A3B8]" />
+          <div className="flex flex-1 items-center gap-2 rounded-xl border border-white/[0.07] bg-[#161B24] px-3.5 py-2.5 transition-colors duration-150 focus-within:border-white/[0.18]">
+            <Search className="h-4 w-4 shrink-0 text-[#64748B]" />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search all 24 games..."
-              className="w-full bg-transparent text-xs text-[#F8FAFC] outline-none placeholder:text-[#94A3B8]/70 sm:text-sm"
+              placeholder="Search games..."
+              className="w-full bg-transparent text-xs text-[#F1F5F9] outline-none placeholder:text-[#64748B] sm:text-sm"
             />
             {search && (
               <button
                 type="button"
                 onClick={() => setSearch('')}
-                className="text-[#94A3B8] hover:text-white"
+                className="text-[#64748B] hover:text-[#F1F5F9]"
                 aria-label="Clear search"
               >
                 <X className="h-4 w-4" />
@@ -125,13 +115,13 @@ function LobbyView({
           <button
             type="button"
             onClick={() => setLiveOnly((v) => !v)}
-            className={`inline-flex shrink-0 items-center justify-center gap-1.5 rounded-2xl border px-4 py-2.5 text-xs font-bold transition active:scale-95 ${
+            className={`inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl border px-3.5 py-2.5 text-xs font-semibold transition-colors duration-150 active:scale-95 ${
               liveOnly
-                ? 'border-[#FF2E4D]/60 bg-[#FF2E4D]/20 text-rose-200 shadow-crimson-sm'
-                : 'border-[#2A161A] bg-[#150F11] text-[#94A3B8] hover:border-[#FF2E4D]/40 hover:text-[#F8FAFC]'
+                ? 'border-[#10B981]/40 bg-[#10B981]/10 text-[#34D399]'
+                : 'border-white/[0.07] bg-[#161B24] text-[#94A3B8] hover:border-white/[0.16] hover:text-[#F1F5F9]'
             }`}
           >
-            <span className="h-2 w-2 animate-live-pulse rounded-full bg-[#FF2E4D]" />
+            <span className="h-1.5 w-1.5 rounded-full bg-[#10B981]" />
             Live Only ({LIVE_GAMES_COUNT})
           </button>
         </div>
@@ -148,10 +138,10 @@ function LobbyView({
                 key={tab.id}
                 type="button"
                 onClick={() => setCategory(tab.id)}
-                className={`shrink-0 rounded-xl px-3.5 py-2 text-xs font-bold transition active:scale-95 ${
+                className={`shrink-0 rounded-xl border px-3.5 py-2 text-xs font-semibold transition-colors duration-150 active:scale-95 ${
                   active
-                    ? 'bg-gradient-to-r from-[#FF2E4D]/25 to-[#F97316]/20 text-[#F8FAFC] ring-1 ring-[#FF2E4D]/50 shadow-crimson-sm'
-                    : 'border border-[#2A161A] bg-[#150F11] text-[#94A3B8] hover:border-[#FF2E4D]/35 hover:text-[#F8FAFC]'
+                    ? 'border-[#E11D48]/40 bg-[#E11D48] text-white'
+                    : 'border-white/[0.07] bg-[#161B24] text-[#94A3B8] hover:border-white/[0.16] hover:text-[#F1F5F9]'
                 }`}
               >
                 {tab.label} <span className="ml-1 font-mono text-[10px] opacity-75">{count}</span>
@@ -166,19 +156,19 @@ function LobbyView({
         <div className="space-y-6">
           {groupedSections.map((section) => (
             <section key={section.id}>
-              <div className="mb-2.5 flex items-center justify-between">
-                <h2 className="text-base font-extrabold tracking-tight text-[#F8FAFC] sm:text-lg">
+              <div className="mb-3 flex items-center justify-between">
+                <h2 className="text-[15px] font-bold tracking-tight text-[#F1F5F9] sm:text-base">
                   {section.label}
                 </h2>
                 <button
                   type="button"
                   onClick={() => setCategory(section.id)}
-                  className="text-xs font-semibold text-[#FF2E4D] hover:text-[#F97316]"
+                  className="text-xs font-medium text-[#94A3B8] transition-colors hover:text-[#F1F5F9]"
                 >
-                  {section.games.filter((g) => g.status === 'live').length} live / {section.games.length}
+                  View all ({section.games.length})
                 </button>
               </div>
-              <div className="grid grid-cols-2 gap-2.5 sm:gap-3 md:grid-cols-3">
+              <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3">
                 {section.games.map((game, idx) => (
                   <GameCard key={game.id} game={game} onSelect={onSelectGame} index={idx} />
                 ))}

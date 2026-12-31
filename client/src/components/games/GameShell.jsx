@@ -118,8 +118,8 @@ export default function GameShell({
             <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" />
             {badge}
           </span>
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-1 font-mono text-[11px] font-bold text-white">
-            <Wallet className="h-3.5 w-3.5 text-emerald-400" />
+          <span className="tabular-nums inline-flex items-center gap-1.5 rounded-full border border-white/[0.07] bg-[#161B24] px-3 py-1 font-mono text-[11px] font-semibold text-[#F1F5F9]">
+            <Wallet className="h-3.5 w-3.5 text-[#10B981]" />
             {formatMoney(balance)}
           </span>
         </div>

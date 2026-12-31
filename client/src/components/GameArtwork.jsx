@@ -2,30 +2,30 @@ import React, { useState } from 'react';
 import { Flame, Sparkles } from 'lucide-react';
 
 export const GAME_BANNER_MAP = {
-  aviator: '/images/games/aviator.svg',
-  mines: '/images/games/mines.svg',
-  plinko: '/images/games/plinko.svg',
-  limbo: '/images/games/limbo.svg',
-  dice: '/images/games/dice.svg',
-  tower: '/images/games/tower.svg',
-  dragon_tiger: '/images/games/dragon_tiger.svg',
-  andar_bahar: '/images/games/andar_bahar.svg',
-  teen_patti: '/images/games/teen_patti.svg',
-  baccarat: '/images/games/baccarat.svg',
-  blackjack: '/images/games/blackjack.svg',
-  hi_lo: '/images/games/hi_lo.svg',
-  colour_prediction: '/images/games/colour_prediction.svg',
-  roulette: '/images/games/roulette.svg',
-  spin_wheel: '/images/games/spin_wheel.svg',
-  keno: '/images/games/keno.svg',
-  seven_up_down: '/images/games/seven_up_down.svg',
-  coin_flip: '/images/games/coin_flip.svg',
-  quick_ludo: '/images/games/quick_ludo.svg',
-  snakes_ladders: '/images/games/snakes_ladders.svg',
-  penalty_shootout: '/images/games/penalty_shootout.svg',
-  cricket_bbb: '/images/games/cricket_bbb.svg',
-  balloon_pop: '/images/games/balloon_pop.svg',
-  scratch_cards: '/images/games/scratch_cards.svg',
+  aviator: '/images/games/aviator.webp',
+  mines: '/images/games/mines.webp',
+  plinko: '/images/games/plinko.webp',
+  limbo: '/images/games/limbo.webp',
+  dice: '/images/games/dice.webp',
+  tower: '/images/games/tower.webp',
+  dragon_tiger: '/images/games/dragon_tiger.webp',
+  andar_bahar: '/images/games/andar_bahar.webp',
+  teen_patti: '/images/games/teen_patti.webp',
+  baccarat: '/images/games/baccarat.webp',
+  blackjack: '/images/games/blackjack.webp',
+  hi_lo: '/images/games/hi_lo.webp',
+  colour_prediction: '/images/games/colour_prediction.webp',
+  roulette: '/images/games/roulette.webp',
+  spin_wheel: '/images/games/spin_wheel.webp',
+  keno: '/images/games/keno.webp',
+  seven_up_down: '/images/games/seven_up_down.webp',
+  coin_flip: '/images/games/coin_flip.webp',
+  quick_ludo: '/images/games/quick_ludo.webp',
+  snakes_ladders: '/images/games/snakes_ladders.webp',
+  penalty_shootout: '/images/games/penalty_shootout.webp',
+  cricket_bbb: '/images/games/cricket_bbb.webp',
+  balloon_pop: '/images/games/balloon_pop.webp',
+  scratch_cards: '/images/games/scratch_cards.webp',
 };
 
 export const GAME_ACCENT_COLORS = {
@@ -80,10 +80,11 @@ export default function GameArtwork({ game, size = 'card', className = '' }) {
           src={src}
           alt={game?.title || 'PlayZone Game'}
           loading="lazy"
+          decoding="async"
           onError={() => setImgFailed(true)}
-          className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+          className="h-full w-full object-cover transition-transform duration-150 ease-out group-hover:scale-[1.03]"
         />
-        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-transparent" />
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0D1017]/85 via-transparent to-transparent" />
       </div>
     );
   }

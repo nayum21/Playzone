@@ -4,14 +4,14 @@ export default {
   theme: {
     extend: {
       colors: {
-        obsidian: '#0A0708',
-        surface: '#150F11',
+        obsidian: '#0D1017',
+        surface: '#161B24',
         crimson: {
-          DEFAULT: '#FF2E4D',
-          red: '#EF4444',
-          orange: '#F97316',
-          border: '#2A161A',
-          card: '#150F11',
+          DEFAULT: '#E11D48',
+          red: '#F43F5E',
+          orange: '#E11D48',
+          border: 'rgba(255,255,255,0.07)',
+          card: '#161B24',
         },
         neon: {
           DEFAULT: '#10B981',
@@ -59,12 +59,12 @@ export default {
           '100%': { backgroundPosition: '200% 0' },
         },
       },
-        animation: {
-        'fade-in-up': 'fade-in-up 0.24s ease-out both',
-        'live-pulse': 'live-pulse 1.5s ease-in-out infinite',
-        'pulse-ring': 'pulse-ring 2.1s ease-out infinite',
-        'modal-bounce': 'modal-bounce 0.22s cubic-bezier(0.22, 1, 0.36, 1) both',
-        'balance-pop': 'balance-pop 0.24s ease-out',
+      animation: {
+        'fade-in-up': 'fade-in-up 0.18s ease-out both',
+        'live-pulse': 'none',
+        'pulse-ring': 'none',
+        'modal-bounce': 'modal-bounce 0.18s ease-out both',
+        'balance-pop': 'balance-pop 0.2s ease-out',
         shimmer: 'shimmer 2.8s linear infinite',
       },
     },
