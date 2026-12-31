@@ -259,7 +259,6 @@ export default function ColourPredictionView({
 
       {/* Round ID + Live Countdown Timer Card */}
       <section className="glass-card relative overflow-hidden rounded-3xl border-emerald-500/25 p-4 sm:p-5">
-        <div className="pointer-events-none absolute -right-10 -top-10 h-36 w-36 rounded-full bg-emerald-500/15 blur-3xl" />
 
         <div className="flex items-center justify-between gap-4">
           <div className="min-w-0">
@@ -351,7 +350,7 @@ export default function ColourPredictionView({
       {/* Betting Board (Locks visually in final 5 seconds) */}
       <section className="glass-card relative space-y-4 overflow-hidden rounded-3xl p-4 sm:p-5">
         {isLocked && (
-          <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center bg-[#0B0E14]/60 backdrop-blur-[2px]">
+          <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center bg-[#0B0E14]/75">
             <div className="inline-flex items-center gap-2 rounded-2xl border border-rose-400/45 bg-rose-950/90 px-4 py-2.5 text-xs font-extrabold uppercase tracking-wider text-rose-200 shadow-2xl">
               <Lock className="h-4 w-4" />
               Betting Locked • {secondsLeft}s

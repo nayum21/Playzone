@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { memo } from 'react';
 import { Home, Gamepad2, Wallet, User } from 'lucide-react';
 
 const NAV_ITEMS = [
@@ -8,11 +8,11 @@ const NAV_ITEMS = [
   { id: 'profile', label: 'Profile', icon: User },
 ];
 
-export default function BottomNav({ activeTab, onChange }) {
+function BottomNav({ activeTab, onChange }) {
   return (
     <nav
       aria-label="Primary navigation"
-      className="safe-bottom fixed inset-x-0 bottom-0 z-40 border-t border-[#2A161A] bg-[#0A0708]/92 px-3 pt-2 backdrop-blur-2xl"
+      className="safe-bottom fixed inset-x-0 bottom-0 z-40 border-t border-[#2A161A] bg-[#0A0708]/97 px-3 pt-2"
     >
       <div className="mx-auto grid w-full max-w-md grid-cols-4 gap-1 rounded-2xl border border-[#2A161A]/80 bg-[#150F11]/90 p-1 sm:max-w-lg">
         {NAV_ITEMS.map((item) => {
@@ -46,3 +46,5 @@ export default function BottomNav({ activeTab, onChange }) {
     </nav>
   );
 }
+
+export default memo(BottomNav);

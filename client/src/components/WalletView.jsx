@@ -85,7 +85,6 @@ export default function WalletView({
     <div className="animate-fade-in-up space-y-4">
       {/* Main Balance Glass Card */}
       <section className="glass-card relative overflow-hidden rounded-3xl border-[#FF2E4D]/35 p-5 shadow-crimson-sm sm:p-6">
-        <div className="pointer-events-none absolute -right-12 -top-12 h-44 w-44 rounded-full bg-[#FF2E4D]/22 blur-3xl" />
 
         <div className="flex items-center justify-between gap-2">
           <div className="inline-flex items-center gap-2 rounded-full border border-emerald-400/35 bg-emerald-500/10 px-3 py-1 text-[11px] font-bold text-emerald-300">

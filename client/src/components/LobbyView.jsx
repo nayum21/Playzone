@@ -44,9 +44,13 @@ function LobbyView({
   return (
     <div className="animate-fade-in-up space-y-5">
       {showHero && (
-        <section className="glass-card relative overflow-hidden rounded-3xl border-[#FF2E4D]/35 p-5 shadow-crimson sm:p-6">
-          <div className="pointer-events-none absolute -right-14 -top-14 h-52 w-52 rounded-full bg-[#FF2E4D]/22 blur-3xl" />
-          <div className="pointer-events-none absolute -bottom-16 left-10 h-44 w-44 rounded-full bg-[#F97316]/15 blur-3xl" />
+        <section
+          className="glass-card relative overflow-hidden rounded-3xl border-[#FF2E4D]/35 p-5 shadow-crimson sm:p-6"
+          style={{
+            backgroundImage:
+              'radial-gradient(circle at 92% 10%, rgba(255,46,77,0.18), transparent 48%), radial-gradient(circle at 12% 95%, rgba(249,115,22,0.12), transparent 45%)',
+          }}
+        >
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="max-w-lg">
               <div className="live-badge inline-flex items-center gap-1.5 rounded-full border border-[#FF2E4D]/50 bg-[#230B10]/90 px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wider text-[#FF2E4D]">

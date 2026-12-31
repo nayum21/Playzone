@@ -56,8 +56,9 @@ function GameCard({ game, onSelect, index = 0, accentColor }) {
           src={bannerSrc}
           alt={game.title}
           loading="lazy"
+          decoding="async"
           onError={() => setImgFailed(true)}
-          className="absolute inset-0 h-full w-full object-cover transition-transform duration-200 ease-out group-hover:scale-105 will-change-transform"
+          className="absolute inset-0 h-full w-full object-cover transition-transform duration-150 ease-out group-hover:scale-105"
         />
       ) : (
         <div
@@ -78,17 +79,17 @@ function GameCard({ game, onSelect, index = 0, accentColor }) {
         <div className="flex flex-wrap items-center gap-1">
           {isLive ? (
             <span
-              className="inline-flex animate-live-pulse items-center gap-1 rounded-full border bg-black/75 px-2 py-0.5 text-[9px] font-extrabold uppercase tracking-wider backdrop-blur-md"
+              className="inline-flex items-center gap-1 rounded-full border bg-black/82 px-2 py-0.5 text-[9px] font-extrabold uppercase tracking-wider"
               style={{ borderColor: `${accent}88`, color: accent }}
             >
               <span
                 className="h-1.5 w-1.5 rounded-full"
-                style={{ backgroundColor: accent, boxShadow: `0 0 6px ${accent}` }}
+                style={{ backgroundColor: accent }}
               />
               LIVE
             </span>
           ) : (
-            <span className="inline-flex items-center gap-1 rounded-full border border-white/15 bg-black/75 px-2 py-0.5 text-[9px] font-semibold text-slate-300 backdrop-blur-md">
+            <span className="inline-flex items-center gap-1 rounded-full border border-white/15 bg-black/82 px-2 py-0.5 text-[9px] font-semibold text-slate-300">
               <Lock className="h-2.5 w-2.5" />
               Soon
             </span>
@@ -112,7 +113,7 @@ function GameCard({ game, onSelect, index = 0, accentColor }) {
           )}
         </div>
 
-        <span className="shrink-0 rounded-md border border-white/15 bg-black/75 px-1.5 py-0.5 font-mono text-[9px] font-extrabold text-white backdrop-blur-md">
+        <span className="shrink-0 rounded-md border border-white/15 bg-black/82 px-1.5 py-0.5 font-mono text-[9px] font-extrabold text-white">
           {game.maxMultiplier}
         </span>
       </div>

@@ -116,6 +116,21 @@ export default function App() {
   const soundRef = useRef(soundEnabled);
   const toastTimerRef = useRef(null);
   const socketRef = useRef(null);
+  const colorGameRef = useRef(INITIAL_COLOR_GAME);
+  const activeTabRef = useRef(activeTab);
+  const activeGameIdRef = useRef(activeGameId);
+
+  useEffect(() => {
+    activeTabRef.current = activeTab;
+    activeGameIdRef.current = activeGameId;
+    // Sync latest buffered Colour Prediction snapshot when returning to Lobby or Colour Prediction
+    if (
+      activeTab === 'home' ||
+      (activeTab === 'games' && (!activeGameId || activeGameId === 'colour_prediction'))
+    ) {
+      setColorGame(colorGameRef.current);
+    }
+  }, [activeTab, activeGameId]);
 
   const navigate = useCallback((path) => {
     if (typeof window !== 'undefined' && window.location.pathname !== path) {
@@ -137,9 +152,11 @@ export default function App() {
 
   useEffect(() => soundManager.subscribeSound(setSoundEnabled), []);
 
-  // Preload & cache decoded AudioBuffers for the active game's sound pack on mount
+  // Lazy-load ONLY the opened game's audio pack on mount (never preload all on startup)
   useEffect(() => {
-    soundManager.preloadGameAudio(activeGameId);
+    if (activeGameId) {
+      soundManager.preloadGameAudio(activeGameId);
+    }
   }, [activeGameId]);
 
   const handleToggleSound = useCallback(() => {
@@ -207,26 +224,33 @@ export default function App() {
         setLiveBalance(payload.balance);
       }
     });
+    const shouldPaintColorTick = () =>
+      activeTabRef.current === 'home' ||
+      (activeTabRef.current === 'games' &&
+        (!activeGameIdRef.current || activeGameIdRef.current === 'colour_prediction'));
+
     socket.on('roundId', (payload) => {
       if (!mounted) return;
-      setColorGame((prev) => {
-        if (prev.roundCode !== payload.roundCode || prev.roundId !== payload.roundId) {
-          setMyColorBets([]);
-        }
-        return {
-          ...prev,
-          roundId: payload.roundId,
-          roundCode: payload.roundCode,
-          status: payload.status || 'open',
-          locked: Boolean(payload.locked),
-          secondsLeft: payload.secondsLeft ?? prev.secondsLeft,
-          dbConnected: payload.dbConnected ?? prev.dbConnected,
-        };
-      });
+      const prev = colorGameRef.current;
+      if (prev.roundCode !== payload.roundCode || prev.roundId !== payload.roundId) {
+        setMyColorBets([]);
+      }
+      const next = {
+        ...prev,
+        roundId: payload.roundId,
+        roundCode: payload.roundCode,
+        status: payload.status || 'open',
+        locked: Boolean(payload.locked),
+        secondsLeft: payload.secondsLeft ?? prev.secondsLeft,
+        dbConnected: payload.dbConnected ?? prev.dbConnected,
+      };
+      colorGameRef.current = next;
+      if (shouldPaintColorTick()) setColorGame(next);
     });
     socket.on('timer', (payload) => {
       if (!mounted) return;
-      setColorGame((prev) => ({
+      const prev = colorGameRef.current;
+      const next = {
         ...prev,
         roundId: payload.roundId ?? prev.roundId,
         roundCode: payload.roundCode ?? prev.roundCode,
@@ -234,11 +258,15 @@ export default function App() {
         locked: Boolean(payload.locked),
         secondsLeft: payload.secondsLeft,
         onlinePlayers: payload.onlinePlayers ?? prev.onlinePlayers,
-      }));
+      };
+      colorGameRef.current = next;
+      // Avoid re-rendering App + active game every 1s when playing another game
+      if (shouldPaintColorTick()) setColorGame(next);
     });
     socket.on('roundResult', (payload) => {
       if (!mounted) return;
-      setColorGame((prev) => ({
+      const prev = colorGameRef.current;
+      const next = {
         ...prev,
         lastResult: {
           roundId: payload.roundId,
@@ -248,11 +276,14 @@ export default function App() {
           timestamp: payload.timestamp,
         },
         history: Array.isArray(payload.history) ? payload.history : prev.history,
-      }));
+      };
+      colorGameRef.current = next;
+      if (shouldPaintColorTick()) setColorGame(next);
     });
     socket.on('color:state', (snapshot) => {
       if (!mounted) return;
-      setColorGame(snapshot);
+      colorGameRef.current = snapshot;
+      if (shouldPaintColorTick()) setColorGame(snapshot);
     });
     socket.on('color:my_result', (summary) => {
       if (!mounted) return;
@@ -473,7 +504,7 @@ export default function App() {
         {toast && (
           <div className="pointer-events-none fixed inset-x-0 top-4 z-[60] flex justify-center px-4">
             <div
-              className={`animate-fade-in-up inline-flex max-w-md items-center gap-2 rounded-2xl border px-4 py-2.5 text-xs font-bold shadow-2xl backdrop-blur-xl ${
+              className={`animate-fade-in-up inline-flex max-w-md items-center gap-2 rounded-2xl border px-4 py-2.5 text-xs font-bold shadow-2xl ${
                 toast.variant === 'error'
                   ? 'border-rose-400/40 bg-rose-950/90 text-rose-200'
                   : 'border-emerald-400/40 bg-[#072017]/90 text-emerald-200'
@@ -500,12 +531,20 @@ export default function App() {
   }
 
   const canUseDemoTopup = Boolean(features?.demoTopupEnabled && user?.role === 'admin');
+  const isPlayingGame = activeTab === 'games' && Boolean(activeGameId);
 
   return (
     <div className="relative min-h-screen bg-[#0A0708] text-[#F8FAFC]">
-      <div className="pointer-events-none fixed inset-0 bg-grid-pattern opacity-60" />
-      <div className="pointer-events-none fixed -top-36 left-1/2 h-[420px] w-[680px] -translate-x-1/2 rounded-full bg-[#FF2E4D]/[0.14] blur-[130px]" />
-      <div className="pointer-events-none fixed bottom-0 right-0 h-[320px] w-[360px] rounded-full bg-[#F97316]/[0.08] blur-[120px]" />
+      {/* Zero-blur radial glow background — hidden completely while playing a game */}
+      {!isPlayingGame && (
+        <div
+          className="pointer-events-none fixed inset-0 bg-grid-pattern opacity-45"
+          style={{
+            backgroundImage:
+              'radial-gradient(ellipse 680px 360px at 50% -4%, rgba(255,46,77,0.16), transparent 70%), radial-gradient(ellipse 360px 280px at 95% 96%, rgba(249,115,22,0.09), transparent 70%)',
+          }}
+        />
+      )}
 
       <Header
         balance={balance}
@@ -528,7 +567,7 @@ export default function App() {
       {toast && (
         <div className="pointer-events-none fixed inset-x-0 top-[74px] z-[90] flex justify-center px-4">
           <div
-            className={`modal-bounce-in inline-flex max-w-md items-center gap-2 rounded-2xl border px-4 py-2.5 text-xs font-bold shadow-2xl backdrop-blur-xl ${
+            className={`modal-bounce-in inline-flex max-w-md items-center gap-2 rounded-2xl border px-4 py-2.5 text-xs font-bold shadow-2xl ${
               toast.variant === 'error'
                 ? 'border-[#FF2E4D]/50 bg-[#2A0E14]/95 text-rose-200 shadow-crimson-sm'
                 : toast.variant === 'info'

@@ -21,7 +21,7 @@ function Header({
   onToggleSound,
 }) {
   return (
-    <header className="sticky top-0 z-40 border-b border-[#2A161A] bg-[#0A0708]/90 backdrop-blur-xl">
+    <header className="sticky top-0 z-40 border-b border-[#2A161A] bg-[#0A0708]/97">
       <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-2 px-3 py-3 sm:px-5">
         {/* App Logo */}
         <button

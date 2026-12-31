@@ -240,13 +240,20 @@ export function preloadPack(packName) {
 }
 
 export function preloadGameAudio(gameId) {
-  if (!gameId) {
-    preloadPack('ui');
-    return;
-  }
+  if (!gameId) return;
   const packs = GAME_TO_PACKS[gameId] || [];
   preloadPack('ui');
   packs.forEach((p) => preloadPack(p));
+}
+
+export function unloadPack(packName) {
+  const manifest = SAMPLE_MANIFEST[packName];
+  if (!manifest || packName === 'ui') return;
+  preloadedPacks.delete(packName);
+  Object.values(manifest).forEach((url) => {
+    decodedCache.delete(url);
+    rawCache.delete(url);
+  });
 }
 
 export function unlockAudio() {
@@ -257,7 +264,6 @@ export function unlockAudio() {
   }
   applyGain();
   decodePendingRawBuffers();
-  preloadPack('ui');
 }
 
 function attachGestureUnlock() {
@@ -273,15 +279,8 @@ function attachGestureUnlock() {
 
 attachGestureUnlock();
 
-// Kick off lightweight UI sample pre-fetch on idle so first click is instant
-if (typeof window !== 'undefined') {
-  const startWarm = () => preloadPack('ui');
-  if (typeof window.requestIdleCallback === 'function') {
-    window.requestIdleCallback(startWarm, { timeout: 1500 });
-  } else {
-    setTimeout(startWarm, 400);
-  }
-}
+// Strict lazy loading: no audio packs are fetched on app startup.
+// Active game audio packs load exclusively when the user opens a game screen.
 
 export function isSoundEnabled() {
   return soundEnabled;
@@ -446,6 +445,7 @@ export const soundManager = {
   unlockAudio,
   preloadPack,
   preloadGameAudio,
+  unloadPack,
 
   // 1. Global UI Pack
   ui: {

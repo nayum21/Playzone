@@ -167,7 +167,6 @@ export default function InstallAppBanner({ pwa }) {
 
   return (
     <section className="glass-card stagger-card relative overflow-hidden rounded-2xl border-[#FF2E4D]/45 bg-gradient-to-r from-[#240B11]/95 via-[#150F11]/95 to-[#24130D]/95 p-3.5 shadow-crimson-sm sm:p-4">
-      <div className="pointer-events-none absolute -right-10 -top-10 h-28 w-28 rounded-full bg-[#FF2E4D]/25 blur-2xl" />
       <div className="relative flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
           <img

@@ -252,8 +252,13 @@ export default function RegisterScreen({ onSuccess, onSwitchToLogin }) {
 
   return (
     <div className="relative flex min-h-screen flex-col items-center justify-center bg-[#0A0708] px-4 py-8 text-[#F8FAFC]">
-      <div className="pointer-events-none fixed inset-0 bg-grid-pattern opacity-60" />
-      <div className="pointer-events-none fixed -top-28 left-1/2 h-[380px] w-[580px] -translate-x-1/2 rounded-full bg-[#FF2E4D]/[0.16] blur-[125px]" />
+      <div
+        className="pointer-events-none fixed inset-0 bg-grid-pattern opacity-45"
+        style={{
+          backgroundImage:
+            'radial-gradient(ellipse 580px 320px at 50% 0%, rgba(255,46,77,0.16), transparent 70%)',
+        }}
+      />
 
       <div className="relative z-10 w-full max-w-md modal-bounce-in">
         <div className="mb-6 flex flex-col items-center text-center">

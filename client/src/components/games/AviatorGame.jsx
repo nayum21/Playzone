@@ -52,12 +52,21 @@ export default function AviatorGame({
       setLastResult(null);
 
       const rate = active.growthRate || 0.14;
-      const tickFrame = () => {
+      let lastPaint = 0;
+      let lastVal = 1.0;
+      const tickFrame = (now) => {
         const current = activeFlightRef.current;
         if (!current) return;
-        const sec = Math.max(0, Date.now() - current.startedAtMs) / 1000;
-        const m = Math.min(100, Math.floor(Math.exp(rate * sec) * 100) / 100);
-        setDisplayMult(m);
+        // Throttle React re-renders to ~18fps (55ms) instead of 60fps SVG diffs
+        if (now - lastPaint >= 55) {
+          lastPaint = now;
+          const sec = Math.max(0, Date.now() - current.startedAtMs) / 1000;
+          const m = Math.min(100, Math.floor(Math.exp(rate * sec) * 100) / 100);
+          if (m !== lastVal) {
+            lastVal = m;
+            setDisplayMult(m);
+          }
+        }
         rafRef.current = requestAnimationFrame(tickFrame);
       };
       rafRef.current = requestAnimationFrame(tickFrame);

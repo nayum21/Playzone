@@ -326,7 +326,6 @@ export default function UserPanelView({
     <div className="animate-fade-in-up space-y-4">
       {/* Top User Summary Banner */}
       <section className="glass-card relative overflow-hidden rounded-3xl border-emerald-500/25 p-5">
-        <div className="pointer-events-none absolute -right-12 -top-12 h-40 w-40 rounded-full bg-emerald-500/15 blur-3xl" />
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-4">
             <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-400 to-teal-600 shadow-emerald-sm sm:h-16 sm:w-16">
