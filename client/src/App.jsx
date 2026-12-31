@@ -12,6 +12,7 @@ import { GAMES } from './data/games';
 import Header from './components/Header';
 import BottomNav from './components/BottomNav';
 import { IosInstallModal, usePwaInstall } from './components/InstallAppBanner';
+import soundManager from './utils/soundManager';
 import LobbyView from './components/LobbyView';
 import ColourPredictionView from './components/ColourPredictionView';
 import WalletView from './components/WalletView';
@@ -102,7 +103,7 @@ export default function App() {
   const [isConnected, setIsConnected] = useState(false);
   const [balanceBump, setBalanceBump] = useState(false);
   const [addingFunds, setAddingFunds] = useState(false);
-  const [soundEnabled, setSoundEnabled] = useState(true);
+  const [soundEnabled, setSoundEnabled] = useState(() => soundManager.isSoundEnabled());
   const [toast, setToast] = useState(null);
 
   const prevBalanceRef = useRef(balance);
@@ -127,6 +128,14 @@ export default function App() {
   useEffect(() => {
     soundRef.current = soundEnabled;
   }, [soundEnabled]);
+
+  useEffect(() => soundManager.subscribeSound(setSoundEnabled), []);
+
+  const handleToggleSound = useCallback(() => {
+    const next = soundManager.toggleSound();
+    setSoundEnabled(next);
+    if (next) soundManager.ui.click();
+  }, []);
 
   useEffect(() => {
     if (balance !== prevBalanceRef.current) {
@@ -321,6 +330,7 @@ export default function App() {
             onBack={backToLobby}
             onNotify={showToast}
             soundEnabled={soundEnabled}
+            onToggleSound={handleToggleSound}
             onBetPlaced={(data) => {
               if (typeof data.balance === 'number') setLiveBalance(data.balance);
               if (data.bet) setMyColorBets((prev) => [data.bet, ...prev]);
@@ -478,6 +488,8 @@ export default function App() {
         isAdmin={user?.role === 'admin'}
         isConnected={isConnected}
         pwa={pwa}
+        soundEnabled={soundEnabled}
+        onToggleSound={handleToggleSound}
         onLogoClick={() => handleNavChange('home')}
         onWalletClick={() => handleNavChange('wallet')}
         onProfileClick={() => handleNavChange('profile')}
@@ -550,7 +562,7 @@ export default function App() {
             addingFunds={addingFunds}
             soundEnabled={soundEnabled}
             isConnected={isConnected}
-            onToggleSound={() => setSoundEnabled((prev) => !prev)}
+            onToggleSound={handleToggleSound}
             onDemoTopup={handleDemoTopup}
             onBalanceSync={setLiveBalance}
             onUserUpdated={updateUser}

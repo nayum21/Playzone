@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Loader2, SlidersHorizontal } from 'lucide-react';
-import { formatMoney, playApi, playTone } from '../../api/client';
+import { formatMoney, playApi } from '../../api/client';
+import { soundManager } from '../../utils/soundManager';
 import GameShell, { StakeControl } from './GameShell';
 
 export default function DiceGame({
@@ -8,7 +9,6 @@ export default function DiceGame({
   onBack,
   onBalanceChange,
   onNotify,
-  soundEnabled,
 }) {
   const [target, setTarget] = useState(50);
   const [condition, setCondition] = useState('over'); // 'over' | 'under'
@@ -45,19 +45,20 @@ export default function DiceGame({
     }
 
     setRolling(true);
+    soundManager.dice.roll();
     try {
       const data = await playApi.dice({ target, condition, stake: amount });
       setLastOutcome(data.outcome);
       onBalanceChange(data.balance);
       loadHistory();
       if (data.outcome.won) {
-        playTone('win', soundEnabled);
+        soundManager.ui.win();
         onNotify(
           `Rolled ${data.outcome.roll.toFixed(2)} • Won +${formatMoney(data.outcome.payout)}`,
           'success'
         );
       } else {
-        playTone('click', soundEnabled);
+        soundManager.ui.lose();
         onNotify(`Rolled ${data.outcome.roll.toFixed(2)} — missed target.`, 'info');
       }
     } catch (err) {

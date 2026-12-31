@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Club, Loader2 } from 'lucide-react';
-import { formatMoney, playApi, playTone } from '../../api/client';
+import { formatMoney, playApi } from '../../api/client';
+import { soundManager } from '../../utils/soundManager';
 import GameShell, { StakeControl } from './GameShell';
 import PlayingCard from './PlayingCard';
 
@@ -19,7 +20,6 @@ export default function BlackjackGame({
   onBack,
   onBalanceChange,
   onNotify,
-  soundEnabled,
 }) {
   const [stake, setStake] = useState('50');
   const [game, setGame] = useState(null);
@@ -51,16 +51,20 @@ export default function BlackjackGame({
     if (amount > balance) return onNotify('Insufficient wallet balance.', 'error');
 
     setBusy(true);
+    soundManager.cards.chipBet();
     try {
       const res = await playApi.blackjackStart({ stake: amount });
+      soundManager.cards.cardDeal();
       setGame(res.game);
       onBalanceChange(res.balance);
       if (res.game.status === 'settled') {
-        playTone(res.game.betStatus === 'won' ? 'win' : 'click', soundEnabled);
+        if (res.game.betStatus === 'won') soundManager.cards.winPot();
+        else if (res.game.betStatus === 'refunded') soundManager.ui.coin();
+        else soundManager.ui.lose();
         onNotify(OUTCOME_LABELS[res.game.outcome] || 'Hand complete', res.game.betStatus === 'won' ? 'success' : 'info');
         loadState();
       } else {
-        playTone('click', soundEnabled);
+        soundManager.cards.cardFlip();
       }
     } catch (err) {
       if (err.data?.activeGame) setGame(err.data.activeGame);
@@ -73,22 +77,26 @@ export default function BlackjackGame({
   async function handleAction(action) {
     if (!isOpen || busy) return;
     setBusy(true);
+    if (action === 'double') soundManager.cards.chipBet();
+    if (action === 'hit' || action === 'double') soundManager.cards.cardDeal();
     try {
       const res = await playApi.blackjackAction({ roundId: game.roundId, action });
       setGame(res.game);
       onBalanceChange(res.balance);
       if (res.game.status === 'settled') {
         if (res.game.betStatus === 'won') {
-          playTone('win', soundEnabled);
+          soundManager.cards.winPot();
           onNotify(`${OUTCOME_LABELS[res.game.outcome]} +${formatMoney(res.game.payout)}`, 'success');
         } else if (res.game.betStatus === 'refunded') {
-          playTone('coin', soundEnabled);
+          soundManager.ui.coin();
           onNotify('Push! Stake refunded.', 'info');
         } else {
-          playTone('click', soundEnabled);
+          soundManager.ui.lose();
           onNotify(OUTCOME_LABELS[res.game.outcome] || 'Dealer wins.', 'info');
         }
         loadState();
+      } else {
+        soundManager.cards.cardFlip();
       }
     } catch (err) {
       onNotify(err.message, 'error');

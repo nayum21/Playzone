@@ -1,6 +1,7 @@
 import React from 'react';
-import { Wallet, Zap, Plus, Loader2, User, Shield, Download } from 'lucide-react';
+import { Wallet, Zap, Plus, Loader2, User, Shield, Download, Volume2, VolumeX } from 'lucide-react';
 import AnimatedBalance from './AnimatedBalance';
+import { soundManager } from '../utils/soundManager';
 
 export default function Header({
   balance,
@@ -16,6 +17,8 @@ export default function Header({
   onDemoTopup,
   username,
   pwa = null,
+  soundEnabled = true,
+  onToggleSound,
 }) {
   return (
     <header className="sticky top-0 z-40 border-b border-[#2A161A] bg-[#0A0708]/90 backdrop-blur-xl">
@@ -79,6 +82,23 @@ export default function Header({
               <span>Add Demo</span>
             </button>
           )}
+
+          <button
+            type="button"
+            onClick={() => {
+              if (onToggleSound) onToggleSound();
+              else soundManager.toggleSound();
+            }}
+            title={soundEnabled ? 'Mute sounds' : 'Unmute sounds'}
+            aria-label={soundEnabled ? 'Mute sounds' : 'Unmute sounds'}
+            className={`inline-flex shrink-0 items-center justify-center rounded-xl border p-2 transition active:scale-95 ${
+              soundEnabled
+                ? 'border-[#FF2E4D]/40 bg-[#FF2E4D]/15 text-[#FF2E4D] hover:bg-[#FF2E4D]/25'
+                : 'border-[#2A161A] bg-[#150F11] text-[#94A3B8] hover:text-white'
+            }`}
+          >
+            {soundEnabled ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
+          </button>
 
           {pwa?.canInstall && (
             <button

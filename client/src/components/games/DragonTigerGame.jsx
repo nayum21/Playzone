@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Flame, Loader2 } from 'lucide-react';
-import { formatMoney, playApi, playTone } from '../../api/client';
+import { formatMoney, playApi } from '../../api/client';
+import { soundManager } from '../../utils/soundManager';
 import GameShell, { StakeControl } from './GameShell';
 import PlayingCard from './PlayingCard';
 
@@ -15,7 +16,6 @@ export default function DragonTigerGame({
   onBack,
   onBalanceChange,
   onNotify,
-  soundEnabled,
 }) {
   const [selection, setSelection] = useState('dragon');
   const [stake, setStake] = useState('50');
@@ -50,20 +50,23 @@ export default function DragonTigerGame({
     }
 
     setDealing(true);
+    soundManager.cards.chipBet();
     try {
       const data = await playApi.dragonTiger({ selection, stake: amount });
+      soundManager.cards.cardDeal();
       await new Promise((r) => setTimeout(r, 420));
+      soundManager.cards.cardFlip();
       setLastOutcome(data.outcome);
       onBalanceChange(data.balance);
       loadHistory();
       if (data.outcome.won) {
-        playTone('win', soundEnabled);
+        soundManager.cards.winPot();
         onNotify(
           `${data.outcome.winner.toUpperCase()} wins! +${formatMoney(data.outcome.payout)}`,
           'success'
         );
       } else {
-        playTone('click', soundEnabled);
+        soundManager.ui.lose();
         onNotify(`${data.outcome.winner.toUpperCase()} wins this deal.`, 'info');
       }
     } catch (err) {

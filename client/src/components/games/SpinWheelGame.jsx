@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Compass, Loader2 } from 'lucide-react';
-import { formatMoney, playApi, playTone } from '../../api/client';
+import { formatMoney, playApi } from '../../api/client';
+import { soundManager } from '../../utils/soundManager';
 import GameShell, { StakeControl } from './GameShell';
 
 const SEGMENTS = [
@@ -35,7 +36,6 @@ export default function SpinWheelGame({
   onBack,
   onBalanceChange,
   onNotify,
-  soundEnabled,
 }) {
   const [stake, setStake] = useState('50');
   const [rotation, setRotation] = useState(0);
@@ -73,6 +73,7 @@ export default function SpinWheelGame({
       const idx = res.outcome.segmentIndex;
       // Land pointer (top = 0deg) at center of segment idx
       const targetAngle = 360 - (idx * SLICE_DEG + SLICE_DEG / 2);
+      soundManager.wheel.spinStart();
       setRotation((prev) => {
         const normalized = prev % 360;
         return prev + (360 - normalized) + 1440 + targetAngle;
@@ -85,10 +86,10 @@ export default function SpinWheelGame({
 
       const seg = res.outcome.segment;
       if (seg.multiplier >= 1) {
-        playTone('win', soundEnabled);
+        soundManager.wheel.winHit();
         onNotify(`Hit ${seg.label} • Won +${formatMoney(res.outcome.payout)}!`, 'success');
       } else {
-        playTone('click', soundEnabled);
+        soundManager.ui.lose();
         onNotify(`Landed on ${seg.label} (${formatMoney(res.outcome.payout)})`, 'info');
       }
     } catch (err) {

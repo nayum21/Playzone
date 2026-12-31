@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Loader2, Sparkles, Ticket } from 'lucide-react';
-import { formatMoney, playApi, playTone } from '../../api/client';
+import { formatMoney, playApi } from '../../api/client';
+import { soundManager } from '../../utils/soundManager';
 import GameShell, { StakeControl } from './GameShell';
 
 export default function ScratchCardsGame({
@@ -8,7 +9,6 @@ export default function ScratchCardsGame({
   onBack,
   onBalanceChange,
   onNotify,
-  soundEnabled,
 }) {
   const [stake, setStake] = useState('50');
   const [buying, setBuying] = useState(false);
@@ -37,13 +37,13 @@ export default function ScratchCardsGame({
     onBalanceChange(activeCard.nextBalance);
     loadHistory();
     if (activeCard.won) {
-      playTone('win', soundEnabled);
+      soundManager.cards.winPot();
       onNotify(
         `Matched 3× ${activeCard.multiplier}×! Won +${formatMoney(activeCard.payout)}!`,
         'success'
       );
     } else {
-      playTone('click', soundEnabled);
+      soundManager.arcade.gameOver();
       onNotify('No 3-of-a-kind match. Try another card!', 'info');
     }
   }
@@ -65,7 +65,7 @@ export default function ScratchCardsGame({
         won: res.outcome.won,
         nextBalance: res.balance,
       });
-      playTone('click', soundEnabled);
+      soundManager.ui.click();
     } catch (err) {
       onNotify(err.message, 'error');
     } finally {
@@ -77,7 +77,7 @@ export default function ScratchCardsGame({
     if (!card || scratched.includes(index) || revealedFinal) return;
     const next = [...scratched, index];
     setScratched(next);
-    playTone('coin', soundEnabled);
+    soundManager.arcade.slash();
     if (next.length === 9) {
       finishCard(card);
     }

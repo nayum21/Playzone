@@ -257,45 +257,8 @@ export function formatMoney(value) {
   });
 }
 
-export function playTone(type = 'click', enabled = true) {
-  if (!enabled || typeof window === 'undefined') return;
-  try {
-    const AudioCtx = window.AudioContext || window.webkitAudioContext;
-    if (!AudioCtx) return;
-    const ctx = new AudioCtx();
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.connect(gain);
-    gain.connect(ctx.destination);
+import { playLegacyTone } from '../utils/soundManager';
 
-    const now = ctx.currentTime;
-    if (type === 'win') {
-      osc.type = 'triangle';
-      osc.frequency.setValueAtTime(523.25, now);
-      osc.frequency.setValueAtTime(659.25, now + 0.08);
-      osc.frequency.setValueAtTime(783.99, now + 0.16);
-      gain.gain.setValueAtTime(0.08, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
-      osc.start(now);
-      osc.stop(now + 0.36);
-    } else if (type === 'coin') {
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(880, now);
-      osc.frequency.setValueAtTime(1174.66, now + 0.06);
-      gain.gain.setValueAtTime(0.06, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
-      osc.start(now);
-      osc.stop(now + 0.23);
-    } else {
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(420, now);
-      gain.gain.setValueAtTime(0.04, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
-      osc.start(now);
-      osc.stop(now + 0.09);
-    }
-    osc.onended = () => ctx.close().catch(() => {});
-  } catch {
-    // Ignore autoplay errors
-  }
+export function playTone(type = 'click', enabled = true) {
+  playLegacyTone(type, enabled);
 }

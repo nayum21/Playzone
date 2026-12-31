@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Dices, Loader2, Trophy } from 'lucide-react';
-import { formatMoney, playApi, playTone } from '../../api/client';
+import { formatMoney, playApi } from '../../api/client';
+import { soundManager } from '../../utils/soundManager';
 import GameShell, { StakeControl } from './GameShell';
 
 export default function QuickLudoGame({
@@ -8,7 +9,6 @@ export default function QuickLudoGame({
   onBack,
   onBalanceChange,
   onNotify,
-  soundEnabled,
 }) {
   const [stake, setStake] = useState('50');
   const [racing, setRacing] = useState(false);
@@ -48,6 +48,7 @@ export default function QuickLudoGame({
       const res = await playApi.quickLudo({ stake: amount });
       const turns = res.outcome.turns || [];
       let idx = 0;
+      soundManager.ludo.diceRoll();
 
       if (timerRef.current) clearInterval(timerRef.current);
       timerRef.current = setInterval(() => {
@@ -60,13 +61,13 @@ export default function QuickLudoGame({
           loadHistory();
           setRacing(false);
           if (res.outcome.winner === 'player') {
-            playTone('win', soundEnabled);
+            soundManager.ludo.homeWin();
             onNotify(`You won the race! +${formatMoney(res.outcome.payout)}`, 'success');
           } else if (res.outcome.winner === 'tie') {
-            playTone('coin', soundEnabled);
+            soundManager.ui.coin();
             onNotify('Photo finish tie! Stake refunded.', 'info');
           } else {
-            playTone('click', soundEnabled);
+            soundManager.ludo.capture();
             onNotify('Bot reached tile 20 first.', 'info');
           }
           return;
@@ -74,6 +75,7 @@ export default function QuickLudoGame({
         setLastRoll({ player: turn.playerRoll, bot: turn.botRoll });
         setPlayerPos(turn.playerPos);
         setBotPos(turn.botPos);
+        soundManager.ludo.tokenMove();
         idx += 1;
       }, 420);
     } catch (err) {

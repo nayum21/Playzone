@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Loader2, Zap } from 'lucide-react';
-import { formatMoney, playApi, playTone } from '../../api/client';
+import { formatMoney, playApi } from '../../api/client';
+import { soundManager } from '../../utils/soundManager';
 import GameShell, { StakeControl } from './GameShell';
 
 const TARGET_PRESETS = [1.5, 2, 5, 10, 25];
@@ -10,7 +11,6 @@ export default function LimboGame({
   onBack,
   onBalanceChange,
   onNotify,
-  soundEnabled,
 }) {
   const [target, setTarget] = useState('2.00');
   const [stake, setStake] = useState('50');
@@ -50,6 +50,7 @@ export default function LimboGame({
     }
 
     setRolling(true);
+    soundManager.crash.takeoff();
     try {
       const res = await playApi.limbo({ stake: amount, targetMultiplier: numericTarget });
       setLastOutcome(res.outcome);
@@ -57,13 +58,13 @@ export default function LimboGame({
       loadHistory();
 
       if (res.outcome.won) {
-        playTone('win', soundEnabled);
+        soundManager.crash.cashout();
         onNotify(
           `Rolled ${res.outcome.rolledMultiplier.toFixed(2)}× • Won +${formatMoney(res.outcome.payout)}!`,
           'success'
         );
       } else {
-        playTone('click', soundEnabled);
+        soundManager.crash.crash();
         onNotify(
           `Rolled ${res.outcome.rolledMultiplier.toFixed(2)}× (needed ${numericTarget.toFixed(2)}×)`,
           'info'

@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Bomb, Gem, Loader2, Sparkles } from 'lucide-react';
-import { formatMoney, playApi, playTone } from '../../api/client';
+import { formatMoney, playApi } from '../../api/client';
+import { soundManager } from '../../utils/soundManager';
 import GameShell, { StakeControl } from './GameShell';
 
 const MINE_PRESETS = [1, 3, 5, 10, 15, 20];
@@ -10,7 +11,6 @@ export default function MinesGame({
   onBack,
   onBalanceChange,
   onNotify,
-  soundEnabled,
 }) {
   const [stake, setStake] = useState('50');
   const [minesCount, setMinesCount] = useState(3);
@@ -58,7 +58,7 @@ export default function MinesGame({
       const data = await playApi.minesStart({ stake: amount, minesCount });
       setGame(data.game);
       onBalanceChange(data.balance);
-      playTone('click', soundEnabled);
+      soundManager.ui.click();
     } catch (err) {
       if (err.data?.activeGame) {
         setGame(err.data.activeGame);
@@ -78,18 +78,18 @@ export default function MinesGame({
       onBalanceChange(data.balance);
 
       if (data.hitMine) {
-        playTone('click', soundEnabled);
+        soundManager.mines.bombExplode();
         onNotify('Boom! You hit a mine.', 'error');
         loadState();
       } else if (data.cleared) {
-        playTone('win', soundEnabled);
+        soundManager.mines.cashout();
         onNotify(
           `Board cleared! Won +${formatMoney(data.game.payout)} (${data.game.multiplier}×)`,
           'success'
         );
         loadState();
       } else {
-        playTone('coin', soundEnabled);
+        soundManager.mines.safeGem(data.game?.revealedTiles?.length || 1);
       }
     } catch (err) {
       onNotify(err.message, 'error');
@@ -105,7 +105,7 @@ export default function MinesGame({
       const data = await playApi.minesCashout({ roundId: game.roundId });
       setGame(data.game);
       onBalanceChange(data.balance);
-      playTone('win', soundEnabled);
+      soundManager.mines.cashout();
       onNotify(
         `Cashed out +${formatMoney(data.game.payout)} at ${data.game.multiplier}×!`,
         'success'

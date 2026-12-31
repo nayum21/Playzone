@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Grid3X3, Loader2, Shuffle, Trash2 } from 'lucide-react';
-import { formatMoney, playApi, playTone } from '../../api/client';
+import { formatMoney, playApi } from '../../api/client';
+import { soundManager } from '../../utils/soundManager';
 import GameShell, { StakeControl } from './GameShell';
 
 export default function KenoGame({
@@ -8,7 +9,6 @@ export default function KenoGame({
   onBack,
   onBalanceChange,
   onNotify,
-  soundEnabled,
 }) {
   const [stake, setStake] = useState('50');
   const [picks, setPicks] = useState([3, 7, 14, 21, 33]);
@@ -40,6 +40,7 @@ export default function KenoGame({
       }
       return [...prev, n].sort((a, b) => a - b);
     });
+    soundManager.wheel.numberPop(n);
   }
 
   function quickPick() {
@@ -63,19 +64,24 @@ export default function KenoGame({
     setDrawing(true);
     try {
       const res = await playApi.keno({ stake: amount, picks });
-      setDrawn(res.outcome.drawn || []);
+      const drawnNums = res.outcome.drawn || [];
+      setDrawn(drawnNums);
+      soundManager.wheel.ballDrop();
+      drawnNums.slice(0, 4).forEach((num, idx) => {
+        setTimeout(() => soundManager.wheel.numberPop(num), idx * 55);
+      });
       setLastOutcome(res.outcome);
       onBalanceChange(res.balance);
       loadHistory();
 
       if (res.outcome.won) {
-        playTone('win', soundEnabled);
+        soundManager.wheel.winHit();
         onNotify(
           `${res.outcome.hitCount} hits! Won +${formatMoney(res.outcome.payout)} (${res.outcome.multiplier}×)`,
           'success'
         );
       } else {
-        playTone('click', soundEnabled);
+        soundManager.ui.lose();
         onNotify(`${res.outcome.hitCount} hits — no payout this draw.`, 'info');
       }
     } catch (err) {

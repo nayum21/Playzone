@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Crown, Loader2 } from 'lucide-react';
-import { formatMoney, playApi, playTone } from '../../api/client';
+import { formatMoney, playApi } from '../../api/client';
+import { soundManager } from '../../utils/soundManager';
 import GameShell, { StakeControl } from './GameShell';
 import PlayingCard from './PlayingCard';
 
@@ -9,7 +10,6 @@ export default function TeenPattiGame({
   onBack,
   onBalanceChange,
   onNotify,
-  soundEnabled,
 }) {
   const [stake, setStake] = useState('50');
   const [dealing, setDealing] = useState(false);
@@ -41,24 +41,27 @@ export default function TeenPattiGame({
     }
 
     setDealing(true);
+    soundManager.cards.chipBet();
     try {
       const res = await playApi.teenPatti({ stake: amount });
+      soundManager.cards.cardDeal();
       await new Promise((r) => setTimeout(r, 420));
+      soundManager.cards.cardFlip();
       setLastOutcome(res.outcome);
       onBalanceChange(res.balance);
       loadHistory();
 
       if (res.outcome.winner === 'player') {
-        playTone('win', soundEnabled);
+        soundManager.cards.winPot();
         onNotify(
           `You win with ${res.outcome.playerRank}! +${formatMoney(res.outcome.payout)}`,
           'success'
         );
       } else if (res.outcome.winner === 'tie') {
-        playTone('coin', soundEnabled);
+        soundManager.ui.coin();
         onNotify('Tie! Stake refunded.', 'info');
       } else {
-        playTone('click', soundEnabled);
+        soundManager.ui.lose();
         onNotify(`Dealer wins with ${res.outcome.dealerRank}.`, 'info');
       }
     } catch (err) {

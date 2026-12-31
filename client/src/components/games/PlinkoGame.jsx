@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Loader2, Triangle } from 'lucide-react';
-import { formatMoney, playApi, playTone } from '../../api/client';
+import { formatMoney, playApi } from '../../api/client';
+import { soundManager } from '../../utils/soundManager';
 import GameShell, { StakeControl } from './GameShell';
 
 const MULTIPLIERS_MAP = {
@@ -28,7 +29,6 @@ export default function PlinkoGame({
   onBack,
   onBalanceChange,
   onNotify,
-  soundEnabled,
 }) {
   const [stake, setStake] = useState('50');
   const [risk, setRisk] = useState('medium');
@@ -79,6 +79,7 @@ export default function PlinkoGame({
         await new Promise((resolve) => setTimeout(resolve, rows === 12 ? 95 : 120));
         col += path[r];
         setBallPos({ row: r + 1, col });
+        soundManager.wheel.tick();
       }
 
       setActiveSlot(res.outcome.slotIndex);
@@ -87,10 +88,10 @@ export default function PlinkoGame({
       loadHistory();
 
       if (res.outcome.multiplier >= 1) {
-        playTone('win', soundEnabled);
+        soundManager.wheel.winHit();
         onNotify(`Hit ${res.outcome.multiplier}× • +${formatMoney(res.outcome.payout)}!`, 'success');
       } else {
-        playTone('click', soundEnabled);
+        soundManager.arcade.hit();
         onNotify(`Landed on ${res.outcome.multiplier}× (${formatMoney(res.outcome.payout)})`, 'info');
       }
     } catch (err) {

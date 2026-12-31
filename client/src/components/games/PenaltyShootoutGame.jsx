@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { CircleDot, Loader2, Sparkles } from 'lucide-react';
-import { formatMoney, playApi, playTone } from '../../api/client';
+import { formatMoney, playApi } from '../../api/client';
+import { soundManager } from '../../utils/soundManager';
 import GameShell, { StakeControl } from './GameShell';
 
 const SHOT_MULTS = [1, 1.45, 2.18, 3.27, 4.91, 7.36];
@@ -10,7 +11,6 @@ export default function PenaltyShootoutGame({
   onBack,
   onBalanceChange,
   onNotify,
-  soundEnabled,
 }) {
   const [stake, setStake] = useState('50');
   const [game, setGame] = useState(null);
@@ -48,7 +48,7 @@ export default function PenaltyShootoutGame({
       const res = await playApi.penaltyStart({ stake: amount });
       setGame(res.game);
       onBalanceChange(res.balance);
-      playTone('click', soundEnabled);
+      soundManager.ui.click();
     } catch (err) {
       if (err.data?.activeGame) setGame(err.data.activeGame);
       onNotify(err.message, 'error');
@@ -60,6 +60,7 @@ export default function PenaltyShootoutGame({
   async function handleKick(direction) {
     if (!isOpen || busy) return;
     setBusy(true);
+    soundManager.arcade.throw();
     try {
       const res = await playApi.penaltyKick({ roundId: game.roundId, direction });
       setGame(res.game);
@@ -67,15 +68,16 @@ export default function PenaltyShootoutGame({
       onBalanceChange(res.balance);
 
       if (res.saved) {
-        playTone('click', soundEnabled);
+        soundManager.arcade.hit();
+        soundManager.arcade.gameOver();
         onNotify(`Saved! Keeper dived ${res.lastShot.keeperDive.toUpperCase()}.`, 'error');
         loadState();
       } else if (res.wonAll) {
-        playTone('win', soundEnabled);
+        soundManager.cricket.boundary();
         onNotify(`5/5 Goals! Won +${formatMoney(res.game.payout)}!`, 'success');
         loadState();
       } else {
-        playTone('coin', soundEnabled);
+        soundManager.arcade.combo(res.game?.goals || 1);
         onNotify(`GOAL! Multiplier now ${res.game.multiplier}×`, 'success');
       }
     } catch (err) {
@@ -92,7 +94,7 @@ export default function PenaltyShootoutGame({
       const res = await playApi.penaltyCashout({ roundId: game.roundId });
       setGame(res.game);
       onBalanceChange(res.balance);
-      playTone('win', soundEnabled);
+      soundManager.mines.cashout();
       onNotify(`Cashed out +${formatMoney(res.game.payout)} (${res.game.multiplier}×)!`, 'success');
       loadState();
     } catch (err) {

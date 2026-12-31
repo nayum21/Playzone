@@ -1,6 +1,7 @@
 import React from 'react';
-import { ArrowLeft, Coins, History, Wallet } from 'lucide-react';
+import { ArrowLeft, Coins, History, Volume2, VolumeX, Wallet } from 'lucide-react';
 import { formatMoney } from '../../api/client';
+import { isSoundEnabled, subscribeSound, toggleSound } from '../../utils/soundManager';
 
 export const STAKE_PRESETS = [10, 50, 100, 500];
 
@@ -66,6 +67,10 @@ export default function GameShell({
   history = [],
   renderHistoryRow,
 }) {
+  const [soundOn, setSoundOn] = React.useState(() => isSoundEnabled());
+
+  React.useEffect(() => subscribeSound(setSoundOn), []);
+
   return (
     <div className="animate-fade-in-up space-y-4">
       {/* Top Bar */}
@@ -80,6 +85,19 @@ export default function GameShell({
         </button>
 
         <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => toggleSound()}
+            title={soundOn ? 'Mute game sounds' : 'Unmute game sounds'}
+            aria-label={soundOn ? 'Mute sound' : 'Unmute sound'}
+            className={`inline-flex h-8 w-8 items-center justify-center rounded-full border transition active:scale-95 ${
+              soundOn
+                ? 'border-[#FF2E4D]/40 bg-[#FF2E4D]/15 text-[#FF2E4D] hover:bg-[#FF2E4D]/25'
+                : 'border-white/10 bg-white/[0.04] text-slate-400 hover:text-white'
+            }`}
+          >
+            {soundOn ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
+          </button>
           <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/35 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-bold text-emerald-300">
             <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" />
             {badge}

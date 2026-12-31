@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   ArrowLeft,
@@ -11,9 +11,12 @@ import {
   Loader2,
   Sparkles,
   Lock,
+  Volume2,
+  VolumeX,
   X,
 } from 'lucide-react';
-import { colourApi, formatMoney, playTone } from '../api/client';
+import { colourApi, formatMoney } from '../api/client';
+import { soundManager, subscribeSound, toggleSound } from '../utils/soundManager';
 
 const PRESET_STAKES = [10, 50, 100, 500];
 
@@ -61,12 +64,18 @@ export default function ColourPredictionView({
   walletBalance,
   onBack,
   onNotify,
-  soundEnabled,
+  soundEnabled: soundEnabledProp,
+  onToggleSound,
   onBetPlaced,
 }) {
   const [modalPick, setModalPick] = useState(null);
   const [amountInput, setAmountInput] = useState('50');
   const [submitting, setSubmitting] = useState(false);
+  const [localSound, setLocalSound] = useState(() => soundManager.isSoundEnabled());
+  const soundEnabled = soundEnabledProp ?? localSound;
+  const lastResultRoundRef = useRef(gameState.lastResult?.roundId || gameState.lastResult?.roundCode || null);
+
+  useEffect(() => subscribeSound(setLocalSound), []);
 
   const roundDuration = gameState.roundDuration || 60;
   const lockAtSeconds = gameState.lockAtSeconds || 5;
@@ -78,6 +87,25 @@ export default function ColourPredictionView({
     secondsLeft <= lockAtSeconds;
   const isBettingOpen = !isLocked && gameState.dbConnected !== false;
   const progressPct = Math.max(0, Math.min(100, (secondsLeft / roundDuration) * 100));
+
+  useEffect(() => {
+    if (secondsLeft > 0 && secondsLeft <= lockAtSeconds) {
+      soundManager.wheel.tick();
+    }
+  }, [secondsLeft, lockAtSeconds]);
+
+  useEffect(() => {
+    const id = gameState.lastResult?.roundId || gameState.lastResult?.roundCode || null;
+    if (id && lastResultRoundRef.current && id !== lastResultRoundRef.current) {
+      soundManager.wheel.ballDrop();
+    }
+    if (id) lastResultRoundRef.current = id;
+  }, [gameState.lastResult]);
+
+  function handleMuteClick() {
+    if (onToggleSound) onToggleSound();
+    else toggleSound();
+  }
 
   const numericAmount = Math.round((Number(amountInput) || 0) * 100) / 100;
   const modalMultiplier = modalPick ? getMultiplierForPick(modalPick) : 0;
@@ -95,6 +123,7 @@ export default function ColourPredictionView({
       onNotify(`Betting locked in the final ${lockAtSeconds} seconds.`, 'error');
       return;
     }
+    soundManager.ui.click();
     setModalPick(String(selection));
   }
 
@@ -124,7 +153,7 @@ export default function ColourPredictionView({
         stake: numericAmount,
       });
       onBetPlaced(data);
-      playTone('click', soundEnabled);
+      soundManager.cards.chipBet();
       onNotify(
         `Bet ${formatMoney(numericAmount)} on ${String(modalPick).toUpperCase()}`,
         'success'
@@ -153,6 +182,19 @@ export default function ColourPredictionView({
         </button>
 
         <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={handleMuteClick}
+            title={soundEnabled ? 'Mute sound effects' : 'Unmute sound effects'}
+            aria-label={soundEnabled ? 'Mute sound effects' : 'Unmute sound effects'}
+            className={`inline-flex h-8 w-8 items-center justify-center rounded-full border transition ${
+              soundEnabled
+                ? 'border-emerald-400/35 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20'
+                : 'border-white/10 bg-white/[0.04] text-slate-400 hover:text-white'
+            }`}
+          >
+            {soundEnabled ? <Volume2 className="h-3.5 w-3.5" /> : <VolumeX className="h-3.5 w-3.5" />}
+          </button>
           <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/35 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-bold text-emerald-300">
             <span className="relative flex h-2 w-2">
               <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />

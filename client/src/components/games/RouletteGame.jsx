@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Disc3, Loader2 } from 'lucide-react';
-import { formatMoney, playApi, playTone } from '../../api/client';
+import { formatMoney, playApi } from '../../api/client';
+import { soundManager } from '../../utils/soundManager';
 import GameShell, { StakeControl } from './GameShell';
 
 const RED_NUMS = new Set([
@@ -28,7 +29,6 @@ export default function RouletteGame({
   onBack,
   onBalanceChange,
   onNotify,
-  soundEnabled,
 }) {
   const [betType, setBetType] = useState('red');
   const [selectedNumber, setSelectedNumber] = useState(7);
@@ -65,25 +65,28 @@ export default function RouletteGame({
     }
 
     setSpinning(true);
+    soundManager.cards.chipBet();
     try {
       const payload =
         betType === 'number'
           ? { stake: amount, betType: 'number', number: selectedNumber }
           : { stake: amount, betType };
       const res = await playApi.roulette(payload);
+      soundManager.wheel.spinStart();
       await new Promise((r) => setTimeout(r, 700));
+      soundManager.wheel.ballDrop();
       setLastOutcome(res.outcome);
       onBalanceChange(res.balance);
       loadHistory();
 
       if (res.outcome.won) {
-        playTone('win', soundEnabled);
+        soundManager.wheel.winHit();
         onNotify(
           `Landed ${res.outcome.winningNumber} (${res.outcome.winningColor.toUpperCase()}) • +${formatMoney(res.outcome.payout)}!`,
           'success'
         );
       } else {
-        playTone('click', soundEnabled);
+        soundManager.ui.lose();
         onNotify(
           `Landed ${res.outcome.winningNumber} (${res.outcome.winningColor.toUpperCase()}).`,
           'info'

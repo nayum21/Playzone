@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Layers, Loader2 } from 'lucide-react';
-import { formatMoney, playApi, playTone } from '../../api/client';
+import { formatMoney, playApi } from '../../api/client';
+import { soundManager } from '../../utils/soundManager';
 import GameShell, { StakeControl } from './GameShell';
 import PlayingCard from './PlayingCard';
 
@@ -15,7 +16,6 @@ export default function BaccaratGame({
   onBack,
   onBalanceChange,
   onNotify,
-  soundEnabled,
 }) {
   const [selection, setSelection] = useState('player');
   const [stake, setStake] = useState('50');
@@ -44,21 +44,24 @@ export default function BaccaratGame({
     if (amount > balance) return onNotify('Insufficient wallet balance.', 'error');
 
     setDealing(true);
+    soundManager.cards.chipBet();
     try {
       const res = await playApi.baccarat({ selection, stake: amount });
+      soundManager.cards.cardDeal();
       await new Promise((r) => setTimeout(r, 420));
+      soundManager.cards.cardFlip();
       setLastOutcome(res.outcome);
       onBalanceChange(res.balance);
       loadHistory();
 
       if (res.outcome.won) {
-        playTone('win', soundEnabled);
+        soundManager.cards.winPot();
         onNotify(`${res.outcome.winner.toUpperCase()} wins! +${formatMoney(res.outcome.payout)}`, 'success');
       } else if (res.outcome.status === 'refunded') {
-        playTone('coin', soundEnabled);
+        soundManager.ui.coin();
         onNotify('Tie — Player/Banker stake refunded.', 'info');
       } else {
-        playTone('click', soundEnabled);
+        soundManager.ui.lose();
         onNotify(`${res.outcome.winner.toUpperCase()} wins (${res.outcome.playerTotal} vs ${res.outcome.bankerTotal}).`, 'info');
       }
     } catch (err) {

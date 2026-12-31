@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { ArrowDown, ArrowUp, Loader2 } from 'lucide-react';
-import { formatMoney, playApi, playTone } from '../../api/client';
+import { formatMoney, playApi } from '../../api/client';
+import { soundManager } from '../../utils/soundManager';
 import GameShell, { StakeControl } from './GameShell';
 import PlayingCard from './PlayingCard';
 
@@ -28,7 +29,6 @@ export default function HiLoGame({
   onBack,
   onBalanceChange,
   onNotify,
-  soundEnabled,
 }) {
   const [stake, setStake] = useState('50');
   const [currentCard, setCurrentCard] = useState(DEFAULT_START_CARD);
@@ -57,6 +57,7 @@ export default function HiLoGame({
     if (amount > balance) return onNotify('Insufficient wallet balance.', 'error');
 
     setBusy(true);
+    soundManager.cards.cardDeal();
     try {
       const res = await playApi.hiLo({
         stake: amount,
@@ -67,17 +68,18 @@ export default function HiLoGame({
       if (res.outcome.nextCard) {
         setCurrentCard(res.outcome.nextCard);
       }
+      soundManager.cards.cardFlip();
       onBalanceChange(res.balance);
       loadHistory();
 
       if (res.outcome.won) {
-        playTone('win', soundEnabled);
+        soundManager.cards.winPot();
         onNotify(
           `Drew ${res.outcome.nextCard.code}! Won +${formatMoney(res.outcome.payout)}`,
           'success'
         );
       } else {
-        playTone('click', soundEnabled);
+        soundManager.ui.lose();
         onNotify(`Drew ${res.outcome.nextCard.code}. Missed ${direction.toUpperCase()}.`, 'info');
       }
     } catch (err) {

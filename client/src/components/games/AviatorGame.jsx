@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Loader2, Plane, Sparkles } from 'lucide-react';
-import { formatMoney, playApi, playTone } from '../../api/client';
+import { formatMoney, playApi } from '../../api/client';
+import { soundManager } from '../../utils/soundManager';
 import GameShell, { StakeControl } from './GameShell';
 
 export default function AviatorGame({
@@ -8,7 +9,6 @@ export default function AviatorGame({
   onBack,
   onBalanceChange,
   onNotify,
-  soundEnabled,
 }) {
   const [stake, setStake] = useState('50');
   const [flight, setFlight] = useState(null); // { roundId, startedAtMs, growthRate, stake }
@@ -74,7 +74,7 @@ export default function AviatorGame({
             setDisplayMult(Number(check.crashPoint || 1));
             setPhase('crashed');
             setLastResult({ won: false, crashPoint: check.crashPoint, payout: 0 });
-            playTone('click', soundEnabled);
+            soundManager.crash.crash();
             onNotify(`Flew away at ${Number(check.crashPoint).toFixed(2)}×!`, 'error');
             loadHistory();
           }
@@ -83,7 +83,7 @@ export default function AviatorGame({
         }
       }, 350);
     },
-    [stopLoops, soundEnabled, onNotify, loadHistory]
+    [stopLoops, onNotify, loadHistory]
   );
 
   useEffect(() => {
@@ -115,7 +115,7 @@ export default function AviatorGame({
       const res = await playApi.aviatorStart({ stake: amount });
       onBalanceChange(res.balance);
       startFlightLoops(res.flight);
-      playTone('click', soundEnabled);
+      soundManager.crash.takeoff();
     } catch (err) {
       if (err.data?.activeFlight) {
         startFlightLoops(err.data.activeFlight);
@@ -140,6 +140,7 @@ export default function AviatorGame({
         setDisplayMult(Number(res.crashPoint || 1));
         setPhase('crashed');
         setLastResult({ won: false, crashPoint: res.crashPoint, payout: 0 });
+        soundManager.crash.crash();
         onNotify(`Too late! Crashed at ${Number(res.crashPoint).toFixed(2)}×`, 'error');
       } else {
         setDisplayMult(Number(res.multiplier));
@@ -151,7 +152,7 @@ export default function AviatorGame({
           payout: res.payout,
         });
         onBalanceChange(res.balance);
-        playTone('win', soundEnabled);
+        soundManager.crash.cashout();
         onNotify(`Cashed out at ${res.multiplier.toFixed(2)}× • +${formatMoney(res.payout)}!`, 'success');
       }
       loadHistory();

@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Loader2, Spade } from 'lucide-react';
-import { formatMoney, playApi, playTone } from '../../api/client';
+import { formatMoney, playApi } from '../../api/client';
+import { soundManager } from '../../utils/soundManager';
 import GameShell, { StakeControl } from './GameShell';
 import PlayingCard from './PlayingCard';
 
@@ -9,7 +10,6 @@ export default function AndarBaharGame({
   onBack,
   onBalanceChange,
   onNotify,
-  soundEnabled,
 }) {
   const [selection, setSelection] = useState('andar');
   const [stake, setStake] = useState('50');
@@ -54,11 +54,13 @@ export default function AndarBaharGame({
     setDealing(true);
     setLastOutcome(null);
     setVisibleCards([]);
+    soundManager.cards.chipBet();
 
     try {
       const data = await playApi.andarBahar({ selection, stake: amount });
       const seq = data.outcome.sequence || [];
       setJokerCard(data.outcome.jokerCard);
+      soundManager.cards.cardFlip();
 
       // Animate dealing cards one by one (capped speed so long sequences finish quickly)
       const stepMs = seq.length > 14 ? 70 : seq.length > 8 ? 110 : 160;
@@ -68,6 +70,7 @@ export default function AndarBaharGame({
       timerRef.current = setInterval(() => {
         idx += 1;
         setVisibleCards(seq.slice(0, idx));
+        soundManager.cards.cardDeal();
         if (idx >= seq.length) {
           clearInterval(timerRef.current);
           timerRef.current = null;
@@ -77,13 +80,13 @@ export default function AndarBaharGame({
           setDealing(false);
 
           if (data.outcome.won) {
-            playTone('win', soundEnabled);
+            soundManager.cards.winPot();
             onNotify(
               `Matched on ${data.outcome.winner.toUpperCase()}! Won +${formatMoney(data.outcome.payout)}`,
               'success'
             );
           } else {
-            playTone('click', soundEnabled);
+            soundManager.ui.lose();
             onNotify(`Matched on ${data.outcome.winner.toUpperCase()} (${seq.length} cards).`, 'info');
           }
         }

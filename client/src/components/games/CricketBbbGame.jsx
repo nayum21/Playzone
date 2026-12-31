@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Loader2, Trophy } from 'lucide-react';
-import { formatMoney, playApi, playTone } from '../../api/client';
+import { formatMoney, playApi } from '../../api/client';
+import { soundManager } from '../../utils/soundManager';
 import GameShell, { StakeControl } from './GameShell';
 
 const OUTCOMES = [
@@ -17,7 +18,6 @@ export default function CricketBbbGame({
   onBack,
   onBalanceChange,
   onNotify,
-  soundEnabled,
 }) {
   const [selection, setSelection] = useState('4');
   const [stake, setStake] = useState('50');
@@ -48,16 +48,21 @@ export default function CricketBbbGame({
     setBowling(true);
     try {
       const res = await playApi.cricketBbb({ selection, stake: amount });
+      soundManager.cricket.batHit();
       await new Promise((r) => setTimeout(r, 450));
       setLastOutcome(res.outcome);
       onBalanceChange(res.balance);
       loadHistory();
 
+      if (res.outcome.outcome === 'wicket') {
+        soundManager.cricket.wicket();
+      } else if (res.outcome.outcome === '4' || res.outcome.outcome === '6' || res.outcome.won) {
+        soundManager.cricket.boundary();
+      }
+
       if (res.outcome.won) {
-        playTone('win', soundEnabled);
         onNotify(`${res.outcome.label} • Won +${formatMoney(res.outcome.payout)}!`, 'success');
       } else {
-        playTone('click', soundEnabled);
         onNotify(`Delivery: ${res.outcome.label}`, 'info');
       }
     } catch (err) {

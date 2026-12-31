@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowDownRight, ArrowUpRight, Dices, Loader2 } from 'lucide-react';
-import { formatMoney, playApi, playTone } from '../../api/client';
+import { formatMoney, playApi } from '../../api/client';
+import { soundManager } from '../../utils/soundManager';
 import GameShell, { StakeControl } from './GameShell';
 
 const SNAKES = { 19: 8, 24: 12, 16: 4 };
@@ -24,7 +25,6 @@ export default function SnakesLaddersGame({
   onBack,
   onBalanceChange,
   onNotify,
-  soundEnabled,
 }) {
   const [stake, setStake] = useState('50');
   const [playing, setPlaying] = useState(false);
@@ -63,6 +63,7 @@ export default function SnakesLaddersGame({
       const res = await playApi.snakesLadders({ stake: amount });
       const steps = res.outcome.steps || [];
       let idx = 0;
+      soundManager.ludo.diceRoll();
 
       if (timerRef.current) clearInterval(timerRef.current);
       timerRef.current = setInterval(() => {
@@ -75,13 +76,13 @@ export default function SnakesLaddersGame({
           loadHistory();
           setPlaying(false);
           if (res.outcome.multiplier > 0) {
-            playTone('win', soundEnabled);
+            soundManager.ludo.homeWin();
             onNotify(
               `Finished at #${res.outcome.finalPos} (${res.outcome.multiplier}×) • +${formatMoney(res.outcome.payout)}!`,
               'success'
             );
           } else {
-            playTone('click', soundEnabled);
+            soundManager.arcade.gameOver();
             onNotify(`Finished at #${res.outcome.finalPos}. Reach 22+ to win!`, 'info');
           }
           return;
@@ -89,11 +90,13 @@ export default function SnakesLaddersGame({
         setPos(s.finalPos);
         if (s.event?.type === 'ladder') {
           setLastEvent(`Roll ${s.dice}: Ladder ${s.event.from} → ${s.event.to}!`);
-          playTone('coin', soundEnabled);
+          soundManager.arcade.combo(idx + 1);
         } else if (s.event?.type === 'snake') {
           setLastEvent(`Roll ${s.dice}: Snake ${s.event.from} → ${s.event.to}!`);
+          soundManager.ludo.capture();
         } else {
           setLastEvent(`Roll ${s.dice}: Moved to #${s.finalPos}`);
+          soundManager.ludo.tokenMove();
         }
         idx += 1;
       }, 550);

@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Loader2, Sparkles, Wind } from 'lucide-react';
-import { formatMoney, playApi, playTone } from '../../api/client';
+import { formatMoney, playApi } from '../../api/client';
+import { soundManager } from '../../utils/soundManager';
 import GameShell, { StakeControl } from './GameShell';
 
 export default function BalloonPopGame({
@@ -8,7 +9,6 @@ export default function BalloonPopGame({
   onBack,
   onBalanceChange,
   onNotify,
-  soundEnabled,
 }) {
   const [stake, setStake] = useState('50');
   const [game, setGame] = useState(null);
@@ -47,7 +47,7 @@ export default function BalloonPopGame({
       const res = await playApi.balloonStart({ stake: amount });
       setGame(res.game);
       onBalanceChange(res.balance);
-      playTone('click', soundEnabled);
+      soundManager.ui.click();
     } catch (err) {
       if (err.data?.activeGame) setGame(err.data.activeGame);
       onNotify(err.message, 'error');
@@ -64,15 +64,16 @@ export default function BalloonPopGame({
       setGame(res.game);
       onBalanceChange(res.balance);
       if (res.popped) {
-        playTone('click', soundEnabled);
+        soundManager.arcade.pop();
+        soundManager.arcade.gameOver();
         onNotify(`POP! Burst on pump #${res.game.pumps}!`, 'error');
         loadState();
       } else if (res.maxed) {
-        playTone('win', soundEnabled);
+        soundManager.mines.cashout();
         onNotify(`MAX 30×! Won +${formatMoney(res.game.payout)}!`, 'success');
         loadState();
       } else {
-        playTone('coin', soundEnabled);
+        soundManager.arcade.combo(res.game?.pumps || 1);
       }
     } catch (err) {
       onNotify(err.message, 'error');
@@ -88,7 +89,7 @@ export default function BalloonPopGame({
       const res = await playApi.balloonCashout({ roundId: game.roundId });
       setGame(res.game);
       onBalanceChange(res.balance);
-      playTone('win', soundEnabled);
+      soundManager.mines.cashout();
       onNotify(`Cashed out +${formatMoney(res.game.payout)} at ${res.game.multiplier}×!`, 'success');
       loadState();
     } catch (err) {
