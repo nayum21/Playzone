@@ -195,14 +195,14 @@ export default function DepositWithdrawPanel({
     return (
       <div className="space-y-4">
         {/* Platform UPI & QR Box */}
-        <section className="glass-card rounded-3xl border-emerald-500/25 p-5">
+        <section className="glass-card stagger-card rounded-3xl border-[#FF2E4D]/35 p-5 shadow-crimson-sm">
           <div className="mb-3 flex items-center gap-2">
-            <QrCode className="h-4 w-4 text-emerald-400" />
-            <h3 className="text-sm font-bold text-white">Pay via UPI / QR Code</h3>
+            <QrCode className="h-4 w-4 text-[#FF2E4D]" />
+            <h3 className="text-sm font-bold text-[#F8FAFC]">Pay via UPI / QR Code</h3>
           </div>
 
           <div className="flex flex-col items-center gap-4 sm:flex-row sm:items-start">
-            <div className="flex h-40 w-40 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-white/15 bg-white p-2">
+            <div className="modal-bounce-in flex h-40 w-40 shrink-0 items-center justify-center overflow-hidden rounded-2xl border-2 border-[#FF2E4D]/55 bg-white p-2 shadow-crimson">
               {settings?.qr_image_url ? (
                 <img
                   src={settings.qr_image_url}
@@ -343,7 +343,7 @@ export default function DepositWithdrawPanel({
             <button
               type="submit"
               disabled={depSubmitting}
-              className="inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-400 py-3 text-sm font-extrabold text-[#06120D] shadow-emerald-sm disabled:opacity-60"
+              className="btn-crimson cta-pulse-ring inline-flex w-full items-center justify-center gap-2 rounded-2xl py-3 text-sm font-extrabold disabled:opacity-60"
             >
               {depSubmitting ? (
                 <Loader2 className="h-4 w-4 animate-spin" />

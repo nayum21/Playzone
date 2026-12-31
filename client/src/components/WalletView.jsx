@@ -11,6 +11,7 @@ import {
   AlertCircle,
 } from 'lucide-react';
 import { formatMoney, walletApi } from '../api/client';
+import AnimatedBalance from './AnimatedBalance';
 import DepositWithdrawPanel from './wallet/DepositWithdrawPanel';
 
 const TYPE_FILTERS = [
@@ -83,18 +84,18 @@ export default function WalletView({
   return (
     <div className="animate-fade-in-up space-y-4">
       {/* Main Balance Glass Card */}
-      <section className="glass-card relative overflow-hidden rounded-3xl border-emerald-500/30 p-5 sm:p-6">
-        <div className="pointer-events-none absolute -right-12 -top-12 h-40 w-40 rounded-full bg-emerald-400/20 blur-3xl" />
+      <section className="glass-card relative overflow-hidden rounded-3xl border-[#FF2E4D]/35 p-5 shadow-crimson-sm sm:p-6">
+        <div className="pointer-events-none absolute -right-12 -top-12 h-44 w-44 rounded-full bg-[#FF2E4D]/22 blur-3xl" />
 
         <div className="flex items-center justify-between gap-2">
-          <div className="inline-flex items-center gap-2 rounded-full border border-emerald-400/30 bg-emerald-500/10 px-3 py-1 text-[11px] font-bold text-emerald-300">
+          <div className="inline-flex items-center gap-2 rounded-full border border-emerald-400/35 bg-emerald-500/10 px-3 py-1 text-[11px] font-bold text-emerald-300">
             <Wallet className="h-3.5 w-3.5" />
             Wallet Ledger
           </div>
           <button
             type="button"
             onClick={() => loadLedger({ reset: true, nextType: filterType })}
-            className="inline-flex items-center gap-1 rounded-xl border border-white/10 bg-white/[0.04] px-2.5 py-1.5 text-[11px] font-semibold text-slate-300 transition hover:border-emerald-400/40 hover:text-white"
+            className="inline-flex items-center gap-1 rounded-xl border border-[#2A161A] bg-[#0A0708]/70 px-2.5 py-1.5 text-[11px] font-semibold text-[#94A3B8] transition hover:border-[#FF2E4D]/50 hover:text-white active:scale-95"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
             Refresh
@@ -102,9 +103,9 @@ export default function WalletView({
         </div>
 
         <div className="mt-4">
-          <div className="text-xs font-medium text-slate-400">Available Balance</div>
-          <div className="mt-1 font-mono text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
-            {formatMoney(balance)}
+          <div className="text-xs font-medium text-[#94A3B8]">Available Balance</div>
+          <div className="mt-1 font-mono text-3xl font-extrabold tracking-tight text-emerald-400 sm:text-4xl">
+            <AnimatedBalance value={balance} prefix="₹" />
           </div>
         </div>
 
@@ -135,7 +136,7 @@ export default function WalletView({
       </section>
 
       {/* Deposit / Withdraw / Transactions Switcher */}
-      <div className="grid grid-cols-3 gap-1.5 rounded-2xl border border-white/10 bg-[#0F141F]/90 p-1">
+      <div className="grid grid-cols-3 gap-1.5 rounded-2xl border border-[#2A161A] bg-[#150F11] p-1">
         {[
           { id: 'deposit', label: 'Deposit' },
           { id: 'withdraw', label: 'Withdraw' },
@@ -145,10 +146,10 @@ export default function WalletView({
             key={t.id}
             type="button"
             onClick={() => setWalletTab(t.id)}
-            className={`rounded-xl py-2.5 text-xs font-bold transition ${
+            className={`rounded-xl py-2.5 text-xs font-bold transition active:scale-95 ${
               walletTab === t.id
-                ? 'bg-emerald-500/20 text-emerald-300 ring-1 ring-emerald-400/40'
-                : 'text-slate-400 hover:text-white'
+                ? 'bg-gradient-to-r from-[#FF2E4D] to-[#F97316] text-white shadow-crimson-sm'
+                : 'text-[#94A3B8] hover:text-white'
             }`}
           >
             {t.label}

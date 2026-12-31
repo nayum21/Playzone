@@ -5,26 +5,26 @@
 @layer base {
   html,
   body {
-    background-color: #0B0E14;
+    background-color: #0A0708;
     color: #F8FAFC;
     min-height: 100%;
     overflow-x: hidden;
   }
 
-  /* Custom subtle dark scrollbar */
+  /* Custom subtle matte-crimson dark scrollbar */
   ::-webkit-scrollbar {
     width: 6px;
     height: 6px;
   }
   ::-webkit-scrollbar-track {
-    background: #0B0E14;
+    background: #0A0708;
   }
   ::-webkit-scrollbar-thumb {
-    background: rgba(255, 255, 255, 0.14);
+    background: #2A161A;
     border-radius: 9999px;
   }
   ::-webkit-scrollbar-thumb:hover {
-    background: rgba(16, 185, 129, 0.45);
+    background: rgba(255, 46, 77, 0.6);
   }
 }
 
@@ -32,28 +32,88 @@
   .glass-card {
     background: linear-gradient(
       145deg,
-      rgba(255, 255, 255, 0.055) 0%,
-      rgba(255, 255, 255, 0.02) 100%
+      rgba(21, 15, 17, 0.94) 0%,
+      rgba(16, 10, 12, 0.92) 100%
     );
     backdrop-filter: blur(18px);
     -webkit-backdrop-filter: blur(18px);
-    border: 1px solid rgba(255, 255, 255, 0.08);
+    border: 1px solid #2A161A;
   }
 
   .glass-card-hover {
-    transition: transform 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease;
+    transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+      border-color 0.24s ease,
+      box-shadow 0.24s ease;
   }
 
   .glass-card-hover:hover {
-    transform: translateY(-2px);
-    border-color: rgba(16, 185, 129, 0.35);
-    box-shadow: 0 12px 32px -12px rgba(16, 185, 129, 0.32);
+    transform: translateY(-3px);
+    border-color: rgba(255, 46, 77, 0.55);
+    box-shadow: 0 14px 34px -10px rgba(255, 46, 77, 0.38);
+  }
+
+  /* Fiery Crimson-to-Orange CTA button with hover shine sweep & tap bounce */
+  .btn-crimson {
+    position: relative;
+    overflow: hidden;
+    background-image: linear-gradient(135deg, #FF2E4D 0%, #F97316 100%);
+    color: #ffffff;
+    box-shadow: 0 8px 24px -6px rgba(255, 46, 77, 0.52);
+    transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 0.22s ease,
+      filter 0.22s ease;
+  }
+  .btn-crimson::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      115deg,
+      transparent 20%,
+      rgba(255, 255, 255, 0.28) 50%,
+      transparent 80%
+    );
+    transform: translateX(-120%);
+    transition: transform 0.55s ease;
+    pointer-events: none;
+  }
+  .btn-crimson:hover:not(:disabled) {
+    transform: scale(1.02);
+    box-shadow: 0 12px 30px -6px rgba(255, 46, 77, 0.68);
+    filter: brightness(1.06);
+  }
+  .btn-crimson:hover:not(:disabled)::before {
+    transform: translateX(120%);
+  }
+  .btn-crimson:active:not(:disabled) {
+    transform: scale(0.95);
+  }
+
+  /* Subtle outward crimson pulse ring for key CTAs */
+  .cta-pulse-ring {
+    animation: pulse-ring 2.2s ease-out infinite;
+  }
+
+  /* Pulsing LIVE badge */
+  .live-badge {
+    animation: live-pulse 1.5s ease-in-out infinite;
+    box-shadow: 0 0 14px -2px rgba(255, 46, 77, 0.65);
+  }
+
+  /* Staggered card entry animation */
+  .stagger-card {
+    animation: fade-in-up 0.42s ease-in-out both;
+  }
+
+  /* Modal / QR bounce-in animation */
+  .modal-bounce-in {
+    animation: modal-bounce 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
   }
 
   .bg-grid-pattern {
-    background-image: linear-gradient(rgba(255, 255, 255, 0.025) 1px, transparent 1px),
-      linear-gradient(90deg, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
-    background-size: 32px 32px;
+    background-image: linear-gradient(rgba(255, 46, 77, 0.04) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255, 46, 77, 0.04) 1px, transparent 1px);
+    background-size: 34px 34px;
   }
 
   .safe-bottom {

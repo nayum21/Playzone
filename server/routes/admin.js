@@ -306,10 +306,14 @@ router.get('/users', async (req, res, next) => {
 
 router.post('/users/:userId/wallet', async (req, res, next) => {
   try {
-    const targetUserId = req.params.userId;
+    const targetUserId = String(req.params.userId || '').trim();
     const action = String(req.body?.action || '').toLowerCase();
-    const amount = roundMoney(req.body?.amount);
+    const rawAmount = typeof req.body?.amount === 'string' ? req.body.amount.trim() : req.body?.amount;
+    const amount = roundMoney(rawAmount);
 
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(targetUserId)) {
+      throw createHttpError(400, 'Invalid user ID format.');
+    }
     if (action !== 'credit' && action !== 'debit') {
       throw createHttpError(400, 'Action must be credit or debit.');
     }
@@ -322,7 +326,14 @@ router.post('/users/:userId/wallet', async (req, res, next) => {
       userId: targetUserId,
       type: 'adjustment',
       amountDelta: delta,
+      allowBanned: true,
     });
+
+    const userRes = await query(
+      `SELECT ${PUBLIC_USER_COLUMNS} FROM users WHERE id = $1`,
+      [targetUserId]
+    );
+    const updatedUser = userRes.rows[0] ? sanitizeUser(userRes.rows[0]) : null;
 
     const io = req.app.get('io');
     if (io) {
@@ -336,6 +347,7 @@ router.post('/users/:userId/wallet', async (req, res, next) => {
       success: true,
       balance: result.balance,
       transaction: result.transaction,
+      user: updatedUser,
     });
   } catch (err) {
     return next(err);
@@ -462,6 +474,9 @@ router.post('/transactions/:txId/review', async (req, res, next) => {
             `SELECT id, wallet_balance FROM users WHERE id = $1 FOR UPDATE`,
             [tx.user_id]
           );
+          if (!userRes.rows[0]) {
+            throw createHttpError(404, 'User not found.');
+          }
           const nextBal = roundMoney(Number(userRes.rows[0].wallet_balance) + absAmount);
           await client.query(`UPDATE users SET wallet_balance = $1 WHERE id = $2`, [
             nextBal.toFixed(2),
@@ -745,6 +760,7 @@ router.post('/payments/deposits/:id/review', async (req, res, next) => {
           amountDelta: amount,
           referenceId: `dep-req-${dep.id}`,
           status: 'completed',
+          allowBanned: true,
           client,
         });
         balance = creditRes.balance;
@@ -857,6 +873,7 @@ router.post('/payments/withdrawals/:id/review', async (req, res, next) => {
           amountDelta: amount,
           referenceId: `wd-refund-${wd.id}`,
           status: 'completed',
+          allowBanned: true,
           client,
         });
         balance = refundRes.balance;

@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   LayoutDashboard,
   SlidersHorizontal,
@@ -41,7 +42,13 @@ const ADMIN_TABS = [
   { id: 'bets', label: 'Bet Logs', icon: History },
 ];
 
-export default function AdminPanelView({ socketRef, onExitAdmin, onNotify }) {
+export default function AdminPanelView({
+  socketRef,
+  currentUserId,
+  onBalanceSync,
+  onExitAdmin,
+  onNotify,
+}) {
   const [tab, setTab] = useState('overview');
 
   // Overview
@@ -327,25 +334,39 @@ export default function AdminPanelView({ socketRef, onExitAdmin, onNotify }) {
   async function handleWalletAdjustSubmit(e) {
     e.preventDefault();
     if (!walletModalUser) return;
-    const amt = Number(walletAmount);
-    if (!amt || amt <= 0) {
-      onNotify('Enter a valid amount.', 'error');
+    const amt = Number(String(walletAmount || '').trim());
+    if (!Number.isFinite(amt) || amt <= 0 || amt > 1000000) {
+      onNotify('Enter a valid amount between 0.01 and 1,000,000.', 'error');
       return;
     }
     setWalletBusy(true);
     try {
-      const res = await adminApi.adjustUserWallet(walletModalUser.id, {
+      const targetId = walletModalUser.id;
+      const targetName = walletModalUser.username;
+      const res = await adminApi.adjustUserWallet(targetId, {
         action: walletAction,
         amount: amt,
       });
+      const nextBalance = Number(res.balance);
       setUsersList((prev) =>
-        prev.map((u) => (u.id === walletModalUser.id ? { ...u, wallet_balance: res.balance } : u))
+        prev.map((u) => {
+          if (u.id !== targetId) return u;
+          if (res.user) return res.user;
+          return { ...u, wallet_balance: Number.isFinite(nextBalance) ? nextBalance : u.wallet_balance };
+        })
       );
+      if (currentUserId && targetId === currentUserId && Number.isFinite(nextBalance)) {
+        onBalanceSync?.(nextBalance);
+      }
       onNotify(
-        `${walletAction === 'credit' ? 'Credited' : 'Debited'} ${formatMoney(amt)} for ${walletModalUser.username}.`,
+        `${walletAction === 'credit' ? 'Credited' : 'Debited'} ₹${formatMoney(amt)} for ${targetName}. New balance: ₹${formatMoney(nextBalance)}`,
         'success'
       );
       setWalletModalUser(null);
+      setWalletAmount('500');
+      // Refresh authoritative DB state on Admin Panel
+      loadUsers();
+      loadOverview();
     } catch (err) {
       onNotify(err.message, 'error');
     } finally {
@@ -387,17 +408,17 @@ export default function AdminPanelView({ socketRef, onExitAdmin, onNotify }) {
   const netPnL = Number(overview?.netProfitLoss || 0);
 
   return (
-    <div className="min-h-screen bg-[#0B0E14] text-white">
+    <div className="min-h-screen bg-[#0A0708] text-[#F8FAFC]">
       <div className="pointer-events-none fixed inset-0 bg-grid-pattern opacity-50" />
 
       {/* Admin Top Header */}
-      <header className="sticky top-0 z-40 border-b border-emerald-500/20 bg-[#0B0E14]/90 backdrop-blur-xl">
+      <header className="sticky top-0 z-40 border-b border-[#2A161A] bg-[#0A0708]/92 backdrop-blur-xl">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3">
           <div className="flex items-center gap-3">
             <button
               type="button"
               onClick={onExitAdmin}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2 text-xs font-semibold text-slate-200 transition hover:border-emerald-400/40"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#2A161A] bg-[#150F11] px-3 py-2 text-xs font-semibold text-[#F8FAFC] transition hover:border-[#FF2E4D]/55"
             >
               <ArrowLeft className="h-4 w-4" />
               <span className="hidden sm:inline">Back to App</span>
@@ -405,9 +426,9 @@ export default function AdminPanelView({ socketRef, onExitAdmin, onNotify }) {
             <div>
               <div className="flex items-center gap-2">
                 <h1 className="text-base font-extrabold tracking-tight text-white sm:text-lg">
-                  Play<span className="text-emerald-400">Zone</span> Admin
+                  Play<span className="text-[#FF2E4D]">Zone</span> Admin
                 </h1>
-                <span className="rounded-md border border-amber-400/35 bg-amber-500/15 px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase text-amber-300">
+                <span className="live-badge rounded-md border border-[#FF2E4D]/45 bg-[#FF2E4D]/15 px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase text-[#FF2E4D]">
                   Admin
                 </span>
               </div>
@@ -423,7 +444,7 @@ export default function AdminPanelView({ socketRef, onExitAdmin, onNotify }) {
               if (tab === 'transactions') loadTransactions();
               if (tab === 'bets') loadBets();
             }}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-400/30 bg-emerald-500/10 px-3 py-2 text-xs font-bold text-emerald-300 hover:bg-emerald-500/20"
+            className="btn-crimson inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold"
           >
             <RefreshCw className="h-3.5 w-3.5" />
             Refresh
@@ -442,10 +463,10 @@ export default function AdminPanelView({ socketRef, onExitAdmin, onNotify }) {
                 key={t.id}
                 type="button"
                 onClick={() => setTab(t.id)}
-                className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl px-4 py-2.5 text-xs font-bold transition ${
+                className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl px-4 py-2.5 text-xs font-bold transition active:scale-95 ${
                   active
-                    ? 'bg-emerald-500/20 text-emerald-300 ring-1 ring-emerald-400/40'
-                    : 'border border-white/10 bg-white/[0.03] text-slate-400 hover:text-white'
+                    ? 'bg-gradient-to-r from-[#FF2E4D]/25 to-[#F97316]/20 text-white ring-1 ring-[#FF2E4D]/50 shadow-crimson-sm'
+                    : 'border border-[#2A161A] bg-[#150F11] text-[#94A3B8] hover:border-[#FF2E4D]/35 hover:text-white'
                 }`}
               >
                 <Icon className="h-4 w-4" />
@@ -1356,77 +1377,100 @@ export default function AdminPanelView({ socketRef, onExitAdmin, onNotify }) {
         )}
       </main>
 
-      {/* Manual Credit / Debit Wallet Modal */}
-      {walletModalUser && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
-          onClick={() => !walletBusy && setWalletModalUser(null)}
-        >
-          <form
-            onSubmit={handleWalletAdjustSubmit}
-            onClick={(e) => e.stopPropagation()}
-            className="glass-card w-full max-w-sm space-y-4 rounded-3xl border-white/15 bg-[#101520]/95 p-5 shadow-2xl"
+      {/* Manual Credit / Debit Wallet Modal (Portal above all stacking contexts) */}
+      {walletModalUser &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-[80] flex items-end justify-center bg-black/75 p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] backdrop-blur-md sm:items-center sm:p-4"
+            onClick={() => !walletBusy && setWalletModalUser(null)}
           >
-            <div className="flex items-start justify-between">
-              <div>
-                <h3 className="text-base font-extrabold text-white">Adjust User Wallet</h3>
-                <p className="text-xs text-slate-400">
-                  {walletModalUser.username} • Bal:{' '}
-                  <span className="font-mono text-emerald-300">
-                    {formatMoney(walletModalUser.wallet_balance)}
-                  </span>
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setWalletModalUser(null)}
-                className="rounded-lg border border-white/10 p-1.5 text-slate-400 hover:text-white"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            <div className="grid grid-cols-2 gap-2">
-              {['credit', 'debit'].map((act) => (
-                <button
-                  key={act}
-                  type="button"
-                  onClick={() => setWalletAction(act)}
-                  className={`rounded-xl py-2.5 text-xs font-extrabold uppercase ${
-                    walletAction === act
-                      ? act === 'credit'
-                        ? 'bg-emerald-500 text-[#06120D]'
-                        : 'bg-rose-500 text-white'
-                      : 'border border-white/10 bg-white/[0.04] text-slate-300'
-                  }`}
-                >
-                  {act}
-                </button>
-              ))}
-            </div>
-
-            <input
-              type="number"
-              min="0.01"
-              step="any"
-              value={walletAmount}
-              onChange={(e) => setWalletAmount(e.target.value)}
-              className="w-full rounded-xl border border-white/15 bg-[#0B0E14] px-3.5 py-2.5 font-mono text-sm font-bold text-white outline-none focus:border-emerald-400/60"
-              placeholder="Amount"
-              autoFocus
-            />
-
-            <button
-              type="submit"
-              disabled={walletBusy}
-              className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-400 py-3 text-xs font-extrabold text-[#06120D]"
+            <form
+              onSubmit={handleWalletAdjustSubmit}
+              onClick={(e) => e.stopPropagation()}
+              className="glass-card modal-bounce-in max-h-[88dvh] w-full max-w-sm space-y-4 overflow-y-auto rounded-3xl border-[#FF2E4D]/45 bg-[#150F11]/98 p-5 shadow-crimson-lg"
             >
-              {walletBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <ShieldAlert className="h-4 w-4" />}
-              Confirm {walletAction.toUpperCase()} {formatMoney(Number(walletAmount) || 0)}
-            </button>
-          </form>
-        </div>
-      )}
+              <div className="flex items-start justify-between">
+                <div>
+                  <h3 className="text-base font-extrabold text-[#F8FAFC]">Adjust User Wallet</h3>
+                  <p className="text-xs text-[#94A3B8]">
+                    {walletModalUser.username} • Bal:{' '}
+                    <span className="font-mono font-bold text-emerald-400">
+                      ₹{formatMoney(walletModalUser.wallet_balance)}
+                    </span>
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setWalletModalUser(null)}
+                  className="rounded-lg border border-[#2A161A] p-1.5 text-[#94A3B8] hover:border-[#FF2E4D]/50 hover:text-white"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                {['credit', 'debit'].map((act) => (
+                  <button
+                    key={act}
+                    type="button"
+                    onClick={() => setWalletAction(act)}
+                    className={`rounded-xl py-2.5 text-xs font-extrabold uppercase transition active:scale-95 ${
+                      walletAction === act
+                        ? act === 'credit'
+                          ? 'bg-emerald-500 text-[#06120D] shadow-emerald-sm'
+                          : 'bg-[#FF2E4D] text-white shadow-crimson-sm'
+                        : 'border border-[#2A161A] bg-[#0A0708]/70 text-[#94A3B8]'
+                    }`}
+                  >
+                    {act}
+                  </button>
+                ))}
+              </div>
+
+              <input
+                type="number"
+                min="0.01"
+                step="any"
+                value={walletAmount}
+                onChange={(e) => setWalletAmount(e.target.value)}
+                className="w-full rounded-xl border border-[#2A161A] bg-[#0A0708] px-3.5 py-2.5 font-mono text-sm font-bold text-[#F8FAFC] outline-none focus:border-[#FF2E4D]/65"
+                placeholder="Amount"
+              />
+
+              <div className="grid grid-cols-4 gap-1.5">
+                {[100, 500, 1000, 5000].map((preset) => (
+                  <button
+                    key={preset}
+                    type="button"
+                    onClick={() => setWalletAmount(String(preset))}
+                    className="rounded-lg border border-[#2A161A] bg-[#0A0708]/70 py-1.5 font-mono text-[11px] font-bold text-[#94A3B8] hover:border-[#FF2E4D]/45 hover:text-white"
+                  >
+                    ₹{preset}
+                  </button>
+                ))}
+              </div>
+
+              <button
+                type="submit"
+                disabled={walletBusy}
+                className={`inline-flex w-full items-center justify-center gap-2 rounded-xl py-3 text-xs font-extrabold transition active:scale-95 disabled:opacity-60 ${
+                  walletAction === 'credit'
+                    ? 'bg-gradient-to-r from-emerald-500 to-teal-400 text-[#06120D] shadow-emerald-sm'
+                    : 'btn-crimson'
+                }`}
+              >
+                {walletBusy ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <ShieldAlert className="h-4 w-4" />
+                )}
+                Confirm {walletAction.toUpperCase()} ₹{formatMoney(Number(walletAmount) || 0)}
+              </button>
+            </form>
+          </div>,
+          document.body
+        )}
     </div>
   );
 }

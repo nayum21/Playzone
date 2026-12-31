@@ -1,6 +1,6 @@
 import React from 'react';
 import { Wallet, Zap, Plus, Loader2, User, Shield } from 'lucide-react';
-import { formatMoney } from '../api/client';
+import AnimatedBalance from './AnimatedBalance';
 
 export default function Header({
   balance,
@@ -17,7 +17,7 @@ export default function Header({
   username,
 }) {
   return (
-    <header className="sticky top-0 z-40 border-b border-white/[0.07] bg-[#0B0E14]/85 backdrop-blur-xl">
+    <header className="sticky top-0 z-40 border-b border-[#2A161A] bg-[#0A0708]/90 backdrop-blur-xl">
       <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-2 px-3 py-3 sm:px-5">
         {/* App Logo */}
         <button
@@ -25,39 +25,41 @@ export default function Header({
           onClick={onLogoClick}
           className="group flex shrink-0 items-center gap-2.5 text-left focus:outline-none"
         >
-          <div className="relative flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-400 to-teal-600 shadow-emerald-sm transition-transform group-hover:scale-105">
-            <Zap className="h-5 w-5 fill-[#0B0E14] text-[#0B0E14]" strokeWidth={2.2} />
+          <div className="relative flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-[#FF2E4D] to-[#F97316] shadow-crimson-sm transition-transform group-hover:scale-105 group-active:scale-95">
+            <Zap className="h-5 w-5 fill-white text-white" strokeWidth={2.2} />
             <span
-              className={`absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-[#0B0E14] ${
-                isConnected ? 'bg-emerald-300' : 'bg-amber-400'
+              className={`absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-[#0A0708] ${
+                isConnected ? 'animate-live-pulse bg-emerald-400' : 'bg-amber-400'
               }`}
               title={isConnected ? 'Live server connected' : 'Connecting...'}
             />
           </div>
           <div className="leading-tight">
-            <span className="text-base font-extrabold tracking-tight text-white sm:text-lg">
-              Play<span className="text-emerald-400">Zone</span>
+            <span className="text-base font-extrabold tracking-tight text-[#F8FAFC] sm:text-lg">
+              Play<span className="text-[#FF2E4D]">Zone</span>
             </span>
-            <span className="hidden text-[10px] font-medium uppercase tracking-widest text-slate-400 sm:block">
-              Multi-Game Arena
+            <span className="hidden text-[10px] font-medium uppercase tracking-widest text-[#94A3B8] sm:block">
+              Crimson Arena
             </span>
           </div>
         </button>
 
-        {/* Right Controls: Live Balance + Optional Test Credit + Profile / User Panel */}
+        {/* Right Controls: Live Balance + Optional Test Credit + Admin + Profile */}
         <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
           <button
             type="button"
             onClick={onWalletClick}
-            className={`flex items-center gap-1.5 rounded-xl border border-emerald-500/25 bg-emerald-500/[0.08] px-2.5 py-1.5 transition hover:border-emerald-400/50 sm:px-3.5 sm:py-2 ${
-              balanceBump ? 'animate-balance-pop border-emerald-400/60' : ''
+            className={`flex items-center gap-1.5 rounded-xl border border-emerald-500/35 bg-[#150F11] px-2.5 py-1.5 transition hover:scale-[1.02] hover:border-emerald-400/60 active:scale-95 sm:px-3.5 sm:py-2 ${
+              balanceBump ? 'animate-balance-pop border-emerald-400/70 shadow-emerald-sm' : ''
             }`}
             title="Open Wallet"
           >
             <Wallet className="h-4 w-4 shrink-0 text-emerald-400" />
-            <span className="whitespace-nowrap font-mono text-xs font-bold text-white sm:text-sm">
-              {formatMoney(balance)}
-            </span>
+            <AnimatedBalance
+              value={balance}
+              prefix="₹"
+              className="whitespace-nowrap font-mono text-xs font-bold text-emerald-300 sm:text-sm"
+            />
           </button>
 
           {isAdmin && showDemoTopup && (
@@ -66,7 +68,7 @@ export default function Header({
               onClick={onDemoTopup}
               disabled={addingFunds}
               title="Add test funds (dev mode only)"
-              className="hidden shrink-0 items-center gap-1 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-400 px-3 py-2 text-xs font-bold text-[#06120D] shadow-emerald-sm transition hover:brightness-110 active:scale-95 disabled:opacity-60 sm:inline-flex"
+              className="btn-crimson hidden shrink-0 items-center gap-1 rounded-xl px-3 py-2 text-xs font-bold disabled:opacity-60 sm:inline-flex"
             >
               {addingFunds ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -81,7 +83,7 @@ export default function Header({
             <button
               type="button"
               onClick={onAdminClick}
-              className="inline-flex shrink-0 items-center gap-1 rounded-xl border border-amber-400/35 bg-amber-500/15 px-2.5 py-1.5 text-[11px] font-bold text-amber-200 transition hover:bg-amber-400 hover:text-[#0B0E14] sm:px-3 sm:py-2 sm:text-xs"
+              className="inline-flex shrink-0 items-center gap-1 rounded-xl border border-[#FF2E4D]/45 bg-[#FF2E4D]/15 px-2.5 py-1.5 text-[11px] font-bold text-rose-200 transition hover:scale-[1.02] hover:bg-[#FF2E4D] hover:text-white active:scale-95 sm:px-3 sm:py-2 sm:text-xs"
               title="Open Admin Panel"
             >
               <Shield className="h-3.5 w-3.5" />
@@ -92,11 +94,11 @@ export default function Header({
           <button
             type="button"
             onClick={onProfileClick}
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-white/15 bg-white/[0.05] px-2.5 py-1.5 text-xs font-bold text-slate-100 transition hover:border-emerald-400/45 hover:bg-emerald-500/10 hover:text-emerald-200 active:scale-95 sm:px-3 sm:py-2"
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-[#2A161A] bg-[#150F11] px-2.5 py-1.5 text-xs font-bold text-[#F8FAFC] transition hover:border-[#FF2E4D]/55 hover:bg-[#FF2E4D]/10 active:scale-95 sm:px-3 sm:py-2"
             title="Open Profile & User Panel"
             aria-label="Open Profile"
           >
-            <User className="h-4 w-4 text-emerald-400" />
+            <User className="h-4 w-4 text-[#FF2E4D]" />
             <span className="hidden max-w-[96px] truncate md:inline">
               {username || 'Profile'}
             </span>

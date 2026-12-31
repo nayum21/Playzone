@@ -36,6 +36,7 @@ async function executeAtomicWalletTransaction({
   amountDelta,
   referenceId = null,
   status = 'completed',
+  allowBanned = false,
   client: externalClient = null,
 }) {
   if (!userId) {
@@ -83,7 +84,7 @@ async function executeAtomicWalletTransaction({
     if (!user) {
       throw createHttpError(404, 'User not found.');
     }
-    if (user.is_banned) {
+    if (user.is_banned && !allowBanned) {
       throw createHttpError(403, 'Account is suspended.');
     }
 

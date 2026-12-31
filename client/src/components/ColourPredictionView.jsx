@@ -484,13 +484,13 @@ export default function ColourPredictionView({
         typeof document !== 'undefined' &&
         createPortal(
           <div
-            className="fixed inset-0 z-[80] flex items-end justify-center bg-black/75 p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] backdrop-blur-sm sm:items-center sm:p-4"
+            className="fixed inset-0 z-[80] flex items-end justify-center bg-black/75 p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] backdrop-blur-md sm:items-center sm:p-4"
             onClick={() => !submitting && setModalPick(null)}
           >
             <form
               onSubmit={handleConfirmBet}
               onClick={(e) => e.stopPropagation()}
-              className="glass-card animate-fade-in-up max-h-[88dvh] w-full max-w-sm overflow-y-auto rounded-3xl border-white/15 bg-[#101520]/95 p-5 shadow-2xl"
+              className="glass-card modal-bounce-in max-h-[88dvh] w-full max-w-sm overflow-y-auto rounded-3xl border-[#FF2E4D]/45 bg-[#150F11]/98 p-5 shadow-crimson-lg"
             >
             <div className="flex items-start justify-between gap-3">
               <div>
@@ -596,7 +596,7 @@ export default function ColourPredictionView({
               <button
                 type="submit"
                 disabled={submitting || isLocked || numericAmount <= 0}
-                className="inline-flex flex-[1.5] items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-400 py-3 text-xs font-extrabold text-[#06120D] shadow-emerald-sm transition hover:brightness-110 disabled:opacity-50"
+                className="btn-crimson inline-flex flex-[1.5] items-center justify-center gap-1.5 rounded-xl py-3 text-xs font-extrabold disabled:opacity-50"
               >
                 {submitting ? (
                   <Loader2 className="h-4 w-4 animate-spin" />

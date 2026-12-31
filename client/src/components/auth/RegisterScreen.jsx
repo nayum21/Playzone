@@ -194,17 +194,17 @@ export default function RegisterScreen({ onSuccess, onSwitchToLogin }) {
   }
 
   return (
-    <div className="relative flex min-h-screen flex-col items-center justify-center bg-[#0B0E14] px-4 py-8 text-white">
+    <div className="relative flex min-h-screen flex-col items-center justify-center bg-[#0A0708] px-4 py-8 text-[#F8FAFC]">
       <div className="pointer-events-none fixed inset-0 bg-grid-pattern opacity-60" />
-      <div className="pointer-events-none fixed -top-28 left-1/2 h-[360px] w-[540px] -translate-x-1/2 rounded-full bg-emerald-500/[0.13] blur-[120px]" />
+      <div className="pointer-events-none fixed -top-28 left-1/2 h-[380px] w-[580px] -translate-x-1/2 rounded-full bg-[#FF2E4D]/[0.16] blur-[125px]" />
 
-      <div className="relative z-10 w-full max-w-md animate-fade-in-up">
+      <div className="relative z-10 w-full max-w-md modal-bounce-in">
         <div className="mb-6 flex flex-col items-center text-center">
-          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-400 to-teal-600 shadow-emerald">
-            <Zap className="h-6 w-6 fill-[#0B0E14] text-[#0B0E14]" strokeWidth={2.4} />
+          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-[#FF2E4D] to-[#F97316] shadow-crimson">
+            <Zap className="h-6 w-6 fill-white text-white" strokeWidth={2.4} />
           </div>
           <h1 className="mt-3 text-2xl font-extrabold tracking-tight">
-            Join Play<span className="text-emerald-400">Zone</span>
+            Join Play<span className="text-[#FF2E4D]">Zone</span>
           </h1>
           <p className="mt-1 text-xs text-slate-400">
             {!requireOtp
@@ -321,7 +321,7 @@ export default function RegisterScreen({ onSuccess, onSwitchToLogin }) {
               <button
                 type="submit"
                 disabled={loading}
-                className="inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-400 py-3.5 text-sm font-extrabold text-[#06120D] shadow-emerald transition hover:brightness-110 active:scale-[0.99] disabled:opacity-60"
+                className="btn-crimson inline-flex w-full items-center justify-center gap-2 rounded-2xl py-3.5 text-sm font-extrabold disabled:opacity-60"
               >
                 {loading ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
@@ -406,7 +406,7 @@ export default function RegisterScreen({ onSuccess, onSwitchToLogin }) {
               <button
                 type="submit"
                 disabled={loading || otp.replace(/\D/g, '').length !== 6}
-                className="inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-400 py-3.5 text-sm font-extrabold text-[#06120D] shadow-emerald transition hover:brightness-110 active:scale-[0.99] disabled:opacity-60"
+                className="btn-crimson inline-flex w-full items-center justify-center gap-2 rounded-2xl py-3.5 text-sm font-extrabold disabled:opacity-60"
               >
                 {loading ? (
                   <Loader2 className="h-4 w-4 animate-spin" />

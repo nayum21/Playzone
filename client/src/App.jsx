@@ -435,6 +435,8 @@ export default function App() {
         )}
         <AdminPanelView
           socketRef={socketRef}
+          currentUserId={user?.id}
+          onBalanceSync={setLiveBalance}
           onExitAdmin={() => navigate('/')}
           onNotify={showToast}
         />
@@ -445,10 +447,10 @@ export default function App() {
   const canUseDemoTopup = Boolean(features?.demoTopupEnabled && user?.role === 'admin');
 
   return (
-    <div className="relative min-h-screen bg-[#0B0E14] text-white">
+    <div className="relative min-h-screen bg-[#0A0708] text-[#F8FAFC]">
       <div className="pointer-events-none fixed inset-0 bg-grid-pattern opacity-60" />
-      <div className="pointer-events-none fixed -top-32 left-1/2 h-[380px] w-[620px] -translate-x-1/2 rounded-full bg-emerald-500/[0.11] blur-[120px]" />
-      <div className="pointer-events-none fixed bottom-0 right-0 h-[280px] w-[320px] rounded-full bg-teal-500/[0.06] blur-[100px]" />
+      <div className="pointer-events-none fixed -top-36 left-1/2 h-[420px] w-[680px] -translate-x-1/2 rounded-full bg-[#FF2E4D]/[0.14] blur-[130px]" />
+      <div className="pointer-events-none fixed bottom-0 right-0 h-[320px] w-[360px] rounded-full bg-[#F97316]/[0.08] blur-[120px]" />
 
       <Header
         balance={balance}
@@ -466,14 +468,14 @@ export default function App() {
       />
 
       {toast && (
-        <div className="pointer-events-none fixed inset-x-0 top-[74px] z-50 flex justify-center px-4">
+        <div className="pointer-events-none fixed inset-x-0 top-[74px] z-[90] flex justify-center px-4">
           <div
-            className={`animate-fade-in-up inline-flex max-w-md items-center gap-2 rounded-2xl border px-4 py-2.5 text-xs font-bold shadow-2xl backdrop-blur-xl ${
+            className={`modal-bounce-in inline-flex max-w-md items-center gap-2 rounded-2xl border px-4 py-2.5 text-xs font-bold shadow-2xl backdrop-blur-xl ${
               toast.variant === 'error'
-                ? 'border-rose-400/40 bg-rose-950/85 text-rose-200'
+                ? 'border-[#FF2E4D]/50 bg-[#2A0E14]/95 text-rose-200 shadow-crimson-sm'
                 : toast.variant === 'info'
-                  ? 'border-sky-400/35 bg-[#0F1B2B]/90 text-sky-200'
-                  : 'border-emerald-400/40 bg-[#072017]/90 text-emerald-200'
+                  ? 'border-[#F97316]/40 bg-[#24130D]/95 text-orange-200'
+                  : 'border-emerald-400/45 bg-[#072017]/95 text-emerald-200'
             }`}
           >
             {toast.variant === 'error' ? (

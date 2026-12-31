@@ -109,35 +109,35 @@ export default function LoginScreen({ onSuccess, onSwitchToRegister }) {
   }
 
   return (
-    <div className="relative flex min-h-screen flex-col items-center justify-center bg-[#0B0E14] px-4 py-8 text-white">
+    <div className="relative flex min-h-screen flex-col items-center justify-center bg-[#0A0708] px-4 py-8 text-[#F8FAFC]">
       <div className="pointer-events-none fixed inset-0 bg-grid-pattern opacity-60" />
-      <div className="pointer-events-none fixed -top-28 left-1/2 h-[360px] w-[540px] -translate-x-1/2 rounded-full bg-emerald-500/[0.13] blur-[120px]" />
+      <div className="pointer-events-none fixed -top-28 left-1/2 h-[380px] w-[580px] -translate-x-1/2 rounded-full bg-[#FF2E4D]/[0.16] blur-[125px]" />
 
-      <div className="relative z-10 w-full max-w-md animate-fade-in-up">
+      <div className="relative z-10 w-full max-w-md modal-bounce-in">
         {/* Brand */}
         <div className="mb-6 flex flex-col items-center text-center">
-          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-400 to-teal-600 shadow-emerald">
-            <Zap className="h-6 w-6 fill-[#0B0E14] text-[#0B0E14]" strokeWidth={2.4} />
+          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-[#FF2E4D] to-[#F97316] shadow-crimson">
+            <Zap className="h-6 w-6 fill-white text-white" strokeWidth={2.4} />
           </div>
           <h1 className="mt-3 text-2xl font-extrabold tracking-tight">
-            Play<span className="text-emerald-400">Zone</span>
+            Play<span className="text-[#FF2E4D]">Zone</span>
           </h1>
-          <p className="mt-1 text-xs text-slate-400">
+          <p className="mt-1 text-xs text-[#94A3B8]">
             Sign in securely to access your wallet and live arenas
           </p>
         </div>
 
         {/* Auth Card */}
-        <div className="glass-card rounded-3xl border-white/10 p-5 sm:p-6">
+        <div className="glass-card rounded-3xl border-[#2A161A] p-5 sm:p-6">
           {/* Password / OTP Toggle */}
-          <div className="mb-5 grid grid-cols-2 gap-1 rounded-2xl border border-white/10 bg-[#0B0E14]/70 p-1">
+          <div className="mb-5 grid grid-cols-2 gap-1 rounded-2xl border border-[#2A161A] bg-[#0A0708]/80 p-1">
             <button
               type="button"
               onClick={() => switchMode('password')}
               className={`inline-flex items-center justify-center gap-1.5 rounded-xl py-2.5 text-xs font-bold transition ${
                 mode === 'password'
-                  ? 'bg-emerald-500/20 text-emerald-300 ring-1 ring-emerald-400/35'
-                  : 'text-slate-400 hover:text-white'
+                  ? 'bg-gradient-to-r from-[#FF2E4D]/25 to-[#F97316]/20 text-white ring-1 ring-[#FF2E4D]/45'
+                  : 'text-[#94A3B8] hover:text-white'
               }`}
             >
               <Lock className="h-3.5 w-3.5" />
@@ -264,7 +264,7 @@ export default function LoginScreen({ onSuccess, onSwitchToRegister }) {
             <button
               type="submit"
               disabled={loading}
-              className="inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-400 py-3.5 text-sm font-extrabold text-[#06120D] shadow-emerald transition hover:brightness-110 active:scale-[0.99] disabled:opacity-60"
+              className="btn-crimson inline-flex w-full items-center justify-center gap-2 rounded-2xl py-3.5 text-sm font-extrabold disabled:opacity-60"
             >
               {loading ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
@@ -275,12 +275,12 @@ export default function LoginScreen({ onSuccess, onSwitchToRegister }) {
             </button>
           </form>
 
-          <div className="mt-5 border-t border-white/[0.07] pt-4 text-center text-xs text-slate-400">
+          <div className="mt-5 border-t border-[#2A161A] pt-4 text-center text-xs text-[#94A3B8]">
             New to PlayZone?{' '}
             <button
               type="button"
               onClick={onSwitchToRegister}
-              className="font-bold text-emerald-300 hover:text-emerald-200"
+              className="font-bold text-[#FF2E4D] hover:text-[#F97316]"
             >
               Create account
             </button>
