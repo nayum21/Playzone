@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Bomb, Gem, Layers, Loader2, Sparkles } from 'lucide-react';
 import { formatMoney, playApi } from '../../api/client';
 import { soundManager } from '../../utils/soundManager';
+import { feedbackImpact, feedbackWin, getArenaCenter, HAPTICS, spawnBurst, triggerHaptic } from '../../utils/gameMotion';
 import { roundCoins } from '../../utils/optimistic';
 import GameShell, { StakeControl } from './GameShell';
 
@@ -71,14 +72,19 @@ export default function TowerGame({
       onBalanceChange(res.balance);
       if (res.hitTrap) {
         soundManager.mines.bombExplode();
+        feedbackImpact('shockwave', 4.2);
         onNotify('Trap hit! Tower run ended.', 'error');
         loadState();
       } else if (res.cleared) {
         soundManager.mines.cashout();
+        feedbackWin(true);
         onNotify(`Top reached! Won +${formatMoney(res.game.payout)} (${res.game.multiplier}×)`, 'success');
         loadState();
       } else {
         soundManager.dice.towerStep(res.game?.currentFloor || 1);
+        const c = getArenaCenter();
+        spawnBurst('gems', { x: c.x, y: c.y, count: 14 });
+        triggerHaptic(HAPTICS.tap);
       }
     } catch (err) {
       onNotify(err.message, 'error');
@@ -95,6 +101,7 @@ export default function TowerGame({
       const res = await playApi.towerCashout({ roundId: game.roundId });
       setGame(res.game);
       onBalanceChange(res.balance);
+      feedbackWin(Number(res.game.multiplier) >= 3);
       onNotify(`Cashed out +${formatMoney(res.game.payout)} at ${res.game.multiplier}×!`, 'success');
       loadState();
     } catch (err) {
@@ -139,7 +146,7 @@ export default function TowerGame({
         </div>
       )}
     >
-      <section className="glass-card space-y-4 rounded-3xl border-emerald-500/20 p-4 sm:p-6">
+      <section className="pz-metal-vault space-y-4 rounded-3xl border border-amber-300/15 p-4 sm:p-6">
         {/* 8-floor × 3-tile Tower (top floor first) */}
         <div className="mx-auto max-w-md space-y-1.5">
           {Array.from({ length: floors }, (_, rev) => {
@@ -176,16 +183,16 @@ export default function TowerGame({
                         type="button"
                         disabled={!isActiveFloor || busy}
                         onClick={() => handleClimb(tileIdx)}
-                        className={`flex h-10 items-center justify-center rounded-xl border transition ${
+                        className={`flex h-10 items-center justify-center rounded-xl border transition-transform duration-150 ${
                           isHit
-                            ? 'border-rose-400 bg-rose-500/40 text-rose-100'
+                            ? 'pz-tile-flip-3d border-rose-400 bg-rose-500/45 text-rose-100'
                             : isTrap
-                              ? 'border-rose-500/35 bg-rose-500/15 text-rose-300'
+                              ? 'pz-tile-flip-3d border-rose-500/35 bg-rose-500/15 text-rose-300'
                               : isPickedSafe
-                                ? 'border-emerald-400/60 bg-emerald-500/25 text-emerald-300'
+                                ? 'pz-tile-flip-3d border-emerald-300/60 bg-gradient-to-br from-emerald-500/30 to-teal-500/25 text-emerald-200'
                                 : isActiveFloor
-                                  ? 'border-emerald-400/50 bg-emerald-500/10 hover:bg-emerald-500/25 active:scale-95'
-                                  : 'border-white/[0.08] bg-white/[0.03] opacity-70'
+                                  ? 'pz-vault-tile border-amber-300/45 bg-slate-800/80 hover:border-emerald-300 active:scale-95'
+                                  : 'pz-vault-tile border-white/[0.08] bg-slate-900/60 opacity-70'
                         }`}
                       >
                         {isPickedSafe ? (

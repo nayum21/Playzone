@@ -74,7 +74,10 @@ export default function GameShell({
   React.useEffect(() => subscribeVolume(setVolumeState), []);
 
   return (
-    <div className="animate-fade-in-up space-y-4">
+    <div
+      data-pz-arena="true"
+      className="pz-pb-safe animate-fade-in-up space-y-4"
+    >
       {/* Top Bar */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <button

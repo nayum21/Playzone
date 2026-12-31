@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Loader2, SlidersHorizontal } from 'lucide-react';
 import { formatMoney, playApi } from '../../api/client';
 import { soundManager } from '../../utils/soundManager';
+import { feedbackWin, getArenaCenter, HAPTICS, spawnBurst, triggerHaptic } from '../../utils/gameMotion';
 import { prependHistory, roundCoins } from '../../utils/optimistic';
 import GameShell, { StakeControl } from './GameShell';
 
@@ -47,6 +48,7 @@ export default function DiceGame({
 
     const prevBalance = balance;
     soundManager.dice.roll();
+    triggerHaptic(HAPTICS.tap);
     onBalanceChange(roundCoins(balance - amount));
     setRolling(true);
     try {
@@ -56,12 +58,15 @@ export default function DiceGame({
       setHistory((prev) => prependHistory(prev, data.bet));
       if (data.outcome.won) {
         soundManager.ui.win();
+        feedbackWin(Number(data.outcome.multiplier) >= 3);
         onNotify(
           `Rolled ${data.outcome.roll.toFixed(2)} • Won +${formatMoney(data.outcome.payout)}`,
           'success'
         );
       } else {
         soundManager.ui.lose();
+        const c = getArenaCenter();
+        spawnBurst('sparks', { x: c.x, y: c.y, count: 10 });
         onNotify(`Rolled ${data.outcome.roll.toFixed(2)} — missed target.`, 'info');
       }
     } catch (err) {
@@ -100,9 +105,9 @@ export default function DiceGame({
         </div>
       )}
     >
-      <section className="glass-card space-y-5 rounded-3xl border-emerald-500/20 p-5 sm:p-6">
+      <section className="glass-card space-y-5 rounded-3xl border-white/[0.08] p-4 sm:p-6">
         {/* Big Roll Display */}
-        <div className="rounded-2xl border border-white/[0.07] bg-[#0B0E14]/70 py-6 text-center">
+        <div className="pz-slate-tray rounded-2xl border border-white/10 py-6 text-center">
           <div
             className={`font-mono text-5xl font-extrabold tracking-tight ${
               !lastOutcome

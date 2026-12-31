@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowDownRight, ArrowUpRight, Dices, Loader2 } from 'lucide-react';
 import { formatMoney, playApi } from '../../api/client';
 import { soundManager } from '../../utils/soundManager';
+import { feedbackWin, HAPTICS, triggerHaptic } from '../../utils/gameMotion';
 import { prependHistory, roundCoins } from '../../utils/optimistic';
 import GameShell, { StakeControl } from './GameShell';
 
@@ -57,6 +58,7 @@ export default function SnakesLaddersGame({
 
     const prevBalance = balance;
     soundManager.ludo.diceRoll();
+    triggerHaptic(HAPTICS.tap);
     onBalanceChange(roundCoins(balance - amount));
     setPlaying(true);
     setPos(1);
@@ -80,6 +82,7 @@ export default function SnakesLaddersGame({
           setPlaying(false);
           if (res.outcome.multiplier > 0) {
             soundManager.ludo.homeWin();
+            feedbackWin(res.outcome.multiplier >= 2);
             onNotify(
               `Finished at #${res.outcome.finalPos} (${res.outcome.multiplier}×) • +${formatMoney(res.outcome.payout)}!`,
               'success'
@@ -135,7 +138,7 @@ export default function SnakesLaddersGame({
         </div>
       )}
     >
-      <section className="glass-card space-y-4 rounded-3xl border-emerald-500/20 p-4 sm:p-6">
+      <section className="pz-wood-board space-y-4 rounded-3xl border border-amber-300/25 p-4 sm:p-6">
         <div className="mx-auto grid max-w-sm grid-cols-5 gap-1.5">
           {BOARD_CELLS.map((num) => {
             const isPlayer = pos === num;

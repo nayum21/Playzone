@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Compass, Loader2 } from 'lucide-react';
 import { formatMoney, playApi } from '../../api/client';
 import { soundManager } from '../../utils/soundManager';
+import { feedbackWin, HAPTICS, triggerHaptic } from '../../utils/gameMotion';
 import { prependHistory, roundCoins, sleep } from '../../utils/optimistic';
 import GameShell, { StakeControl } from './GameShell';
 
@@ -70,6 +71,7 @@ export default function SpinWheelGame({
 
     const prevBalance = balance;
     soundManager.wheel.spinStart();
+    triggerHaptic(HAPTICS.tap);
     onBalanceChange(roundCoins(balance - amount));
     setSpinning(true);
     try {
@@ -90,6 +92,7 @@ export default function SpinWheelGame({
       const seg = res.outcome.segment;
       if (seg.multiplier >= 1) {
         soundManager.wheel.winHit();
+        feedbackWin(seg.multiplier >= 5);
         onNotify(`Hit ${seg.label} • Won +${formatMoney(res.outcome.payout)}!`, 'success');
       } else {
         soundManager.ui.lose();
@@ -128,7 +131,7 @@ export default function SpinWheelGame({
         </div>
       )}
     >
-      <section className="glass-card space-y-5 rounded-3xl border-emerald-500/20 p-5 sm:p-6">
+      <section className="pz-arcade-glass space-y-5 rounded-3xl border border-amber-300/20 p-4 sm:p-6">
         <div className="relative flex flex-col items-center justify-center">
           {/* Top Pointer */}
           <div className="z-10 -mb-3 h-0 w-0 border-l-[10px] border-r-[10px] border-t-[18px] border-l-transparent border-r-transparent border-t-emerald-300 drop-shadow-[0_0_8px_rgba(52,211,153,0.8)]" />

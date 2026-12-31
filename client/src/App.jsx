@@ -12,8 +12,10 @@ import {
 import { GAMES } from './data/games';
 import Header from './components/Header';
 import BottomNav from './components/BottomNav';
+import ParticleCanvas from './components/games/ParticleCanvas';
 import { IosInstallModal, usePwaInstall } from './components/InstallAppBanner';
 import soundManager from './utils/soundManager';
+import { feedbackWin } from './utils/gameMotion';
 import LobbyView from './components/LobbyView';
 import ColourPredictionView from './components/ColourPredictionView';
 import WalletView from './components/WalletView';
@@ -297,6 +299,7 @@ export default function App() {
       refreshMyBets();
       if (summary.totalPayout > 0) {
         playTone('win', soundRef.current);
+        feedbackWin(summary.totalPayout >= 250);
         showToast(
           `Won +${formatMoney(summary.totalPayout)}! Round hit ${summary.number} (${(summary.colors || []).join(' + ')})`,
           'success'
@@ -662,6 +665,7 @@ export default function App() {
       </main>
 
       <BottomNav activeTab={activeTab} onChange={handleNavChange} />
+      <ParticleCanvas />
       <IosInstallModal
         open={pwa.iosGuideOpen}
         isIos={pwa.isIos}

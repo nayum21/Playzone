@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Loader2, Zap } from 'lucide-react';
 import { formatMoney, playApi } from '../../api/client';
 import { soundManager } from '../../utils/soundManager';
+import { feedbackImpact, feedbackWin, HAPTICS, triggerHaptic } from '../../utils/gameMotion';
 import { prependHistory, roundCoins } from '../../utils/optimistic';
 import GameShell, { StakeControl } from './GameShell';
 
@@ -52,6 +53,7 @@ export default function LimboGame({
 
     const prevBalance = balance;
     soundManager.crash.takeoff();
+    triggerHaptic(HAPTICS.tap);
     onBalanceChange(roundCoins(balance - amount));
     setRolling(true);
     try {
@@ -62,12 +64,14 @@ export default function LimboGame({
 
       if (res.outcome.won) {
         soundManager.crash.cashout();
+        feedbackWin(numericTarget >= 5);
         onNotify(
           `Rolled ${res.outcome.rolledMultiplier.toFixed(2)}× • Won +${formatMoney(res.outcome.payout)}!`,
           'success'
         );
       } else {
         soundManager.crash.crash();
+        feedbackImpact('shockwave', 3.2);
         onNotify(
           `Rolled ${res.outcome.rolledMultiplier.toFixed(2)}× (needed ${numericTarget.toFixed(2)}×)`,
           'info'
@@ -109,7 +113,7 @@ export default function LimboGame({
         </div>
       )}
     >
-      <section className="glass-card space-y-5 rounded-3xl border-emerald-500/20 p-5 sm:p-6">
+      <section className="pz-arcade-glass space-y-5 rounded-3xl border border-cyan-400/20 p-4 sm:p-6">
         <div className="rounded-2xl border border-white/[0.07] bg-[#0B0E14]/75 py-8 text-center">
           <div
             className={`font-mono text-5xl font-extrabold tracking-tight sm:text-6xl ${

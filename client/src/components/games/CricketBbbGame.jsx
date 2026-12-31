@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Loader2, Trophy } from 'lucide-react';
 import { formatMoney, playApi } from '../../api/client';
 import { soundManager } from '../../utils/soundManager';
+import { feedbackImpact, feedbackWin, HAPTICS, triggerHaptic } from '../../utils/gameMotion';
 import { prependHistory, roundCoins, sleep } from '../../utils/optimistic';
 import GameShell, { StakeControl } from './GameShell';
 
@@ -48,12 +49,13 @@ export default function CricketBbbGame({
 
     const prevBalance = balance;
     soundManager.cricket.batHit();
+    triggerHaptic(HAPTICS.impact);
     onBalanceChange(roundCoins(balance - amount));
     setBowling(true);
     try {
       const [res] = await Promise.all([
         playApi.cricketBbb({ selection, stake: amount }),
-        sleep(220),
+        sleep(360),
       ]);
       setLastOutcome(res.outcome);
       onBalanceChange(res.balance);
@@ -61,8 +63,10 @@ export default function CricketBbbGame({
 
       if (res.outcome.outcome === 'wicket') {
         soundManager.cricket.wicket();
+        feedbackImpact('shockwave', 4.5);
       } else if (res.outcome.outcome === '4' || res.outcome.outcome === '6' || res.outcome.won) {
         soundManager.cricket.boundary();
+        if (res.outcome.won || res.outcome.outcome === '6') feedbackWin(true);
       }
 
       if (res.outcome.won) {
@@ -106,19 +110,38 @@ export default function CricketBbbGame({
         </div>
       )}
     >
-      <section className="glass-card space-y-5 rounded-3xl border-emerald-500/20 p-5 sm:p-6">
-        <div className="flex flex-col items-center justify-center rounded-2xl border border-white/[0.07] bg-gradient-to-br from-emerald-950/60 via-[#0B0E14] to-amber-950/40 py-7">
+      <section className="glass-card space-y-5 rounded-3xl border-white/[0.08] p-4 sm:p-6">
+        <div className="pz-stadium-turf relative flex flex-col items-center justify-center overflow-hidden rounded-2xl border border-amber-200/20 py-7">
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-black/50 to-transparent" />
+          {/* Wooden stumps accent */}
+          <div className="mb-2 flex items-end gap-1.5 opacity-80">
+            {[0, 1, 2].map((s) => (
+              <div
+                key={s}
+                className={`h-6 w-1 rounded-t bg-amber-200/80 transition-transform duration-300 ${
+                  lastOutcome?.outcome === 'wicket'
+                    ? s === 1
+                      ? '-translate-y-2 rotate-12 bg-rose-300'
+                      : s === 0
+                        ? '-rotate-12 opacity-70'
+                        : 'rotate-12 opacity-70'
+                    : ''
+                }`}
+              />
+            ))}
+          </div>
           <div
-            className={`flex h-24 w-24 items-center justify-center rounded-full border-4 font-mono text-3xl font-extrabold shadow-2xl ${
+            key={lastOutcome ? `${lastOutcome.outcome}-${history.length}` : 'idle'}
+            className={`relative z-10 flex h-24 w-24 items-center justify-center rounded-full border-4 font-mono text-3xl font-extrabold shadow-2xl ${
               bowling
-                ? 'animate-bounce border-amber-300 bg-rose-600 text-white'
+                ? 'pz-ball-strike border-amber-200 bg-rose-600 text-white'
                 : lastOutcome?.outcome === 'wicket'
                   ? 'border-rose-300 bg-rose-600 text-white'
                   : lastOutcome?.outcome === '6'
-                    ? 'border-amber-300 bg-amber-500 text-[#1C1202]'
+                    ? 'border-amber-200 bg-gradient-to-br from-amber-300 to-amber-600 text-[#1C1202]'
                     : lastOutcome?.outcome === '4'
-                      ? 'border-emerald-300 bg-emerald-500 text-[#06120D]'
-                      : 'border-white/25 bg-white/10 text-white'
+                      ? 'border-emerald-200 bg-gradient-to-br from-emerald-400 to-emerald-600 text-[#06120D]'
+                      : 'border-white/30 bg-gradient-to-br from-rose-500 to-red-900 text-white'
             }`}
           >
             {bowling ? '•' : lastOutcome ? (lastOutcome.outcome === 'wicket' ? 'W' : lastOutcome.outcome) : '6'}

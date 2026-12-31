@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Bomb, Gem, Loader2, Sparkles } from 'lucide-react';
 import { formatMoney, playApi } from '../../api/client';
 import { soundManager } from '../../utils/soundManager';
+import { feedbackImpact, feedbackWin, getArenaCenter, HAPTICS, spawnBurst, triggerHaptic } from '../../utils/gameMotion';
 import { roundCoins } from '../../utils/optimistic';
 import GameShell, { StakeControl } from './GameShell';
 
@@ -84,10 +85,12 @@ export default function MinesGame({
 
       if (data.hitMine) {
         soundManager.mines.bombExplode();
+        feedbackImpact('shockwave', 4.5);
         onNotify('Boom! You hit a mine.', 'error');
         loadState();
       } else if (data.cleared) {
         soundManager.mines.cashout();
+        feedbackWin(true);
         onNotify(
           `Board cleared! Won +${formatMoney(data.game.payout)} (${data.game.multiplier}×)`,
           'success'
@@ -95,6 +98,9 @@ export default function MinesGame({
         loadState();
       } else {
         soundManager.mines.safeGem(data.game?.revealedTiles?.length || 1);
+        const c = getArenaCenter();
+        spawnBurst('gems', { x: c.x, y: c.y, count: 16 });
+        triggerHaptic(HAPTICS.tap);
       }
     } catch (err) {
       onNotify(err.message, 'error');
@@ -111,6 +117,7 @@ export default function MinesGame({
       const data = await playApi.minesCashout({ roundId: game.roundId });
       setGame(data.game);
       onBalanceChange(data.balance);
+      feedbackWin(Number(data.game.multiplier) >= 2.5);
       onNotify(
         `Cashed out +${formatMoney(data.game.payout)} at ${data.game.multiplier}×!`,
         'success'
@@ -154,7 +161,7 @@ export default function MinesGame({
         </div>
       )}
     >
-      <section className="glass-card space-y-4 rounded-3xl border-emerald-500/20 p-4 sm:p-6">
+      <section className="pz-metal-vault space-y-4 rounded-3xl border border-slate-400/20 p-4 sm:p-6">
         {/* Live Multiplier Bar */}
         {game && (
           <div className="grid grid-cols-3 gap-2 text-center">
@@ -198,16 +205,16 @@ export default function MinesGame({
                 type="button"
                 disabled={!isOpen || busy || isRevealedGem}
                 onClick={() => handleTileClick(idx)}
-                className={`flex aspect-square items-center justify-center rounded-xl border transition-all duration-150 ${
+                className={`flex aspect-square items-center justify-center rounded-xl border transition-transform duration-150 ${
                   isHitMine
-                    ? 'border-rose-400 bg-rose-500/40 text-rose-100 shadow-[0_0_20px_rgba(244,63,94,0.6)]'
+                    ? 'pz-tile-flip-3d border-rose-400 bg-rose-500/45 text-rose-100 shadow-[0_0_20px_rgba(244,63,94,0.65)]'
                     : isRevealedMine
-                      ? 'border-rose-500/40 bg-rose-500/20 text-rose-300'
+                      ? 'pz-tile-flip-3d border-rose-500/40 bg-rose-500/20 text-rose-300'
                       : isRevealedGem
-                        ? 'border-emerald-400/60 bg-emerald-500/25 text-emerald-300 shadow-[0_0_16px_rgba(16,185,129,0.4)]'
+                        ? 'pz-tile-flip-3d border-cyan-300/60 bg-gradient-to-br from-emerald-500/30 to-cyan-500/25 text-cyan-200 shadow-[0_0_16px_rgba(34,211,238,0.4)]'
                         : isOpen
-                          ? 'border-white/15 bg-white/[0.06] hover:-translate-y-0.5 hover:border-emerald-400/50 hover:bg-emerald-500/10 active:scale-95'
-                          : 'border-white/[0.08] bg-white/[0.03] opacity-75'
+                          ? 'pz-vault-tile border-slate-300/20 bg-slate-800/70 hover:-translate-y-0.5 hover:border-cyan-300/50 active:scale-95'
+                          : 'pz-vault-tile border-white/[0.08] bg-slate-900/60 opacity-75'
                 }`}
               >
                 {isRevealedGem ? (

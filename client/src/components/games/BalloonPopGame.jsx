@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Loader2, Sparkles, Wind } from 'lucide-react';
 import { formatMoney, playApi } from '../../api/client';
 import { soundManager } from '../../utils/soundManager';
+import { feedbackImpact, feedbackWin, HAPTICS, triggerHaptic } from '../../utils/gameMotion';
 import { roundCoins } from '../../utils/optimistic';
 import GameShell, { StakeControl } from './GameShell';
 
@@ -70,14 +71,17 @@ export default function BalloonPopGame({
       if (res.popped) {
         soundManager.arcade.pop();
         soundManager.arcade.gameOver();
+        feedbackImpact('shockwave', 4.5);
         onNotify(`POP! Burst on pump #${res.game.pumps}!`, 'error');
         loadState();
       } else if (res.maxed) {
         soundManager.mines.cashout();
+        feedbackWin(true);
         onNotify(`MAX 30×! Won +${formatMoney(res.game.payout)}!`, 'success');
         loadState();
       } else {
         soundManager.arcade.combo(res.game?.pumps || 1);
+        triggerHaptic(HAPTICS.tap);
       }
     } catch (err) {
       onNotify(err.message, 'error');
@@ -94,6 +98,7 @@ export default function BalloonPopGame({
       const res = await playApi.balloonCashout({ roundId: game.roundId });
       setGame(res.game);
       onBalanceChange(res.balance);
+      feedbackWin(Number(res.game.multiplier) >= 3);
       onNotify(`Cashed out +${formatMoney(res.game.payout)} at ${res.game.multiplier}×!`, 'success');
       loadState();
     } catch (err) {
@@ -129,7 +134,7 @@ export default function BalloonPopGame({
       )}
     >
       <section className="glass-card space-y-5 rounded-3xl border-emerald-500/20 p-5 sm:p-6">
-        <div className="relative flex h-64 flex-col items-center justify-center overflow-hidden rounded-2xl border border-white/[0.07] bg-gradient-to-b from-pink-950/25 via-[#0B0E14] to-violet-950/30">
+        <div className="pz-arcade-glass relative flex h-64 flex-col items-center justify-center overflow-hidden rounded-2xl border border-pink-300/20">
           <div
             className={`flex h-36 w-32 items-center justify-center rounded-[50%] border-2 transition-all duration-300 ${
               popped
@@ -157,7 +162,7 @@ export default function BalloonPopGame({
           )}
 
           {game?.status === 'settled' && (
-            <div className="absolute bottom-3 rounded-xl bg-black/55 px-3.5 py-1 text-xs font-extrabold uppercase backdrop-blur-sm">
+            <div className="absolute bottom-3 rounded-xl bg-black/75 px-3.5 py-1 text-xs font-extrabold uppercase">
               {popped ? (
                 <span className="text-rose-300">Popped at Pump #{game.pumps}</span>
               ) : (

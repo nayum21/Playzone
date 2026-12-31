@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { CircleDot, Loader2, Sparkles } from 'lucide-react';
 import { formatMoney, playApi } from '../../api/client';
 import { soundManager } from '../../utils/soundManager';
+import { feedbackImpact, feedbackWin, HAPTICS, triggerHaptic } from '../../utils/gameMotion';
 import { roundCoins } from '../../utils/optimistic';
 import GameShell, { StakeControl } from './GameShell';
 
@@ -74,14 +75,17 @@ export default function PenaltyShootoutGame({
       if (res.saved) {
         soundManager.arcade.hit();
         soundManager.arcade.gameOver();
+        feedbackImpact('shockwave', 4);
         onNotify(`Saved! Keeper dived ${res.lastShot.keeperDive.toUpperCase()}.`, 'error');
         loadState();
       } else if (res.wonAll) {
         soundManager.cricket.boundary();
+        feedbackWin(true);
         onNotify(`5/5 Goals! Won +${formatMoney(res.game.payout)}!`, 'success');
         loadState();
       } else {
         soundManager.arcade.combo(res.game?.goals || 1);
+        feedbackWin(false);
         onNotify(`GOAL! Multiplier now ${res.game.multiplier}×`, 'success');
       }
     } catch (err) {
@@ -99,6 +103,7 @@ export default function PenaltyShootoutGame({
       const res = await playApi.penaltyCashout({ roundId: game.roundId });
       setGame(res.game);
       onBalanceChange(res.balance);
+      feedbackWin(Number(res.game.multiplier) >= 3);
       onNotify(`Cashed out +${formatMoney(res.game.payout)} (${res.game.multiplier}×)!`, 'success');
       loadState();
     } catch (err) {
@@ -152,7 +157,11 @@ export default function PenaltyShootoutGame({
         </div>
 
         {/* Goalpost Arena */}
-        <div className="rounded-2xl border-2 border-white/20 bg-gradient-to-b from-emerald-950/60 to-[#0B0E14] p-4">
+        <div
+          className={`pz-stadium-turf rounded-2xl border-2 border-white/35 p-4 ${
+            lastShot?.scored ? 'pz-net-ripple' : ''
+          }`}
+        >
           <div className="grid grid-cols-3 gap-2.5">
             {['left', 'center', 'right'].map((dir) => {
               const isShot = lastShot?.direction === dir;

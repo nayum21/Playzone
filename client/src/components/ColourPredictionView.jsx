@@ -193,7 +193,7 @@ export default function ColourPredictionView({
   const history = gameState.history || [];
 
   return (
-    <div className="animate-fade-in-up space-y-4">
+    <div data-pz-arena="true" className="pz-pb-safe animate-fade-in-up space-y-4">
       {/* Top Bar */}
       <div className="flex items-center justify-between gap-2">
         <button

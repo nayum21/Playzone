@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Crown, Loader2 } from 'lucide-react';
 import { formatMoney, playApi } from '../../api/client';
 import { soundManager } from '../../utils/soundManager';
+import { feedbackWin, HAPTICS, triggerHaptic } from '../../utils/gameMotion';
 import { prependHistory, roundCoins, sleep } from '../../utils/optimistic';
 import GameShell, { StakeControl } from './GameShell';
 import PlayingCard from './PlayingCard';
@@ -44,12 +45,13 @@ export default function TeenPattiGame({
     const prevBalance = balance;
     soundManager.cards.chipBet();
     soundManager.cards.cardDeal();
+    triggerHaptic(HAPTICS.tap);
     onBalanceChange(roundCoins(balance - amount));
     setDealing(true);
     try {
       const [res] = await Promise.all([
         playApi.teenPatti({ stake: amount }),
-        sleep(220),
+        sleep(260),
       ]);
       soundManager.cards.cardFlip();
       setLastOutcome(res.outcome);
@@ -58,6 +60,7 @@ export default function TeenPattiGame({
 
       if (res.outcome.winner === 'player') {
         soundManager.cards.winPot();
+        feedbackWin(res.outcome.playerRank?.includes('Trail') || res.outcome.playerRank?.includes('Pure'));
         onNotify(
           `You win with ${res.outcome.playerRank}! +${formatMoney(res.outcome.payout)}`,
           'success'
@@ -115,48 +118,58 @@ export default function TeenPattiGame({
         </div>
       )}
     >
-      <section className="glass-card space-y-5 rounded-3xl border-emerald-500/20 p-5 sm:p-6">
-        <div className="space-y-4 rounded-2xl border border-white/[0.07] bg-gradient-to-br from-amber-500/10 via-[#0B0E14] to-rose-500/10 p-4">
+      <section className="glass-card space-y-5 rounded-3xl border-white/[0.08] p-4 sm:p-6">
+        <div className="pz-felt-emerald relative space-y-4 overflow-hidden rounded-2xl border border-amber-300/20 p-4">
+          <div className="pointer-events-none absolute inset-x-6 top-2.5 h-[1px] bg-gradient-to-r from-transparent via-amber-300/35 to-transparent" />
           {/* Dealer Hand */}
           <div className="flex flex-col items-center">
             <div className="mb-2 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-rose-300">
               <span>Dealer</span>
               {lastOutcome && !dealing && (
-                <span className="rounded-md bg-white/[0.08] px-2 py-0.5 text-[10px] text-white">
+                <span className="rounded-md bg-white/[0.1] px-2 py-0.5 text-[10px] text-white">
                   {lastOutcome.dealerRank}
                 </span>
               )}
             </div>
             <div className="flex items-center gap-2">
               {[0, 1, 2].map((i) => (
-                <PlayingCard
+                <div
                   key={i}
-                  size="md"
-                  faceDown={dealing || !lastOutcome}
-                  card={lastOutcome?.dealerCards?.[i]}
-                  highlight={
-                    !lastOutcome || dealing
-                      ? 'none'
-                      : winner === 'dealer'
-                        ? 'win'
-                        : winner === 'player'
-                          ? 'lose'
-                          : 'none'
-                  }
-                />
+                  className={dealing ? '' : 'pz-card-deal-in'}
+                  style={{ animationDelay: `${i * 75}ms`, transform: `rotate(${(i - 1) * 4}deg)` }}
+                >
+                  <PlayingCard
+                    size="md"
+                    flip3d
+                    faceDown={dealing || !lastOutcome}
+                    card={lastOutcome?.dealerCards?.[i]}
+                    highlight={
+                      !lastOutcome || dealing
+                        ? 'none'
+                        : winner === 'dealer'
+                          ? 'win'
+                          : winner === 'player'
+                            ? 'lose'
+                            : 'none'
+                    }
+                  />
+                </div>
               ))}
             </div>
           </div>
 
-          <div className="flex items-center justify-center">
-            <span className="rounded-full border border-white/15 bg-white/[0.05] px-4 py-1 font-mono text-xs font-extrabold text-emerald-300">
+          <div className="flex items-center justify-center gap-3">
+            <span className="pz-chip flex h-9 w-9 items-center justify-center rounded-full border-2 border-amber-200/80 bg-rose-600 font-mono text-[9px] font-extrabold text-white">
+              {Number(stake) >= 1000 ? `${Math.round(Number(stake) / 1000)}K` : stake || 0}
+            </span>
+            <span className="rounded-full border border-amber-300/35 bg-[#0A1412]/90 px-4 py-1 font-mono text-xs font-extrabold text-amber-200">
               {lastOutcome && !dealing
                 ? winner === 'player'
                   ? `YOU WIN +${formatMoney(lastOutcome.payout)}`
                   : winner === 'tie'
                     ? 'TIE — REFUNDED'
                     : 'DEALER WINS'
-                : 'VS'}
+                : 'POT'}
             </span>
           </div>
 
@@ -164,21 +177,27 @@ export default function TeenPattiGame({
           <div className="flex flex-col items-center">
             <div className="flex items-center gap-2">
               {[0, 1, 2].map((i) => (
-                <PlayingCard
+                <div
                   key={i}
-                  size="md"
-                  faceDown={dealing || !lastOutcome}
-                  card={lastOutcome?.playerCards?.[i]}
-                  highlight={
-                    !lastOutcome || dealing
-                      ? 'none'
-                      : winner === 'player'
-                        ? 'win'
-                        : winner === 'dealer'
-                          ? 'lose'
-                          : 'none'
-                  }
-                />
+                  className={dealing ? '' : 'pz-card-deal-in'}
+                  style={{ animationDelay: `${i * 75}ms`, transform: `rotate(${(i - 1) * 4}deg)` }}
+                >
+                  <PlayingCard
+                    size="md"
+                    flip3d
+                    faceDown={dealing || !lastOutcome}
+                    card={lastOutcome?.playerCards?.[i]}
+                    highlight={
+                      !lastOutcome || dealing
+                        ? 'none'
+                        : winner === 'player'
+                          ? 'win'
+                          : winner === 'dealer'
+                            ? 'lose'
+                            : 'none'
+                    }
+                  />
+                </div>
               ))}
             </div>
             <div className="mt-2 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-emerald-300">

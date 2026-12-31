@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Loader2, Triangle } from 'lucide-react';
 import { formatMoney, playApi } from '../../api/client';
 import { soundManager } from '../../utils/soundManager';
+import { feedbackWin, getArenaCenter, HAPTICS, spawnBurst, triggerHaptic } from '../../utils/gameMotion';
 import { prependHistory, roundCoins } from '../../utils/optimistic';
 import GameShell, { StakeControl } from './GameShell';
 
@@ -36,6 +37,7 @@ export default function PlinkoGame({
   const [rows, setRows] = useState(8);
   const [dropping, setDropping] = useState(false);
   const [ballPos, setBallPos] = useState(null); // { row, col }
+  const [litPeg, setLitPeg] = useState(null); // "r-c"
   const [activeSlot, setActiveSlot] = useState(null);
   const [lastOutcome, setLastOutcome] = useState(null);
   const [history, setHistory] = useState([]);
@@ -80,11 +82,14 @@ export default function PlinkoGame({
       setBallPos({ row: 0, col: 0 });
 
       for (let r = 0; r < path.length; r += 1) {
-        await new Promise((resolve) => setTimeout(resolve, rows === 12 ? 60 : 80));
+        await new Promise((resolve) => setTimeout(resolve, rows === 12 ? 62 : 82));
         col += path[r];
         setBallPos({ row: r + 1, col });
+        setLitPeg(`${r}-${col}`);
         soundManager.wheel.tick();
+        triggerHaptic([6]);
       }
+      setLitPeg(null);
 
       setActiveSlot(res.outcome.slotIndex);
       setLastOutcome(res.outcome);
@@ -93,9 +98,12 @@ export default function PlinkoGame({
 
       if (res.outcome.multiplier >= 1) {
         soundManager.wheel.winHit();
+        feedbackWin(res.outcome.multiplier >= 5);
         onNotify(`Hit ${res.outcome.multiplier}× • +${formatMoney(res.outcome.payout)}!`, 'success');
       } else {
         soundManager.arcade.hit();
+        const c = getArenaCenter();
+        spawnBurst('sparks', { x: c.x, y: c.y, count: 10 });
         onNotify(`Landed on ${res.outcome.multiplier}× (${formatMoney(res.outcome.payout)})`, 'info');
       }
     } catch (err) {
@@ -153,21 +161,26 @@ export default function PlinkoGame({
     >
       <section className="glass-card space-y-4 rounded-3xl border-emerald-500/20 p-4 sm:p-6">
         {/* Peg Pyramid Board */}
-        <div className="rounded-2xl border border-white/[0.07] bg-[#0B0E14]/80 px-2 pb-3 pt-2">
+        <div className="pz-slate-tray rounded-2xl border border-amber-300/15 px-2 pb-3 pt-2">
           <svg viewBox={`0 0 ${width} ${height}`} className="mx-auto w-full max-w-md">
             {Array.from({ length: rows }, (_, r) => {
               const pins = r + 3;
               const y = topY + r * rowGap + rowGap * 0.4;
               return Array.from({ length: pins }, (__, c) => {
                 const x = width / 2 + (c - (pins - 1) / 2) * colGap;
+                const isLit = litPeg === `${r}-${c}` || litPeg === `${r}-${c - 1}`;
                 return (
-                  <circle
-                    key={`${r}-${c}`}
-                    cx={x}
-                    cy={y}
-                    r={rows === 12 ? 3 : 3.6}
-                    fill="rgba(226, 232, 240, 0.72)"
-                  />
+                  <g key={`${r}-${c}`}>
+                    {isLit && (
+                      <circle cx={x} cy={y} r={rows === 12 ? 8 : 9.5} fill="rgba(52,211,153,0.4)" />
+                    )}
+                    <circle
+                      cx={x}
+                      cy={y}
+                      r={rows === 12 ? (isLit ? 4 : 3) : isLit ? 4.8 : 3.6}
+                      fill={isLit ? '#6EE7B7' : 'rgba(226, 232, 240, 0.8)'}
+                    />
+                  </g>
                 );
               });
             })}
@@ -195,9 +208,9 @@ export default function PlinkoGame({
             {slots.map((mult, idx) => (
               <div
                 key={idx}
-                className={`rounded-md border py-1.5 text-center font-mono text-[9px] font-extrabold transition-transform sm:text-[10px] ${slotColor(
+                className={`rounded-md border py-1.5 text-center font-mono text-[9px] font-extrabold transition-transform duration-150 sm:text-[10px] ${slotColor(
                   mult
-                )} ${activeSlot === idx ? '-translate-y-1 scale-110 ring-2 ring-white shadow-lg' : 'opacity-90'}`}
+                )} ${activeSlot === idx ? 'translate-y-1 scale-110 ring-2 ring-white shadow-lg' : 'opacity-90'}`}
               >
                 {mult}×
               </div>

@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Grid3X3, Loader2, Shuffle, Trash2 } from 'lucide-react';
 import { formatMoney, playApi } from '../../api/client';
 import { soundManager } from '../../utils/soundManager';
+import { feedbackWin, HAPTICS, triggerHaptic } from '../../utils/gameMotion';
 import { prependHistory, roundCoins } from '../../utils/optimistic';
 import GameShell, { StakeControl } from './GameShell';
 
@@ -42,6 +43,7 @@ export default function KenoGame({
       return [...prev, n].sort((a, b) => a - b);
     });
     soundManager.wheel.numberPop(n);
+    triggerHaptic([8]);
   }
 
   function quickPick() {
@@ -79,6 +81,7 @@ export default function KenoGame({
 
       if (res.outcome.won) {
         soundManager.wheel.winHit();
+        feedbackWin(Number(res.outcome.multiplier) >= 5);
         onNotify(
           `${res.outcome.hitCount} hits! Won +${formatMoney(res.outcome.payout)} (${res.outcome.multiplier}×)`,
           'success'
@@ -124,7 +127,7 @@ export default function KenoGame({
         </div>
       )}
     >
-      <section className="glass-card space-y-4 rounded-3xl border-emerald-500/20 p-4 sm:p-6">
+      <section className="pz-arcade-glass space-y-4 rounded-3xl border border-sky-400/20 p-4 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="text-xs font-bold text-slate-300">
             Selected: <span className="font-mono text-emerald-300">{picks.length} / 10</span>

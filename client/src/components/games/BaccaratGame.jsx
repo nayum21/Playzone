@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Layers, Loader2 } from 'lucide-react';
 import { formatMoney, playApi } from '../../api/client';
 import { soundManager } from '../../utils/soundManager';
+import { feedbackWin, HAPTICS, triggerHaptic } from '../../utils/gameMotion';
 import { prependHistory, roundCoins, sleep } from '../../utils/optimistic';
 import GameShell, { StakeControl } from './GameShell';
 import PlayingCard from './PlayingCard';
@@ -47,12 +48,13 @@ export default function BaccaratGame({
     const prevBalance = balance;
     soundManager.cards.chipBet();
     soundManager.cards.cardDeal();
+    triggerHaptic(HAPTICS.tap);
     onBalanceChange(roundCoins(balance - amount));
     setDealing(true);
     try {
       const [res] = await Promise.all([
         playApi.baccarat({ selection, stake: amount }),
-        sleep(200),
+        sleep(260),
       ]);
       soundManager.cards.cardFlip();
       setLastOutcome(res.outcome);
@@ -61,6 +63,7 @@ export default function BaccaratGame({
 
       if (res.outcome.won) {
         soundManager.cards.winPot();
+        feedbackWin(res.outcome.winner === 'tie');
         onNotify(`${res.outcome.winner.toUpperCase()} wins! +${formatMoney(res.outcome.payout)}`, 'success');
       } else if (res.outcome.status === 'refunded') {
         soundManager.ui.coin();
@@ -115,8 +118,8 @@ export default function BaccaratGame({
         </div>
       )}
     >
-      <section className="glass-card space-y-5 rounded-3xl border-emerald-500/20 p-5 sm:p-6">
-        <div className="grid grid-cols-1 gap-4 rounded-2xl border border-white/[0.07] bg-gradient-to-br from-sky-500/10 via-[#0B0E14] to-rose-500/10 p-4 sm:grid-cols-2">
+      <section className="glass-card space-y-5 rounded-3xl border-white/[0.08] p-4 sm:p-6">
+        <div className="pz-felt-royal grid grid-cols-1 gap-4 rounded-2xl border border-amber-300/20 p-4 sm:grid-cols-2">
           {/* Player */}
           <div className="flex flex-col items-center">
             <div className="mb-2 flex items-center gap-2 text-xs font-extrabold uppercase text-sky-300">
@@ -132,6 +135,7 @@ export default function BaccaratGame({
                 <PlayingCard
                   key={i}
                   size="md"
+                  flip3d
                   faceDown={dealing || !c}
                   card={c}
                   highlight={
@@ -161,6 +165,7 @@ export default function BaccaratGame({
                 <PlayingCard
                   key={i}
                   size="md"
+                  flip3d
                   faceDown={dealing || !c}
                   card={c}
                   highlight={

@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Loader2, Sparkles } from 'lucide-react';
 import { formatMoney, playApi } from '../../api/client';
 import { soundManager } from '../../utils/soundManager';
+import { feedbackWin, HAPTICS, triggerHaptic } from '../../utils/gameMotion';
 import { prependHistory, roundCoins, sleep } from '../../utils/optimistic';
 import GameShell, { StakeControl } from './GameShell';
 
@@ -43,18 +44,20 @@ export default function CoinFlipGame({
 
     const prevBalance = balance;
     soundManager.dice.coinFlip();
+    triggerHaptic(HAPTICS.tap);
     onBalanceChange(roundCoins(balance - amount));
     setFlipping(true);
     try {
       const [data] = await Promise.all([
         playApi.coinFlip({ selection, stake: amount }),
-        sleep(220),
+        sleep(680),
       ]);
       setLastOutcome(data.outcome);
       onBalanceChange(data.balance);
       setHistory((prev) => prependHistory(prev, data.bet));
       if (data.outcome.won) {
         soundManager.ui.win();
+        feedbackWin(false);
         onNotify(`Won +${formatMoney(data.outcome.payout)}! Landed ${data.outcome.flip.toUpperCase()}`, 'success');
       } else {
         soundManager.ui.lose();
@@ -98,19 +101,26 @@ export default function CoinFlipGame({
         </div>
       )}
     >
-      <section className="glass-card rounded-3xl border-emerald-500/20 p-5 text-center sm:p-6">
-        <div className="flex flex-col items-center justify-center py-4">
+      <section className="glass-card rounded-3xl border-white/[0.08] p-4 text-center sm:p-6">
+        <div className="pz-slate-tray flex flex-col items-center justify-center rounded-2xl border border-amber-300/15 py-7">
           <div
-            className={`flex h-32 w-32 items-center justify-center rounded-full border-4 font-mono text-4xl font-extrabold shadow-2xl transition-all duration-300 ${
+            className={`relative flex h-32 w-32 items-center justify-center rounded-full border-[5px] font-mono text-4xl font-extrabold shadow-2xl ${
               flipping
-                ? 'animate-spin border-emerald-300 bg-gradient-to-br from-emerald-400 to-teal-600 text-[#06120D]'
+                ? 'pz-coin-flip-3d border-amber-200 bg-gradient-to-br from-amber-200 via-yellow-400 to-amber-700 text-[#221502]'
                 : face === 'heads'
-                  ? 'border-yellow-300/80 bg-gradient-to-br from-amber-300 via-yellow-400 to-amber-600 text-[#1E1403] shadow-[0_0_40px_rgba(250,204,21,0.4)]'
-                  : 'border-slate-200/80 bg-gradient-to-br from-slate-200 via-slate-300 to-slate-500 text-[#0B0E14] shadow-[0_0_32px_rgba(148,163,184,0.35)]'
+                  ? 'border-amber-200/90 bg-gradient-to-br from-amber-200 via-yellow-400 to-amber-700 text-[#221502] shadow-[0_14px_32px_rgba(245,158,11,0.38)]'
+                  : 'border-rose-300/90 bg-gradient-to-br from-rose-300 via-rose-500 to-red-900 text-white shadow-[0_14px_32px_rgba(225,29,72,0.35)]'
             }`}
           >
-            {flipping ? '?' : face === 'heads' ? 'H' : 'T'}
+            <span className="flex h-[82%] w-[82%] items-center justify-center rounded-full border border-dashed border-black/25">
+              {flipping ? '★' : face === 'heads' ? 'H' : 'T'}
+            </span>
           </div>
+          <div
+            className={`mt-3 h-2.5 w-20 rounded-full bg-black/55 transition-transform duration-300 ${
+              flipping ? 'scale-50 opacity-35' : 'scale-100 opacity-80'
+            }`}
+          />
 
           {lastOutcome && !flipping && (
             <div

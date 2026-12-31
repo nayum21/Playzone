@@ -2,8 +2,45 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Loader2, Dices } from 'lucide-react';
 import { formatMoney, playApi } from '../../api/client';
 import { soundManager } from '../../utils/soundManager';
+import { feedbackWin, getArenaCenter, HAPTICS, spawnBurst, triggerHaptic } from '../../utils/gameMotion';
 import { prependHistory, roundCoins, sleep } from '../../utils/optimistic';
 import GameShell, { StakeControl } from './GameShell';
+
+const PIP_MAP = {
+  1: [[50, 50]],
+  2: [[28, 28], [72, 72]],
+  3: [[28, 28], [50, 50], [72, 72]],
+  4: [[28, 28], [72, 28], [28, 72], [72, 72]],
+  5: [[28, 28], [72, 28], [50, 50], [28, 72], [72, 72]],
+  6: [[28, 25], [72, 25], [28, 50], [72, 50], [28, 75], [72, 75]],
+};
+
+function DieFace({ value, rolling }) {
+  const pips = PIP_MAP[value] || PIP_MAP[3];
+  return (
+    <div
+      className={`relative flex h-20 w-20 items-center justify-center rounded-2xl border-2 border-amber-200/50 bg-gradient-to-br from-[#FFFDF9] via-slate-100 to-slate-300 shadow-[0_12px_24px_rgba(0,0,0,0.55),inset_0_2px_3px_rgba(255,255,255,0.9)] ${
+        rolling ? 'pz-dice-tumble-3d' : ''
+      }`}
+    >
+      {rolling ? (
+        <span className="font-mono text-3xl font-extrabold text-slate-700">?</span>
+      ) : (
+        <svg viewBox="0 0 100 100" className="h-full w-full">
+          {pips.map(([cx, cy], idx) => (
+            <circle
+              key={idx}
+              cx={cx}
+              cy={cy}
+              r="9.5"
+              fill={value === 1 || value === 6 ? '#E11D48' : '#0F172A'}
+            />
+          ))}
+        </svg>
+      )}
+    </div>
+  );
+}
 
 const PICK_OPTIONS = [
   { id: 'down', label: '7 Down', sub: '2 – 6', mult: 2 },
@@ -51,24 +88,28 @@ export default function SevenUpDownGame({
 
     const prevBalance = balance;
     soundManager.dice.roll();
+    triggerHaptic(HAPTICS.tap);
     onBalanceChange(roundCoins(balance - amount));
     setRolling(true);
     try {
       const [data] = await Promise.all([
         playApi.sevenUpDown({ selection, stake: amount }),
-        sleep(200),
+        sleep(420),
       ]);
       setLastOutcome(data.outcome);
       onBalanceChange(data.balance);
       setHistory((prev) => prependHistory(prev, data.bet));
       if (data.outcome.won) {
         soundManager.ui.win();
+        feedbackWin(data.outcome.bucket === 'seven');
         onNotify(
           `Rolled ${data.outcome.total}! Won +${formatMoney(data.outcome.payout)}`,
           'success'
         );
       } else {
         soundManager.ui.lose();
+        const c = getArenaCenter();
+        spawnBurst('sparks', { x: c.x, y: c.y, count: 10 });
         onNotify(`Rolled ${data.outcome.total} (${data.outcome.bucket.toUpperCase()}).`, 'info');
       }
     } catch (err) {
@@ -107,25 +148,13 @@ export default function SevenUpDownGame({
         </div>
       )}
     >
-      <section className="glass-card rounded-3xl border-emerald-500/20 p-5 sm:p-6">
-        {/* Twin Dice Display */}
-        <div className="flex flex-col items-center justify-center rounded-2xl border border-white/[0.07] bg-[#0B0E14]/65 py-6">
+      <section className="glass-card rounded-3xl border-white/[0.08] p-4 sm:p-6">
+        {/* Twin 3D Pipped Dice Display */}
+        <div className="pz-slate-tray flex flex-col items-center justify-center rounded-2xl border border-amber-300/15 py-6">
           <div className="flex items-center gap-4">
-            <div
-              className={`flex h-20 w-20 items-center justify-center rounded-2xl border-2 border-emerald-400/40 bg-gradient-to-br from-white to-slate-200 font-mono text-4xl font-extrabold text-[#0B0E14] shadow-xl ${
-                rolling ? 'animate-bounce' : ''
-              }`}
-            >
-              {rolling ? '?' : lastOutcome?.die1 ?? 3}
-            </div>
-            <span className="font-mono text-2xl font-extrabold text-emerald-400">+</span>
-            <div
-              className={`flex h-20 w-20 items-center justify-center rounded-2xl border-2 border-emerald-400/40 bg-gradient-to-br from-white to-slate-200 font-mono text-4xl font-extrabold text-[#0B0E14] shadow-xl ${
-                rolling ? 'animate-bounce' : ''
-              }`}
-            >
-              {rolling ? '?' : lastOutcome?.die2 ?? 4}
-            </div>
+            <DieFace value={lastOutcome?.die1 ?? 3} rolling={rolling} />
+            <span className="font-mono text-2xl font-extrabold text-amber-300">+</span>
+            <DieFace value={lastOutcome?.die2 ?? 4} rolling={rolling} />
           </div>
 
           <div className="mt-4 flex items-center gap-2 font-mono text-sm font-bold">

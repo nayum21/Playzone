@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Loader2, Spade } from 'lucide-react';
 import { formatMoney, playApi } from '../../api/client';
 import { soundManager } from '../../utils/soundManager';
+import { feedbackWin, HAPTICS, triggerHaptic } from '../../utils/gameMotion';
 import { prependHistory, roundCoins } from '../../utils/optimistic';
 import GameShell, { StakeControl } from './GameShell';
 import PlayingCard from './PlayingCard';
@@ -54,6 +55,7 @@ export default function AndarBaharGame({
 
     const prevBalance = balance;
     soundManager.cards.chipBet();
+    triggerHaptic(HAPTICS.tap);
     onBalanceChange(roundCoins(balance - amount));
     setDealing(true);
     setLastOutcome(null);
@@ -84,6 +86,7 @@ export default function AndarBaharGame({
 
           if (data.outcome.won) {
             soundManager.cards.winPot();
+            feedbackWin(false);
             onNotify(
               `Matched on ${data.outcome.winner.toUpperCase()}! Won +${formatMoney(data.outcome.payout)}`,
               'success'
@@ -135,15 +138,16 @@ export default function AndarBaharGame({
         </div>
       )}
     >
-      <section className="glass-card space-y-5 rounded-3xl border-emerald-500/20 p-5 sm:p-6">
+      <section className="glass-card space-y-5 rounded-3xl border-white/[0.08] p-4 sm:p-6">
         {/* Joker Center */}
-        <div className="rounded-2xl border border-white/[0.07] bg-gradient-to-br from-emerald-500/10 via-[#0B0E14] to-violet-500/10 p-4">
+        <div className="pz-felt-emerald rounded-2xl border border-amber-300/20 p-4">
           <div className="flex flex-col items-center">
-            <span className="mb-2 text-[10px] font-extrabold uppercase tracking-widest text-violet-300">
+            <span className="mb-2 text-[10px] font-extrabold uppercase tracking-widest text-amber-200">
               Joker Card
             </span>
             <PlayingCard
               size="md"
+              flip3d
               faceDown={!jokerCard}
               card={jokerCard}
               highlight={jokerCard ? 'joker' : 'none'}

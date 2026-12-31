@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Club, Loader2 } from 'lucide-react';
 import { formatMoney, playApi } from '../../api/client';
 import { soundManager } from '../../utils/soundManager';
+import { feedbackImpact, feedbackWin, HAPTICS, triggerHaptic } from '../../utils/gameMotion';
 import { roundCoins } from '../../utils/optimistic';
 import GameShell, { StakeControl } from './GameShell';
 import PlayingCard from './PlayingCard';
@@ -61,9 +62,15 @@ export default function BlackjackGame({
       setGame(res.game);
       onBalanceChange(res.balance);
       if (res.game.status === 'settled') {
-        if (res.game.betStatus === 'won') soundManager.cards.winPot();
-        else if (res.game.betStatus === 'refunded') soundManager.ui.coin();
-        else soundManager.ui.lose();
+        if (res.game.betStatus === 'won') {
+          soundManager.cards.winPot();
+          feedbackWin(res.game.outcome === 'blackjack');
+        } else if (res.game.betStatus === 'refunded') {
+          soundManager.ui.coin();
+        } else {
+          soundManager.ui.lose();
+          if (res.game.outcome === 'bust') feedbackImpact('shockwave', 3);
+        }
         onNotify(OUTCOME_LABELS[res.game.outcome] || 'Hand complete', res.game.betStatus === 'won' ? 'success' : 'info');
         loadState();
       } else {
@@ -83,6 +90,7 @@ export default function BlackjackGame({
     setBusy(true);
     if (action === 'double') soundManager.cards.chipBet();
     if (action === 'hit' || action === 'double') soundManager.cards.cardDeal();
+    triggerHaptic(HAPTICS.tap);
     try {
       const res = await playApi.blackjackAction({ roundId: game.roundId, action });
       setGame(res.game);
@@ -90,12 +98,14 @@ export default function BlackjackGame({
       if (res.game.status === 'settled') {
         if (res.game.betStatus === 'won') {
           soundManager.cards.winPot();
+          feedbackWin(res.game.outcome === 'blackjack');
           onNotify(`${OUTCOME_LABELS[res.game.outcome]} +${formatMoney(res.game.payout)}`, 'success');
         } else if (res.game.betStatus === 'refunded') {
           soundManager.ui.coin();
           onNotify('Push! Stake refunded.', 'info');
         } else {
           soundManager.ui.lose();
+          if (res.game.outcome === 'bust') feedbackImpact('shockwave', 3.2);
           onNotify(OUTCOME_LABELS[res.game.outcome] || 'Dealer wins.', 'info');
         }
         loadState();
@@ -142,8 +152,8 @@ export default function BlackjackGame({
         </div>
       )}
     >
-      <section className="glass-card space-y-5 rounded-3xl border-emerald-500/20 p-5 sm:p-6">
-        <div className="space-y-5 rounded-2xl border border-white/[0.07] bg-gradient-to-br from-emerald-900/25 via-[#0B0E14] to-teal-900/20 p-4">
+      <section className="glass-card space-y-5 rounded-3xl border-white/[0.08] p-4 sm:p-6">
+        <div className="pz-felt-emerald relative space-y-5 overflow-hidden rounded-2xl border border-amber-300/20 p-4">
           {/* Dealer */}
           <div className="flex flex-col items-center">
             <div className="mb-2 flex items-center gap-2 text-xs font-extrabold uppercase text-slate-300">

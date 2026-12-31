@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Disc3, Loader2 } from 'lucide-react';
 import { formatMoney, playApi } from '../../api/client';
 import { soundManager } from '../../utils/soundManager';
+import { feedbackWin, HAPTICS, triggerHaptic } from '../../utils/gameMotion';
 import { prependHistory, roundCoins, sleep } from '../../utils/optimistic';
 import GameShell, { StakeControl } from './GameShell';
 
@@ -68,6 +69,7 @@ export default function RouletteGame({
     const prevBalance = balance;
     soundManager.cards.chipBet();
     soundManager.wheel.spinStart();
+    triggerHaptic(HAPTICS.tap);
     onBalanceChange(roundCoins(balance - amount));
     setSpinning(true);
     try {
@@ -77,7 +79,7 @@ export default function RouletteGame({
           : { stake: amount, betType };
       const [res] = await Promise.all([
         playApi.roulette(payload),
-        sleep(320),
+        sleep(380),
       ]);
       soundManager.wheel.ballDrop();
       setLastOutcome(res.outcome);
@@ -86,6 +88,7 @@ export default function RouletteGame({
 
       if (res.outcome.won) {
         soundManager.wheel.winHit();
+        feedbackWin(betType === 'number');
         onNotify(
           `Landed ${res.outcome.winningNumber} (${res.outcome.winningColor.toUpperCase()}) • +${formatMoney(res.outcome.payout)}!`,
           'success'
@@ -140,7 +143,7 @@ export default function RouletteGame({
         );
       }}
     >
-      <section className="glass-card space-y-4 rounded-3xl border-emerald-500/20 p-4 sm:p-6">
+      <section className="pz-felt-emerald space-y-4 rounded-3xl border border-amber-300/20 p-4 sm:p-6">
         {/* Wheel Spotlight */}
         <div className="flex flex-col items-center justify-center rounded-2xl border border-white/[0.07] bg-[#0B0E14]/75 py-5">
           <div

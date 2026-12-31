@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { ArrowDown, ArrowUp, Loader2 } from 'lucide-react';
 import { formatMoney, playApi } from '../../api/client';
 import { soundManager } from '../../utils/soundManager';
+import { feedbackWin, HAPTICS, triggerHaptic } from '../../utils/gameMotion';
 import { prependHistory, roundCoins } from '../../utils/optimistic';
 import GameShell, { StakeControl } from './GameShell';
 import PlayingCard from './PlayingCard';
@@ -59,6 +60,7 @@ export default function HiLoGame({
 
     const prevBalance = balance;
     soundManager.cards.cardDeal();
+    triggerHaptic(HAPTICS.tap);
     onBalanceChange(roundCoins(balance - amount));
     setBusy(true);
     try {
@@ -77,6 +79,7 @@ export default function HiLoGame({
 
       if (res.outcome.won) {
         soundManager.cards.winPot();
+        feedbackWin(Number(res.outcome.oddsMultiplier) >= 3);
         onNotify(
           `Drew ${res.outcome.nextCard.code}! Won +${formatMoney(res.outcome.payout)}`,
           'success'
@@ -121,16 +124,18 @@ export default function HiLoGame({
         </div>
       )}
     >
-      <section className="glass-card space-y-5 rounded-3xl border-emerald-500/20 p-5 sm:p-6">
-        <div className="flex flex-col items-center justify-center rounded-2xl border border-white/[0.07] bg-gradient-to-br from-fuchsia-500/10 via-[#0B0E14] to-sky-500/10 py-6">
-          <div className="mb-2 text-[10px] font-bold uppercase tracking-widest text-slate-400">
+      <section className="glass-card space-y-5 rounded-3xl border-white/[0.08] p-4 sm:p-6">
+        <div className="pz-felt-royal flex flex-col items-center justify-center rounded-2xl border border-amber-300/20 py-6">
+          <div className="mb-2 text-[10px] font-bold uppercase tracking-widest text-amber-200/80">
             Current Card
           </div>
-          <PlayingCard
-            size="lg"
-            card={currentCard}
-            highlight={lastOutcome ? (lastOutcome.won ? 'win' : 'lose') : 'none'}
-          />
+          <div key={currentCard.code} className="pz-card-deal-in">
+            <PlayingCard
+              size="lg"
+              card={currentCard}
+              highlight={lastOutcome ? (lastOutcome.won ? 'win' : 'lose') : 'none'}
+            />
+          </div>
           {lastOutcome && (
             <div
               className={`mt-4 rounded-xl px-4 py-1 text-xs font-extrabold uppercase ${

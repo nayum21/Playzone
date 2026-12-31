@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Flame, Loader2 } from 'lucide-react';
 import { formatMoney, playApi } from '../../api/client';
 import { soundManager } from '../../utils/soundManager';
+import { feedbackWin, getArenaCenter, HAPTICS, spawnBurst, triggerHaptic, triggerScreenShake } from '../../utils/gameMotion';
 import { prependHistory, roundCoins, sleep } from '../../utils/optimistic';
 import GameShell, { StakeControl } from './GameShell';
 import PlayingCard from './PlayingCard';
@@ -73,6 +74,12 @@ export default function DragonTigerGame({
     soundManager.cards.chipBet();
     soundManager.cards.cardDeal();
     soundManager.cards.dtClash();
+    triggerHaptic(HAPTICS.clash);
+    triggerScreenShake(3.2, 160);
+    {
+      const c = getArenaCenter();
+      spawnBurst('embers', { x: c.x, y: c.y, count: 26 });
+    }
     onBalanceChange(roundCoins(balance - amount));
     setPhase('dealing');
     setClashTick((n) => n + 1);
@@ -80,7 +87,7 @@ export default function DragonTigerGame({
     try {
       const [data] = await Promise.all([
         playApi.dragonTiger({ selection, stake: amount }),
-        sleep(360),
+        sleep(380),
       ]);
       setLastOutcome(data.outcome);
       setPhase('revealed');
@@ -90,6 +97,7 @@ export default function DragonTigerGame({
       setHistory((prev) => prependHistory(prev, data.bet));
       if (data.outcome.won) {
         soundManager.cards.winPot();
+        feedbackWin(data.outcome.winner === 'tie');
         onNotify(
           `${data.outcome.winner.toUpperCase()} wins! +${formatMoney(data.outcome.payout)}`,
           'success'

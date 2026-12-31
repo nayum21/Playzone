@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Loader2, Plane, Sparkles } from 'lucide-react';
 import { formatMoney, playApi } from '../../api/client';
 import { soundManager } from '../../utils/soundManager';
+import { feedbackImpact, feedbackWin, HAPTICS, triggerHaptic } from '../../utils/gameMotion';
 import { roundCoins } from '../../utils/optimistic';
 import GameShell, { StakeControl } from './GameShell';
 
@@ -22,6 +23,15 @@ export default function AviatorGame({
   const rafRef = useRef(null);
   const pollRef = useRef(null);
   const activeFlightRef = useRef(null);
+  const skyCanvasRef = useRef(null);
+  const cloudsRef = useRef(
+    Array.from({ length: 7 }, (_, i) => ({
+      x: i * 62 + Math.random() * 25,
+      y: 26 + (i % 4) * 34 + Math.random() * 14,
+      r: 22 + Math.random() * 20,
+      spd: 0.35 + Math.random() * 0.45,
+    }))
+  );
 
   const stopLoops = useCallback(() => {
     if (rafRef.current) {
@@ -85,6 +95,7 @@ export default function AviatorGame({
             setPhase('crashed');
             setLastResult({ won: false, crashPoint: check.crashPoint, payout: 0 });
             soundManager.crash.crash();
+            feedbackImpact('shockwave', 4.5);
             onNotify(`Flew away at ${Number(check.crashPoint).toFixed(2)}×!`, 'error');
             loadHistory();
           }
@@ -122,6 +133,7 @@ export default function AviatorGame({
 
     const prevBalance = balance;
     soundManager.crash.takeoff();
+    triggerHaptic(HAPTICS.tap);
     onBalanceChange(roundCoins(balance - amount));
     setBusy(true);
     try {
@@ -155,6 +167,7 @@ export default function AviatorGame({
         setPhase('crashed');
         setLastResult({ won: false, crashPoint: res.crashPoint, payout: 0 });
         soundManager.crash.crash();
+        feedbackImpact('shockwave', 4.2);
         onNotify(`Too late! Crashed at ${Number(res.crashPoint).toFixed(2)}×`, 'error');
       } else {
         setDisplayMult(Number(res.multiplier));
@@ -166,6 +179,7 @@ export default function AviatorGame({
           payout: res.payout,
         });
         onBalanceChange(res.balance);
+        feedbackWin(Number(res.multiplier) >= 3);
         onNotify(`Cashed out at ${res.multiplier.toFixed(2)}× • +${formatMoney(res.payout)}!`, 'success');
       }
       loadHistory();
@@ -178,12 +192,67 @@ export default function AviatorGame({
     }
   }
 
+  // Parallax dusk sky + volumetric clouds + speed lines rendered only while flying
+  useEffect(() => {
+    const canvas = skyCanvasRef.current;
+    if (!canvas) return undefined;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return undefined;
+    const W = 360;
+    const H = 190;
+    canvas.width = W;
+    canvas.height = H;
+    let id = null;
+    let t = 0;
+
+    const paint = () => {
+      t += 1;
+      ctx.clearRect(0, 0, W, H);
+      const speedMult = phase === 'flying' ? Math.min(4.5, 1 + (displayMult - 1) * 0.45) : 0.25;
+
+      // Subtle drifting volumetric clouds
+      ctx.fillStyle = 'rgba(148, 163, 184, 0.08)';
+      for (const c of cloudsRef.current) {
+        c.x -= c.spd * speedMult;
+        if (c.x < -c.r * 2) c.x = W + c.r * 2;
+        ctx.beginPath();
+        ctx.ellipse(c.x, c.y, c.r, c.r * 0.42, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Speed lines intensify while ascending
+      if (phase === 'flying') {
+        ctx.strokeStyle = 'rgba(52, 211, 153, 0.14)';
+        ctx.lineWidth = 1;
+        const count = Math.min(10, Math.floor(3 + displayMult * 0.8));
+        for (let i = 0; i < count; i += 1) {
+          const lx = ((W - ((t * speedMult * 5 + i * 71) % (W + 80))) + 40);
+          const ly = 18 + (i * 19) % (H - 36);
+          ctx.beginPath();
+          ctx.moveTo(lx, ly);
+          ctx.lineTo(lx - 26 - speedMult * 6, ly + 4);
+          ctx.stroke();
+        }
+      }
+
+      if (phase === 'flying') {
+        id = requestAnimationFrame(paint);
+      }
+    };
+
+    paint();
+    return () => {
+      if (id) cancelAnimationFrame(id);
+    };
+  }, [phase, displayMult]);
+
   // Compute SVG flight curve coordinates from current multiplier
   const normX = Math.min(1, Math.log(Math.max(1, displayMult)) / Math.log(12));
   const endX = 24 + normX * 296;
   const endY = 165 - Math.pow(normX, 0.85) * 135;
   const ctrlX = 24 + normX * 160;
   const ctrlY = 165 - Math.pow(normX, 1.4) * 38;
+  const jetAngleDeg = -Math.min(38, 12 + normX * 26);
 
   const isFlying = phase === 'flying' && Boolean(flight);
   const strokeColor =
@@ -222,17 +291,29 @@ export default function AviatorGame({
       )}
     >
       <section className="glass-card space-y-4 rounded-3xl border-emerald-500/20 p-4 sm:p-6">
-        {/* Animated Flight Graph */}
-        <div className="relative overflow-hidden rounded-2xl border border-white/[0.08] bg-gradient-to-br from-[#0A131A] via-[#0B0E14] to-[#0D1A18]">
-          <svg viewBox="0 0 360 190" className="h-52 w-full sm:h-64">
+        {/* Animated Parallax Dusk Sky & Flight Graph */}
+        <div
+          className="relative overflow-hidden rounded-2xl border border-sky-400/20"
+          style={{
+            background:
+              'linear-gradient(180deg, #070F1C 0%, #0E1F33 52%, #1C1A2E 82%, #2B1D24 100%)',
+          }}
+        >
+          <canvas
+            ref={skyCanvasRef}
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 h-full w-full"
+          />
+          <svg viewBox="0 0 360 190" className="relative z-10 h-52 w-full sm:h-64">
             <defs>
               <linearGradient id="flightFill" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor={strokeColor} stopOpacity="0.35" />
+                <stop offset="0%" stopColor={strokeColor} stopOpacity="0.38" />
                 <stop offset="100%" stopColor={strokeColor} stopOpacity="0.02" />
               </linearGradient>
             </defs>
 
-            {/* Grid lines */}
+            {/* Horizon runway glow */}
+            <line x1="0" y1="168" x2="360" y2="168" stroke="rgba(251,191,36,0.28)" strokeWidth="1.5" />
             {[45, 90, 135].map((y) => (
               <line
                 key={y}
@@ -245,7 +326,7 @@ export default function AviatorGame({
               />
             ))}
 
-            {/* Area + Curve */}
+            {/* Area + glowing contrail curve */}
             <path
               d={`M24 165 Q${ctrlX} ${ctrlY} ${endX} ${endY} L${endX} 165 Z`}
               fill="url(#flightFill)"
@@ -258,9 +339,19 @@ export default function AviatorGame({
               strokeLinecap="round"
             />
 
-            {/* Plane dot */}
-            <circle cx={endX} cy={endY} r="7" fill={strokeColor} />
-            <circle cx={endX} cy={endY} r="14" stroke={strokeColor} strokeOpacity="0.35" strokeWidth="2" />
+            {/* Sleek Metallic Jet pitching dynamically upward */}
+            <g transform={`translate(${endX}, ${endY}) rotate(${jetAngleDeg})`}>
+              {isFlying && (
+                <ellipse cx="-16" cy="0" rx="10" ry="3.2" fill="#F97316" opacity="0.8" />
+              )}
+              <path
+                d="M14,0 L-6,-6 L-12,-12 L-10,-3 L-14,0 L-10,3 L-12,12 L-6,6 Z"
+                fill={phase === 'crashed' ? '#FB7185' : '#F1F5F9'}
+                stroke={strokeColor}
+                strokeWidth="1.2"
+              />
+              <ellipse cx="4" cy="0" rx="4" ry="1.8" fill="#38BDF8" />
+            </g>
           </svg>
 
           {/* Big Multiplier Center Readout */}

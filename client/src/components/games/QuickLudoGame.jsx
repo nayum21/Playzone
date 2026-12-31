@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Dices, Loader2, Trophy } from 'lucide-react';
 import { formatMoney, playApi } from '../../api/client';
 import { soundManager } from '../../utils/soundManager';
+import { feedbackWin, HAPTICS, triggerHaptic } from '../../utils/gameMotion';
 import { prependHistory, roundCoins } from '../../utils/optimistic';
 import GameShell, { StakeControl } from './GameShell';
 
@@ -42,6 +43,7 @@ export default function QuickLudoGame({
 
     const prevBalance = balance;
     soundManager.ludo.diceRoll();
+    triggerHaptic(HAPTICS.tap);
     onBalanceChange(roundCoins(balance - amount));
     setRacing(true);
     setLastOutcome(null);
@@ -65,6 +67,7 @@ export default function QuickLudoGame({
           setRacing(false);
           if (res.outcome.winner === 'player') {
             soundManager.ludo.homeWin();
+            feedbackWin(false);
             onNotify(`You won the race! +${formatMoney(res.outcome.payout)}`, 'success');
           } else if (res.outcome.winner === 'tie') {
             soundManager.ui.coin();
@@ -123,7 +126,7 @@ export default function QuickLudoGame({
         </div>
       )}
     >
-      <section className="glass-card space-y-5 rounded-3xl border-emerald-500/20 p-5 sm:p-6">
+      <section className="pz-wood-board space-y-5 rounded-3xl border border-amber-300/25 p-4 sm:p-6">
         {/* Race Tracks */}
         <div className="space-y-4 rounded-2xl border border-white/[0.07] bg-[#0B0E14]/75 p-4">
           {/* Player Track */}

@@ -284,6 +284,208 @@
   mask-image: radial-gradient(ellipse 78% 76% at 50% 48%, #000 52%, transparent 98%);
 }
 
-.dt-pb-safe {
-  padding-bottom: calc(6.5rem + env(safe-area-inset-bottom));
+.dt-pb-safe,
+.pz-pb-safe {
+  padding-bottom: calc(7rem + env(safe-area-inset-bottom));
+}
+
+/* Tactile AAA Material Surfaces (lightweight CSS gradients, zero heavy blurs) */
+.pz-felt-emerald {
+  background-color: #09211A;
+  background-image:
+    radial-gradient(ellipse at 50% 18%, rgba(20, 145, 100, 0.34) 0%, rgba(10, 44, 34, 0.94) 56%, rgba(6, 12, 14, 0.99) 100%),
+    repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.012) 0px, rgba(255, 255, 255, 0.012) 1px, transparent 1px, transparent 4px);
+}
+
+.pz-felt-royal {
+  background-color: #131126;
+  background-image:
+    radial-gradient(ellipse at 50% 16%, rgba(139, 92, 246, 0.24) 0%, rgba(23, 21, 46, 0.94) 58%, rgba(9, 9, 18, 0.99) 100%),
+    repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.012) 0px, rgba(255, 255, 255, 0.012) 1px, transparent 1px, transparent 4px);
+}
+
+.pz-metal-vault {
+  background-color: #10151C;
+  background-image:
+    linear-gradient(160deg, rgba(56, 72, 92, 0.24) 0%, rgba(16, 21, 28, 0.95) 45%, rgba(10, 13, 18, 0.99) 100%),
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.015) 0px, rgba(255, 255, 255, 0.015) 1px, transparent 1px, transparent 5px);
+}
+
+.pz-slate-tray {
+  background-color: #0E1218;
+  background-image:
+    radial-gradient(ellipse at 50% 15%, rgba(148, 163, 184, 0.14) 0%, rgba(15, 20, 28, 0.96) 62%, rgba(8, 11, 16, 0.99) 100%);
+  box-shadow: inset 0 2px 18px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.pz-stadium-turf {
+  background-color: #0A2416;
+  background-image:
+    radial-gradient(ellipse at 50% 0%, rgba(254, 249, 195, 0.2) 0%, rgba(16, 102, 56, 0.55) 45%, rgba(7, 22, 16, 0.96) 86%),
+    repeating-linear-gradient(
+      90deg,
+      rgba(255, 255, 255, 0.03) 0px,
+      rgba(255, 255, 255, 0.03) 26px,
+      transparent 26px,
+      transparent 52px
+    );
+}
+
+.pz-wood-board {
+  background-color: #24160E;
+  background-image:
+    radial-gradient(ellipse at 50% 18%, rgba(217, 150, 74, 0.22) 0%, rgba(44, 26, 16, 0.95) 64%, rgba(20, 12, 8, 0.99) 100%),
+    repeating-linear-gradient(0deg, rgba(255, 200, 140, 0.02) 0px, rgba(255, 200, 140, 0.02) 2px, transparent 2px, transparent 8px);
+}
+
+.pz-arcade-glass {
+  background-color: #111520;
+  background-image:
+    radial-gradient(ellipse at 50% 14%, rgba(56, 189, 248, 0.16) 0%, rgba(18, 22, 34, 0.95) 62%, rgba(9, 12, 18, 0.99) 100%);
+}
+
+/* Tactile 3D vault tile bevel */
+.pz-vault-tile {
+  background-image: linear-gradient(155deg, rgba(255, 255, 255, 0.09) 0%, rgba(255, 255, 255, 0.02) 48%, rgba(0, 0, 0, 0.35) 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), inset 0 -2px 4px rgba(0, 0, 0, 0.5), 0 4px 10px rgba(0, 0, 0, 0.35);
+}
+
+/* Clay/ceramic casino chip disc */
+.pz-chip {
+  box-shadow: inset 0 2px 3px rgba(255, 255, 255, 0.35), inset 0 -2px 4px rgba(0, 0, 0, 0.45), 0 6px 14px rgba(0, 0, 0, 0.45);
+  border-style: dashed;
+}
+
+/* GPU-only 3D & Impact Keyframes */
+@keyframes pz-card-deal {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, -34px, 0) scale(0.84) rotate(-6deg);
+  }
+  70% {
+    opacity: 1;
+    transform: translate3d(0, 2px, 0) scale(1.02) rotate(1deg);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1) rotate(0deg);
+  }
+}
+
+@keyframes pz-coin-flip {
+  0% {
+    transform: perspective(700px) translateY(0) rotateY(0deg) scale(1);
+  }
+  30% {
+    transform: perspective(700px) translateY(-48px) rotateY(540deg) scale(1.18);
+  }
+  65% {
+    transform: perspective(700px) translateY(-22px) rotateY(1080deg) scale(1.08);
+  }
+  84% {
+    transform: perspective(700px) translateY(3px) rotateY(1440deg) scale(0.95);
+  }
+  100% {
+    transform: perspective(700px) translateY(0) rotateY(1440deg) scale(1);
+  }
+}
+
+@keyframes pz-dice-tumble {
+  0% {
+    transform: perspective(600px) translate3d(0, -24px, 0) rotateX(0deg) rotateY(0deg) rotateZ(0deg) scale(0.9);
+  }
+  40% {
+    transform: perspective(600px) translate3d(6px, -6px, 0) rotateX(220deg) rotateY(160deg) rotateZ(-25deg) scale(1.08);
+  }
+  70% {
+    transform: perspective(600px) translate3d(-3px, 2px, 0) rotateX(340deg) rotateY(330deg) rotateZ(8deg) scale(0.96);
+  }
+  100% {
+    transform: perspective(600px) translate3d(0, 0, 0) rotateX(360deg) rotateY(360deg) rotateZ(0deg) scale(1);
+  }
+}
+
+@keyframes pz-tile-pop {
+  0% {
+    transform: perspective(500px) rotateY(88deg) scale(0.86);
+    opacity: 0.4;
+  }
+  65% {
+    transform: perspective(500px) rotateY(-8deg) scale(1.06);
+    opacity: 1;
+  }
+  100% {
+    transform: perspective(500px) rotateY(0deg) scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes pz-ball-strike {
+  0% {
+    transform: translate3d(-55px, -36px, 0) scale(0.42) rotate(0deg);
+    opacity: 0.6;
+  }
+  65% {
+    transform: translate3d(8px, 6px, 0) scale(1.12) rotate(320deg);
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(0, 0, 0) scale(1) rotate(360deg);
+    opacity: 1;
+  }
+}
+
+@keyframes pz-net-ripple {
+  0% {
+    transform: scale(1);
+  }
+  30% {
+    transform: scale(1.04) translateY(-2px);
+  }
+  60% {
+    transform: scale(0.98) translateY(1px);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes pz-anticipation-beat {
+  0% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(0.95);
+  }
+  100% {
+    transform: scale(1.03);
+  }
+}
+
+.pz-card-deal-in {
+  animation: pz-card-deal 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.pz-coin-flip-3d {
+  animation: pz-coin-flip 0.85s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.pz-dice-tumble-3d {
+  animation: pz-dice-tumble 0.48s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.pz-tile-flip-3d {
+  animation: pz-tile-pop 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.pz-ball-strike {
+  animation: pz-ball-strike 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.pz-net-ripple {
+  animation: pz-net-ripple 0.42s ease-out both;
+}
+
+.pz-anticipation {
+  animation: pz-anticipation-beat 0.18s ease-out both;
 }

@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Loader2, Sparkles, Ticket } from 'lucide-react';
 import { formatMoney, playApi } from '../../api/client';
 import { soundManager } from '../../utils/soundManager';
+import { feedbackWin, HAPTICS, triggerHaptic } from '../../utils/gameMotion';
 import { prependHistory, roundCoins } from '../../utils/optimistic';
 import GameShell, { StakeControl } from './GameShell';
 
@@ -39,6 +40,7 @@ export default function ScratchCardsGame({
     setHistory((prev) => prependHistory(prev, activeCard.bet));
     if (activeCard.won) {
       soundManager.cards.winPot();
+      feedbackWin(Number(activeCard.multiplier) >= 5);
       onNotify(
         `Matched 3× ${activeCard.multiplier}×! Won +${formatMoney(activeCard.payout)}!`,
         'success'
@@ -83,6 +85,7 @@ export default function ScratchCardsGame({
     const next = [...scratched, index];
     setScratched(next);
     soundManager.arcade.slash();
+    triggerHaptic([8]);
     if (next.length === 9) {
       finishCard(card);
     }
@@ -113,7 +116,7 @@ export default function ScratchCardsGame({
         </div>
       )}
     >
-      <section className="glass-card space-y-5 rounded-3xl border-emerald-500/20 p-5 sm:p-6">
+      <section className="pz-arcade-glass space-y-5 rounded-3xl border border-teal-300/20 p-4 sm:p-6">
         {/* 3x3 Scratch Foil Grid */}
         <div className="mx-auto max-w-sm rounded-3xl border border-teal-400/30 bg-gradient-to-br from-teal-900/35 via-[#0F1722] to-amber-900/25 p-4">
           <div className="grid grid-cols-3 gap-2.5">
