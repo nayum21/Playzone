@@ -1,74 +1,82 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" width="640" height="360">
   <defs>
-  <radialGradient id="bgGlow" cx="50%" cy="48%" r="65%">
-    <stop offset="0%" stop-color="#FF2E4D" stop-opacity="0.34"/>
-    <stop offset="55%" stop-color="#220A10" stop-opacity="0.9"/>
-    <stop offset="100%" stop-color="#0A0708"/>
-  </radialGradient>
-  <radialGradient id="orangeGlow" cx="50%" cy="50%" r="50%">
-    <stop offset="0%" stop-color="#F97316" stop-opacity="0.65"/>
-    <stop offset="100%" stop-color="#F97316" stop-opacity="0"/>
-  </radialGradient>
-  <radialGradient id="redGlow" cx="50%" cy="50%" r="50%">
-    <stop offset="0%" stop-color="#FF2E4D" stop-opacity="0.75"/>
-    <stop offset="100%" stop-color="#FF2E4D" stop-opacity="0"/>
-  </radialGradient>
-  <linearGradient id="fireGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-    <stop offset="0%" stop-color="#FF2E4D"/>
-    <stop offset="55%" stop-color="#EF4444"/>
-    <stop offset="100%" stop-color="#F97316"/>
-  </linearGradient>
-  <linearGradient id="goldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-    <stop offset="0%" stop-color="#FEF08A"/>
-    <stop offset="45%" stop-color="#F59E0B"/>
-    <stop offset="100%" stop-color="#B45309"/>
-  </linearGradient>
-  <linearGradient id="obsidianGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-    <stop offset="0%" stop-color="#2B1B1F"/>
-    <stop offset="100%" stop-color="#0D080A"/>
-  </linearGradient>
+    
   <filter id="glow" x="-40%" y="-40%" width="180%" height="180%">
-    <feGaussianBlur stdDeviation="6" result="blur"/>
+    <feGaussianBlur stdDeviation="7" result="blur"/>
     <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
   </filter>
   <filter id="softBlur" x="-50%" y="-50%" width="200%" height="200%">
-    <feGaussianBlur stdDeviation="16"/>
+    <feGaussianBlur stdDeviation="18"/>
   </filter>
-  <pattern id="grid" width="36" height="36" patternUnits="userSpaceOnUse">
-    <path d="M 36 0 L 0 0 0 36" fill="none" stroke="#FF2E4D" stroke-opacity="0.08" stroke-width="1"/>
-  </pattern>
-</defs>
-  <rect width="640" height="360" fill="#0A0708"/>
-  <rect width="640" height="360" fill="url(#bgGlow)"/>
+  <linearGradient id="goldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+    <stop offset="0%" stop-color="#FEF9C3"/>
+    <stop offset="45%" stop-color="#FACC15"/>
+    <stop offset="100%" stop-color="#B45309"/>
+  </linearGradient>
+  <linearGradient id="whiteCard" x1="0%" y1="0%" x2="100%" y2="100%">
+    <stop offset="0%" stop-color="#FFFFFF"/>
+    <stop offset="100%" stop-color="#E2E8F0"/>
+  </linearGradient>
+  <linearGradient id="cyanGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+    <stop offset="0%" stop-color="#A5F3FC"/>
+    <stop offset="50%" stop-color="#06B6D4"/>
+    <stop offset="100%" stop-color="#0284C7"/>
+  </linearGradient>
+  <linearGradient id="purpleGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+    <stop offset="0%" stop-color="#F0ABFC"/>
+    <stop offset="50%" stop-color="#C026D3"/>
+    <stop offset="100%" stop-color="#6B21A8"/>
+  </linearGradient>
+  <linearGradient id="emeraldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+    <stop offset="0%" stop-color="#86EFAC"/>
+    <stop offset="50%" stop-color="#10B981"/>
+    <stop offset="100%" stop-color="#047857"/>
+  </linearGradient>
+  <linearGradient id="orangeGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+    <stop offset="0%" stop-color="#FED7AA"/>
+    <stop offset="50%" stop-color="#F97316"/>
+    <stop offset="100%" stop-color="#C2410C"/>
+  </linearGradient>
+
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#452B06"/>
+      <stop offset="100%" stop-color="#1B1103"/>
+    </linearGradient>
+    <radialGradient id="spot" cx="50%" cy="42%" r="58%">
+      <stop offset="0%" stop-color="#FACC15" stop-opacity="0.48"/>
+      <stop offset="100%" stop-color="#1B1103" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="grid" width="34" height="34" patternUnits="userSpaceOnUse">
+      <path d="M 34 0 L 0 0 0 34" fill="none" stroke="#FACC15" stroke-opacity="0.08" stroke-width="1"/>
+    </pattern>
+    
+  </defs>
+  <rect width="640" height="360" fill="url(#bg)"/>
+  <rect width="640" height="360" fill="url(#spot)"/>
   <rect width="640" height="360" fill="url(#grid)"/>
   
-    <circle cx="320" cy="180" r="170" fill="url(#redGlow)" filter="url(#softBlur)"/>
-    <!-- Isometric board base -->
-    <g transform="translate(320 205) scale(1, 0.52) rotate(45)">
-      <rect x="-130" y="-130" width="260" height="260" rx="22" fill="#180F12" stroke="#FF2E4D" stroke-width="6" filter="url(#glow)"/>
-      <rect x="-112" y="-112" width="104" height="104" rx="14" fill="#FF2E4D" opacity="0.82"/>
-      <rect x="8" y="-112" width="104" height="104" rx="14" fill="#10B981" opacity="0.72"/>
-      <rect x="-112" y="8" width="104" height="104" rx="14" fill="#F59E0B" opacity="0.82"/>
-      <rect x="8" y="8" width="104" height="104" rx="14" fill="#3B82F6" opacity="0.72"/>
-      <polygon points="0,-30 30,0 0,30 -30,0" fill="#FFFFFF" opacity="0.9"/>
+    <g transform="translate(320 212) scale(1, 0.54) rotate(45)">
+      <rect x="-136" y="-136" width="272" height="272" rx="24" fill="#FFFBEB" stroke="#FACC15" stroke-width="8" filter="url(#glow)"/>
+      <rect x="-118" y="-118" width="108" height="108" rx="16" fill="#EF4444"/>
+      <rect x="10" y="-118" width="108" height="108" rx="16" fill="#22C55E"/>
+      <rect x="-118" y="10" width="108" height="108" rx="16" fill="#FACC15"/>
+      <rect x="10" y="10" width="108" height="108" rx="16" fill="#3B82F6"/>
+      <polygon points="0,-32 32,0 0,32 -32,0" fill="#FFFFFF"/>
     </g>
-    <!-- Glossy 3D pawns -->
-    <g transform="translate(215 110)">
-      <path d="M24 92 Q24 58 10 42 A14 14 0 1 1 38 42 Q24 58 24 92 Z" fill="url(#fireGrad)" stroke="#FECACA" stroke-width="2" filter="url(#glow)"/>
-      <ellipse cx="24" cy="96" rx="24" ry="8" fill="#B91C1C"/>
+    <g transform="translate(198 112)">
+      <path d="M24 92 Q24 58 10 42 A14 14 0 1 1 38 42 Q24 58 24 92 Z" fill="#EF4444" stroke="#FFFFFF" stroke-width="2.5" filter="url(#glow)"/>
+      <ellipse cx="24" cy="96" rx="24" ry="8" fill="#991B1B"/>
     </g>
-    <g transform="translate(375 96)">
-      <path d="M24 92 Q24 58 10 42 A14 14 0 1 1 38 42 Q24 58 24 92 Z" fill="url(#goldGrad)" stroke="#FEF9C3" stroke-width="2" filter="url(#glow)"/>
-      <ellipse cx="24" cy="96" rx="24" ry="8" fill="#92400E"/>
+    <g transform="translate(392 104)">
+      <path d="M24 92 Q24 58 10 42 A14 14 0 1 1 38 42 Q24 58 24 92 Z" fill="#3B82F6" stroke="#FFFFFF" stroke-width="2.5" filter="url(#glow)"/>
+      <ellipse cx="24" cy="96" rx="24" ry="8" fill="#1D4ED8"/>
     </g>
-    <!-- Tumbling die -->
-    <g transform="translate(295 54) rotate(16)">
-      <rect width="58" height="58" rx="12" fill="#FFF7ED" stroke="#F97316" stroke-width="3" filter="url(#glow)"/>
-      <circle cx="18" cy="18" r="5" fill="#DC2626"/><circle cx="40" cy="40" r="5" fill="#DC2626"/><circle cx="29" cy="29" r="5" fill="#DC2626"/>
+    <g transform="translate(292 46) rotate(14)">
+      <rect width="62" height="62" rx="14" fill="#FFFFFF" stroke="#FACC15" stroke-width="3" filter="url(#glow)"/>
+      <circle cx="18" cy="18" r="5.5" fill="#DC2626"/><circle cx="31" cy="31" r="5.5" fill="#DC2626"/><circle cx="44" cy="44" r="5.5" fill="#DC2626"/>
     </g>
-    <circle cx="145" cy="140" r="4" fill="#FDE047" opacity="0.9" filter="url(#glow)"/>
-<circle cx="495" cy="155" r="4.5" fill="#F97316" opacity="0.9" filter="url(#glow)"/>
-<circle cx="250" cy="70" r="3" fill="#FF2E4D" opacity="0.9" filter="url(#glow)"/>
-<circle cx="420" cy="62" r="3" fill="#FDBA74" opacity="0.9" filter="url(#glow)"/>
+    <circle cx="145" cy="140" r="4" fill="#FDE047" opacity="0.85" filter="url(#glow)"/>
+<circle cx="505" cy="150" r="4" fill="#86EFAC" opacity="0.85" filter="url(#glow)"/>
+<circle cx="420" cy="62" r="3.5" fill="#7DD3FC" opacity="0.85" filter="url(#glow)"/>
   
 </svg>

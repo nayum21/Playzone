@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" width="640" height="360">
+  <defs>
+    
+  <filter id="glow" x="-40%" y="-40%" width="180%" height="180%">
+    <feGaussianBlur stdDeviation="7" result="blur"/>
+    <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+  </filter>
+  <filter id="softBlur" x="-50%" y="-50%" width="200%" height="200%">
+    <feGaussianBlur stdDeviation="18"/>
+  </filter>
+  <linearGradient id="goldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+    <stop offset="0%" stop-color="#FEF9C3"/>
+    <stop offset="45%" stop-color="#FACC15"/>
+    <stop offset="100%" stop-color="#B45309"/>
+  </linearGradient>
+  <linearGradient id="whiteCard" x1="0%" y1="0%" x2="100%" y2="100%">
+    <stop offset="0%" stop-color="#FFFFFF"/>
+    <stop offset="100%" stop-color="#E2E8F0"/>
+  </linearGradient>
+  <linearGradient id="cyanGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+    <stop offset="0%" stop-color="#A5F3FC"/>
+    <stop offset="50%" stop-color="#06B6D4"/>
+    <stop offset="100%" stop-color="#0284C7"/>
+  </linearGradient>
+  <linearGradient id="purpleGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+    <stop offset="0%" stop-color="#F0ABFC"/>
+    <stop offset="50%" stop-color="#C026D3"/>
+    <stop offset="100%" stop-color="#6B21A8"/>
+  </linearGradient>
+  <linearGradient id="emeraldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+    <stop offset="0%" stop-color="#86EFAC"/>
+    <stop offset="50%" stop-color="#10B981"/>
+    <stop offset="100%" stop-color="#047857"/>
+  </linearGradient>
+  <linearGradient id="orangeGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+    <stop offset="0%" stop-color="#FED7AA"/>
+    <stop offset="50%" stop-color="#F97316"/>
+    <stop offset="100%" stop-color="#C2410C"/>
+  </linearGradient>
+
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#052038"/>
+      <stop offset="100%" stop-color="#04121F"/>
+    </linearGradient>
+    <radialGradient id="spot" cx="50%" cy="42%" r="58%">
+      <stop offset="0%" stop-color="#22D3EE" stop-opacity="0.48"/>
+      <stop offset="100%" stop-color="#04121F" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="grid" width="34" height="34" patternUnits="userSpaceOnUse">
+      <path d="M 34 0 L 0 0 0 34" fill="none" stroke="#22D3EE" stroke-opacity="0.12" stroke-width="1"/>
+    </pattern>
+    
+  </defs>
+  <rect width="640" height="360" fill="url(#bg)"/>
+  <rect width="640" height="360" fill="url(#spot)"/>
+  <rect width="640" height="360" fill="url(#grid)"/>
+  
+    <g transform="translate(152 46) rotate(-5) skewX(-6)">
+      <rect x="0" y="0" width="68" height="68" rx="14" fill="#0C2A44" stroke="#1E4E6E" stroke-width="2"/><rect x="82" y="0" width="68" height="68" rx="14" fill="#0B3B4D" stroke="#22D3EE" stroke-width="3" filter="url(#glow)"/>
+            <polygon points="116,12 136,28 116,56 96,28" fill="url(#cyanGrad)" filter="url(#glow)"/>
+            <polygon points="116,12 126,28 116,56 106,28" fill="#E0F2FE" opacity="0.6"/><rect x="164" y="0" width="68" height="68" rx="14" fill="#0C2A44" stroke="#1E4E6E" stroke-width="2"/><rect x="246" y="0" width="68" height="68" rx="14" fill="#0B3B4D" stroke="#22D3EE" stroke-width="3" filter="url(#glow)"/>
+            <polygon points="280,12 300,28 280,56 260,28" fill="url(#cyanGrad)" filter="url(#glow)"/>
+            <polygon points="280,12 290,28 280,56 270,28" fill="#E0F2FE" opacity="0.6"/><rect x="0" y="82" width="68" height="68" rx="14" fill="#0B3B4D" stroke="#22D3EE" stroke-width="3" filter="url(#glow)"/>
+            <polygon points="34,94 54,110 34,138 14,110" fill="url(#cyanGrad)" filter="url(#glow)"/>
+            <polygon points="34,94 44,110 34,138 24,110" fill="#E0F2FE" opacity="0.6"/><rect x="82" y="82" width="68" height="68" rx="14" fill="#0C2A44" stroke="#1E4E6E" stroke-width="2"/><rect x="164" y="82" width="68" height="68" rx="14" fill="#0B3B4D" stroke="#22D3EE" stroke-width="3" filter="url(#glow)"/>
+            <polygon points="198,94 218,110 198,138 178,110" fill="url(#cyanGrad)" filter="url(#glow)"/>
+            <polygon points="198,94 208,110 198,138 188,110" fill="#E0F2FE" opacity="0.6"/><rect x="246" y="82" width="68" height="68" rx="14" fill="#0C2A44" stroke="#1E4E6E" stroke-width="2"/><rect x="0" y="164" width="68" height="68" rx="14" fill="#0B3B4D" stroke="#22D3EE" stroke-width="3" filter="url(#glow)"/>
+            <polygon points="34,176 54,192 34,220 14,192" fill="url(#cyanGrad)" filter="url(#glow)"/>
+            <polygon points="34,176 44,192 34,220 24,192" fill="#E0F2FE" opacity="0.6"/><rect x="82" y="164" width="68" height="68" rx="14" fill="#0C2A44" stroke="#1E4E6E" stroke-width="2"/><rect x="164" y="164" width="68" height="68" rx="14" fill="#0C2A44" stroke="#1E4E6E" stroke-width="2"/><rect x="246" y="164" width="68" height="68" rx="14" fill="#3B0D1D" stroke="#FB7185" stroke-width="3" filter="url(#glow)"/>
+            <circle cx="280" cy="200" r="16" fill="#0F172A" stroke="#FB7185" stroke-width="2.5"/>
+            <line x1="280" y1="180" x2="280" y2="186" stroke="#FDE047" stroke-width="4" stroke-linecap="round"/>
+            <circle cx="280" cy="178" r="5" fill="#FDE047" filter="url(#glow)"/>
+    </g>
+    <circle cx="115" cy="90" r="4" fill="#A5F3FC" opacity="0.85" filter="url(#glow)"/>
+<circle cx="520" cy="105" r="4.5" fill="#22D3EE" opacity="0.85" filter="url(#glow)"/>
+<circle cx="480" cy="260" r="3.5" fill="#FDE047" opacity="0.85" filter="url(#glow)"/>
+<circle cx="160" cy="275" r="3" fill="#67E8F9" opacity="0.85" filter="url(#glow)"/>
+  
+</svg>

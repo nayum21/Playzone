@@ -1,67 +1,75 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" width="640" height="360">
   <defs>
-  <radialGradient id="bgGlow" cx="50%" cy="48%" r="65%">
-    <stop offset="0%" stop-color="#FF2E4D" stop-opacity="0.34"/>
-    <stop offset="55%" stop-color="#220A10" stop-opacity="0.9"/>
-    <stop offset="100%" stop-color="#0A0708"/>
-  </radialGradient>
-  <radialGradient id="orangeGlow" cx="50%" cy="50%" r="50%">
-    <stop offset="0%" stop-color="#F97316" stop-opacity="0.65"/>
-    <stop offset="100%" stop-color="#F97316" stop-opacity="0"/>
-  </radialGradient>
-  <radialGradient id="redGlow" cx="50%" cy="50%" r="50%">
-    <stop offset="0%" stop-color="#FF2E4D" stop-opacity="0.75"/>
-    <stop offset="100%" stop-color="#FF2E4D" stop-opacity="0"/>
-  </radialGradient>
-  <linearGradient id="fireGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-    <stop offset="0%" stop-color="#FF2E4D"/>
-    <stop offset="55%" stop-color="#EF4444"/>
-    <stop offset="100%" stop-color="#F97316"/>
-  </linearGradient>
-  <linearGradient id="goldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-    <stop offset="0%" stop-color="#FEF08A"/>
-    <stop offset="45%" stop-color="#F59E0B"/>
-    <stop offset="100%" stop-color="#B45309"/>
-  </linearGradient>
-  <linearGradient id="obsidianGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-    <stop offset="0%" stop-color="#2B1B1F"/>
-    <stop offset="100%" stop-color="#0D080A"/>
-  </linearGradient>
+    
   <filter id="glow" x="-40%" y="-40%" width="180%" height="180%">
-    <feGaussianBlur stdDeviation="6" result="blur"/>
+    <feGaussianBlur stdDeviation="7" result="blur"/>
     <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
   </filter>
   <filter id="softBlur" x="-50%" y="-50%" width="200%" height="200%">
-    <feGaussianBlur stdDeviation="16"/>
+    <feGaussianBlur stdDeviation="18"/>
   </filter>
-  <pattern id="grid" width="36" height="36" patternUnits="userSpaceOnUse">
-    <path d="M 36 0 L 0 0 0 36" fill="none" stroke="#FF2E4D" stroke-opacity="0.08" stroke-width="1"/>
-  </pattern>
-</defs>
-  <rect width="640" height="360" fill="#0A0708"/>
-  <rect width="640" height="360" fill="url(#bgGlow)"/>
+  <linearGradient id="goldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+    <stop offset="0%" stop-color="#FEF9C3"/>
+    <stop offset="45%" stop-color="#FACC15"/>
+    <stop offset="100%" stop-color="#B45309"/>
+  </linearGradient>
+  <linearGradient id="whiteCard" x1="0%" y1="0%" x2="100%" y2="100%">
+    <stop offset="0%" stop-color="#FFFFFF"/>
+    <stop offset="100%" stop-color="#E2E8F0"/>
+  </linearGradient>
+  <linearGradient id="cyanGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+    <stop offset="0%" stop-color="#A5F3FC"/>
+    <stop offset="50%" stop-color="#06B6D4"/>
+    <stop offset="100%" stop-color="#0284C7"/>
+  </linearGradient>
+  <linearGradient id="purpleGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+    <stop offset="0%" stop-color="#F0ABFC"/>
+    <stop offset="50%" stop-color="#C026D3"/>
+    <stop offset="100%" stop-color="#6B21A8"/>
+  </linearGradient>
+  <linearGradient id="emeraldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+    <stop offset="0%" stop-color="#86EFAC"/>
+    <stop offset="50%" stop-color="#10B981"/>
+    <stop offset="100%" stop-color="#047857"/>
+  </linearGradient>
+  <linearGradient id="orangeGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+    <stop offset="0%" stop-color="#FED7AA"/>
+    <stop offset="50%" stop-color="#F97316"/>
+    <stop offset="100%" stop-color="#C2410C"/>
+  </linearGradient>
+
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#07384F"/>
+      <stop offset="100%" stop-color="#062E18"/>
+    </linearGradient>
+    <radialGradient id="spot" cx="50%" cy="42%" r="58%">
+      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.48"/>
+      <stop offset="100%" stop-color="#062E18" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="grid" width="34" height="34" patternUnits="userSpaceOnUse">
+      <path d="M 34 0 L 0 0 0 34" fill="none" stroke="#38BDF8" stroke-opacity="0.08" stroke-width="1"/>
+    </pattern>
+    
+  </defs>
+  <rect width="640" height="360" fill="url(#bg)"/>
+  <rect width="640" height="360" fill="url(#spot)"/>
   <rect width="640" height="360" fill="url(#grid)"/>
   
-    <!-- Stadium floodlight cones -->
-    <polygon points="80,0 260,360 0,360" fill="#FF2E4D" opacity="0.1"/>
-    <polygon points="560,0 640,360 380,360" fill="#F97316" opacity="0.1"/>
-    <ellipse cx="320" cy="300" rx="340" ry="70" fill="#180D10"/>
-    <!-- Goal frame & perspective net -->
-    <g stroke="#FFFFFF" stroke-opacity="0.26" stroke-width="1.5">
+    <polygon points="85,0 265,360 0,360" fill="#BAE6FD" opacity="0.22"/>
+    <polygon points="555,0 640,360 375,360" fill="#BAE6FD" opacity="0.2"/>
+    <ellipse cx="320" cy="312" rx="370" ry="92" fill="#16A34A"/>
+    <ellipse cx="320" cy="322" rx="340" ry="60" fill="#15803D"/>
+    <g stroke="#FFFFFF" stroke-opacity="0.35" stroke-width="1.5">
       <line x1="125" y1="86" x2="140" y2="232"/><line x1="157" y1="86" x2="170" y2="232"/><line x1="189" y1="86" x2="200" y2="232"/><line x1="221" y1="86" x2="230" y2="232"/><line x1="253" y1="86" x2="260" y2="232"/><line x1="285" y1="86" x2="290" y2="232"/><line x1="317" y1="86" x2="320" y2="232"/><line x1="349" y1="86" x2="350" y2="232"/><line x1="381" y1="86" x2="380" y2="232"/><line x1="413" y1="86" x2="410" y2="232"/><line x1="445" y1="86" x2="440" y2="232"/><line x1="477" y1="86" x2="470" y2="232"/><line x1="509" y1="86" x2="500" y2="232"/>
       <line x1="125" y1="86" x2="515" y2="86"/><line x1="125" y1="115" x2="515" y2="115"/><line x1="125" y1="144" x2="515" y2="144"/><line x1="125" y1="173" x2="515" y2="173"/><line x1="125" y1="202" x2="515" y2="202"/><line x1="125" y1="231" x2="515" y2="231"/>
     </g>
-    <path d="M122 238 L122 82 L518 82 L518 238" fill="none" stroke="#F8FAFC" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" filter="url(#glow)"/>
-    <!-- Fiery ball trail streaking to top corner -->
-    <path d="M140 315 Q290 220 448 118" fill="none" stroke="url(#fireGrad)" stroke-width="26" stroke-linecap="round" opacity="0.55" filter="url(#softBlur)"/>
-    <path d="M140 315 Q290 220 448 118" fill="none" stroke="#FDE047" stroke-width="8" stroke-linecap="round" filter="url(#glow)"/>
-    <!-- Football -->
-    <circle cx="448" cy="118" r="32" fill="#FFFFFF" stroke="#FF2E4D" stroke-width="3" filter="url(#glow)"/>
-    <polygon points="448,100 462,110 456,126 440,126 434,110" fill="#0A0708"/>
-    <path d="M448,100 L448,86 M462,110 L476,105 M456,126 L466,141 M440,126 L430,141 M434,110 L420,105" stroke="#0A0708" stroke-width="3"/>
-    <circle cx="420" cy="150" r="4" fill="#FDE047" opacity="0.9" filter="url(#glow)"/>
-<circle cx="360" cy="185" r="4" fill="#F97316" opacity="0.9" filter="url(#glow)"/>
-<circle cx="275" cy="235" r="3.5" fill="#FF2E4D" opacity="0.9" filter="url(#glow)"/>
-<circle cx="485" cy="95" r="3" fill="#FDBA74" opacity="0.9" filter="url(#glow)"/>
+    <path d="M122 238 L122 82 L518 82 L518 238" fill="none" stroke="#FFFFFF" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" filter="url(#glow)"/>
+    <path d="M140 315 Q290 220 448 118" fill="none" stroke="#38BDF8" stroke-width="24" stroke-linecap="round" opacity="0.55" filter="url(#softBlur)"/>
+    <path d="M140 315 Q290 220 448 118" fill="none" stroke="#FFFFFF" stroke-width="6" stroke-linecap="round" filter="url(#glow)"/>
+    <circle cx="448" cy="118" r="32" fill="#FFFFFF" stroke="#0F172A" stroke-width="2.5" filter="url(#glow)"/>
+    <polygon points="448,100 462,110 456,126 440,126 434,110" fill="#0F172A"/>
+    <circle cx="420" cy="150" r="4" fill="#E0F2FE" opacity="0.85" filter="url(#glow)"/>
+<circle cx="360" cy="185" r="3.5" fill="#7DD3FC" opacity="0.85" filter="url(#glow)"/>
+<circle cx="485" cy="95" r="3.5" fill="#FFFFFF" opacity="0.85" filter="url(#glow)"/>
   
 </svg>

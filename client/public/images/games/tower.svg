@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" width="640" height="360">
+  <defs>
+    
+  <filter id="glow" x="-40%" y="-40%" width="180%" height="180%">
+    <feGaussianBlur stdDeviation="7" result="blur"/>
+    <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+  </filter>
+  <filter id="softBlur" x="-50%" y="-50%" width="200%" height="200%">
+    <feGaussianBlur stdDeviation="18"/>
+  </filter>
+  <linearGradient id="goldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+    <stop offset="0%" stop-color="#FEF9C3"/>
+    <stop offset="45%" stop-color="#FACC15"/>
+    <stop offset="100%" stop-color="#B45309"/>
+  </linearGradient>
+  <linearGradient id="whiteCard" x1="0%" y1="0%" x2="100%" y2="100%">
+    <stop offset="0%" stop-color="#FFFFFF"/>
+    <stop offset="100%" stop-color="#E2E8F0"/>
+  </linearGradient>
+  <linearGradient id="cyanGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+    <stop offset="0%" stop-color="#A5F3FC"/>
+    <stop offset="50%" stop-color="#06B6D4"/>
+    <stop offset="100%" stop-color="#0284C7"/>
+  </linearGradient>
+  <linearGradient id="purpleGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+    <stop offset="0%" stop-color="#F0ABFC"/>
+    <stop offset="50%" stop-color="#C026D3"/>
+    <stop offset="100%" stop-color="#6B21A8"/>
+  </linearGradient>
+  <linearGradient id="emeraldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+    <stop offset="0%" stop-color="#86EFAC"/>
+    <stop offset="50%" stop-color="#10B981"/>
+    <stop offset="100%" stop-color="#047857"/>
+  </linearGradient>
+  <linearGradient id="orangeGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+    <stop offset="0%" stop-color="#FED7AA"/>
+    <stop offset="50%" stop-color="#F97316"/>
+    <stop offset="100%" stop-color="#C2410C"/>
+  </linearGradient>
+
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#062922"/>
+      <stop offset="100%" stop-color="#03120F"/>
+    </linearGradient>
+    <radialGradient id="spot" cx="50%" cy="42%" r="58%">
+      <stop offset="0%" stop-color="#10B981" stop-opacity="0.48"/>
+      <stop offset="100%" stop-color="#03120F" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="grid" width="34" height="34" patternUnits="userSpaceOnUse">
+      <path d="M 34 0 L 0 0 0 34" fill="none" stroke="#10B981" stroke-opacity="0.12" stroke-width="1"/>
+    </pattern>
+    
+  </defs>
+  <rect width="640" height="360" fill="url(#bg)"/>
+  <rect width="640" height="360" fill="url(#spot)"/>
+  <rect width="640" height="360" fill="url(#grid)"/>
+  
+    <rect x="165" y="266" width="310" height="32" rx="10" fill="#0B3A30" stroke="#34D399" stroke-width="2" filter=""/>
+        <rect x="183" y="272" width="274" height="8" rx="4" fill="#6EE7B7" opacity="0.5"/><rect x="183" y="218" width="274" height="32" rx="10" fill="#065F46" stroke="#FBBF24" stroke-width="3" filter="url(#glow)"/>
+        <rect x="201" y="224" width="238" height="8" rx="4" fill="#FDE047" opacity="0.5"/><rect x="201" y="170" width="238" height="32" rx="10" fill="#0B3A30" stroke="#34D399" stroke-width="2" filter=""/>
+        <rect x="219" y="176" width="202" height="8" rx="4" fill="#6EE7B7" opacity="0.5"/><rect x="219" y="122" width="202" height="32" rx="10" fill="#065F46" stroke="#FBBF24" stroke-width="3" filter="url(#glow)"/>
+        <rect x="237" y="128" width="166" height="8" rx="4" fill="#FDE047" opacity="0.5"/><rect x="237" y="74" width="166" height="32" rx="10" fill="#065F46" stroke="#FBBF24" stroke-width="3" filter="url(#glow)"/>
+        <rect x="255" y="80" width="130" height="8" rx="4" fill="#FDE047" opacity="0.5"/>
+    <polygon points="320,28 340,62 300,62" fill="url(#goldGrad)" filter="url(#glow)"/>
+    <circle cx="170" cy="130" r="3.5" fill="#FDE047" opacity="0.85" filter="url(#glow)"/>
+<circle cx="475" cy="145" r="4" fill="#34D399" opacity="0.85" filter="url(#glow)"/>
+<circle cx="220" cy="75" r="3" fill="#6EE7B7" opacity="0.85" filter="url(#glow)"/>
+<circle cx="430" cy="85" r="3.5" fill="#FBBF24" opacity="0.85" filter="url(#glow)"/>
+  
+</svg>
