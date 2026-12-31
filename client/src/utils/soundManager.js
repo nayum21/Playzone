@@ -610,6 +610,34 @@ export const soundManager = {
         },
       });
     },
+    dtClash() {
+      if (!soundEnabled || !hasUserGesture) return;
+      const ctx = getContext();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      const dest = getDestination(ctx);
+      // Crisp metallic clash + low impact thud on Dragon vs Tiger deal
+      synthTone(ctx, now, dest, { type: 'triangle', freq: 145, endFreq: 48, duration: 0.2, gain: 0.14 });
+      synthNoise(ctx, now, dest, { duration: 0.14, freq: 2400, gain: 0.08 });
+    },
+    dtRoar(side = 'dragon') {
+      if (!soundEnabled || !hasUserGesture) return;
+      const ctx = getContext();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      const dest = getDestination(ctx);
+      if (side === 'dragon') {
+        synthTone(ctx, now, dest, { type: 'sawtooth', freq: 165, endFreq: 72, duration: 0.34, gain: 0.07 });
+        synthNoise(ctx, now, dest, { duration: 0.28, freq: 950, gain: 0.075 });
+      } else if (side === 'tiger') {
+        synthTone(ctx, now, dest, { type: 'sawtooth', freq: 132, endFreq: 60, duration: 0.32, gain: 0.08 });
+        synthNoise(ctx, now + 0.02, dest, { duration: 0.26, freq: 620, gain: 0.08 });
+      } else {
+        // Golden tie clash shimmer
+        synthTone(ctx, now, dest, { type: 'triangle', freq: 523, endFreq: 784, duration: 0.22, gain: 0.075 });
+        synthTone(ctx, now + 0.05, dest, { type: 'triangle', freq: 659, endFreq: 1047, duration: 0.26, gain: 0.07 });
+      }
+    },
   },
 
   // 5. Mines & Gems Pack

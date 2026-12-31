@@ -148,3 +148,142 @@
     transform: scale(1.08);
   }
 }
+
+/* Dragon Tiger Arena — lightweight 60fps GPU-only keyframes (transform & opacity) */
+@keyframes dt-breathe-left {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(2px, -4px, 0) scale(1.03);
+  }
+}
+
+@keyframes dt-breathe-right {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(-2px, -4px, 0) scale(1.03);
+  }
+}
+
+@keyframes dt-lunge-left {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  45% {
+    transform: translate3d(18px, -3px, 0) scale(1.07);
+  }
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes dt-lunge-right {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  45% {
+    transform: translate3d(-18px, -3px, 0) scale(1.07);
+  }
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes dt-flash-gold {
+  0% {
+    opacity: 0;
+    transform: scale(0.7);
+  }
+  35% {
+    opacity: 0.95;
+    transform: scale(1.25);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.55);
+  }
+}
+
+.dt-idle-left {
+  animation: dt-breathe-left 4.2s ease-in-out infinite;
+}
+
+.dt-idle-right {
+  animation: dt-breathe-right 4.6s ease-in-out infinite;
+}
+
+.dt-clash-left {
+  animation: dt-lunge-left 0.48s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.dt-clash-right {
+  animation: dt-lunge-right 0.48s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.dt-tie-flash {
+  animation: dt-flash-gold 0.65s ease-out both;
+}
+
+.dt-card-perspective {
+  perspective: 900px;
+}
+
+.dt-card-inner {
+  position: relative;
+  transform-style: preserve-3d;
+  transition: transform 0.52s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.dt-card-inner.is-flipped {
+  transform: rotateY(180deg);
+}
+
+.dt-card-face {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.dt-card-front {
+  transform: rotateY(180deg);
+}
+
+.dt-card-back-pattern {
+  background-color: #3B0B14;
+  background-image:
+    repeating-linear-gradient(
+      45deg,
+      rgba(217, 164, 65, 0.16) 0px,
+      rgba(217, 164, 65, 0.16) 2px,
+      transparent 2px,
+      transparent 9px
+    ),
+    repeating-linear-gradient(
+      -45deg,
+      rgba(217, 164, 65, 0.16) 0px,
+      rgba(217, 164, 65, 0.16) 2px,
+      transparent 2px,
+      transparent 9px
+    ),
+    radial-gradient(circle at 50% 50%, #7F1D1D 0%, #3B0B14 70%, #1F050A 100%);
+}
+
+.dt-felt-surface {
+  background-image:
+    radial-gradient(ellipse at 50% 35%, rgba(16, 125, 86, 0.36) 0%, rgba(10, 42, 33, 0.92) 55%, rgba(7, 12, 14, 0.98) 100%);
+}
+
+.dt-char-mask {
+  -webkit-mask-image: radial-gradient(ellipse 78% 76% at 50% 48%, #000 52%, transparent 98%);
+  mask-image: radial-gradient(ellipse 78% 76% at 50% 48%, #000 52%, transparent 98%);
+}
+
+.dt-pb-safe {
+  padding-bottom: calc(6.5rem + env(safe-area-inset-bottom));
+}
