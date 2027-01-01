@@ -55,7 +55,9 @@ if (IS_PROD) {
 // Supports exact domains and wildcard subdomains like https://*.vercel.app
 const DEFAULT_ALLOWED_ORIGINS = [
   'https://playzone-xi-nine.vercel.app',
+  'https://admin-panel-omega-cyan-89.vercel.app',
   'http://localhost:5173',
+  'http://localhost:5174',
 ];
 const ENV_ALLOWED_ORIGINS = [
   process.env.FRONTEND_URL,
