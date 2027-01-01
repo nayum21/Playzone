@@ -94,9 +94,9 @@ export function IosInstallModal({ open, isIos, onClose }) {
               className="h-10 w-10 rounded-xl border border-[#FF2E4D]/40 shadow-crimson-sm"
             />
             <div>
-              <h3 className="text-base font-extrabold text-[#F8FAFC]">Install PlayZone App</h3>
+              <h3 className="text-base font-extrabold text-[#F8FAFC]">Add to Home Screen</h3>
               <p className="text-[11px] text-[#94A3B8]">
-                {isIos ? 'iPhone / iPad Safari Guide' : 'Add PlayZone to Home Screen'}
+                {isIos ? 'iPhone / iPad Safari Guide' : 'Quick Browser Shortcut'}
               </p>
             </div>
           </div>
@@ -163,7 +163,8 @@ export function IosInstallModal({ open, isIos, onClose }) {
 
 export default function InstallAppBanner({ pwa, apkConfig = null }) {
   const [dismissed, setDismissed] = useState(false);
-  const showApk = Boolean(apkConfig?.apk_download_enabled && apkConfig?.apk_download_url);
+  const apkUrl = String(apkConfig?.apk_download_url || '').trim();
+  const showApk = Boolean(apkConfig?.apk_download_enabled && apkUrl);
   if ((!pwa || !pwa.canInstall) && !showApk) return null;
   if (dismissed) return null;
 
@@ -180,37 +181,43 @@ export default function InstallAppBanner({ pwa, apkConfig = null }) {
             <div className="flex items-center gap-1.5">
               <Smartphone className="h-3.5 w-3.5 shrink-0 text-[#E11D48]" />
               <h3 className="truncate text-sm font-extrabold text-[#F1F5F9]">
-                Install PlayZone App
+                Get PlayZone App
               </h3>
             </div>
             <p className="mt-0.5 text-[11px] text-[#94A3B8]">
-              Fast full-screen launch • Android, iOS &amp; Desktop
-              {showApk && apkConfig?.app_version ? ` • ${apkConfig.app_version}` : ''}
+              {showApk
+                ? `Direct Android .APK${apkConfig?.app_version ? ` • ${apkConfig.app_version}` : ''} or quick browser install`
+                : 'Quick full-screen install • Android, iOS & Desktop'}
             </p>
           </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {pwa?.canInstall && (
-            <button
-              type="button"
-              onClick={pwa.triggerInstall}
-              className="btn-crimson inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-extrabold"
-            >
-              <Download className="h-3.5 w-3.5" />
-              Install App
-            </button>
-          )}
           {showApk && (
             <a
-              href={apkConfig.apk_download_url}
+              href={apkUrl}
+              download="PlayZone.apk"
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-400/40 bg-emerald-500/15 px-3.5 py-2 text-xs font-extrabold text-emerald-300 transition hover:bg-emerald-500/25"
+              className="btn-crimson inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-extrabold"
             >
               <Download className="h-3.5 w-3.5" />
               Download APK
             </a>
+          )}
+          {pwa?.canInstall && (
+            <button
+              type="button"
+              onClick={pwa.triggerInstall}
+              className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-extrabold transition ${
+                showApk
+                  ? 'border border-white/15 bg-white/[0.06] text-[#F1F5F9] hover:bg-white/[0.12]'
+                  : 'btn-crimson'
+              }`}
+            >
+              <PlusSquare className="h-3.5 w-3.5" />
+              Add to Home Screen
+            </button>
           )}
           <button
             type="button"

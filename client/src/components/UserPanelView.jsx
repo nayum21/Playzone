@@ -398,7 +398,8 @@ export default function UserPanelView({
       {/* ── 1. PROFILE SECTION ─────────────────────────────────────────── */}
       {section === 'profile' && (
         <div className="space-y-4">
-          {(pwa?.canInstall || (apkConfig?.apk_download_enabled && apkConfig?.apk_download_url)) && (
+          {(pwa?.canInstall ||
+            (apkConfig?.apk_download_enabled && String(apkConfig?.apk_download_url || '').trim())) && (
             <section className="glass-card flex flex-wrap items-center justify-between gap-3 rounded-2xl border-white/10 p-4">
               <div className="flex items-center gap-3">
                 <img
@@ -409,32 +410,40 @@ export default function UserPanelView({
                 <div>
                   <div className="text-sm font-extrabold text-white">PlayZone Mobile App</div>
                   <div className="text-[11px] text-slate-400">
-                    Install full-screen on your phone
-                    {apkConfig?.app_version ? ` • ${apkConfig.app_version}` : ''}
+                    {apkConfig?.apk_download_enabled && String(apkConfig?.apk_download_url || '').trim()
+                      ? `Direct Android .APK${apkConfig?.app_version ? ` • ${apkConfig.app_version}` : ''} or Add to Home Screen`
+                      : 'Add full-screen shortcut on your phone'}
                   </div>
                 </div>
               </div>
               <div className="flex flex-wrap items-center gap-2">
+                {apkConfig?.apk_download_enabled &&
+                  String(apkConfig?.apk_download_url || '').trim() && (
+                    <a
+                      href={String(apkConfig.apk_download_url).trim()}
+                      download="PlayZone.apk"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="btn-crimson inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-extrabold"
+                    >
+                      <Download className="h-3.5 w-3.5" />
+                      Download APK
+                    </a>
+                  )}
                 {pwa?.canInstall && (
                   <button
                     type="button"
                     onClick={pwa.triggerInstall}
-                    className="btn-crimson inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-extrabold"
+                    className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-extrabold transition ${
+                      apkConfig?.apk_download_enabled &&
+                      String(apkConfig?.apk_download_url || '').trim()
+                        ? 'border border-white/15 bg-white/[0.06] text-white hover:bg-white/[0.12]'
+                        : 'btn-crimson'
+                    }`}
                   >
                     <Download className="h-3.5 w-3.5" />
-                    Install App
+                    Add to Home Screen
                   </button>
-                )}
-                {apkConfig?.apk_download_enabled && apkConfig?.apk_download_url && (
-                  <a
-                    href={apkConfig.apk_download_url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-400/40 bg-emerald-500/15 px-3.5 py-2 text-xs font-extrabold text-emerald-300 transition hover:bg-emerald-500/25"
-                  >
-                    <Download className="h-3.5 w-3.5" />
-                    Download APK
-                  </a>
                 )}
               </div>
             </section>
