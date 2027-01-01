@@ -21,7 +21,6 @@ import LobbyView from './components/LobbyView';
 import ColourPredictionView from './components/ColourPredictionView';
 import WalletView from './components/WalletView';
 import UserPanelView from './components/UserPanelView';
-import AdminPanelView from './components/admin/AdminPanelView';
 import LoginScreen from './components/auth/LoginScreen';
 import RegisterScreen from './components/auth/RegisterScreen';
 import ComingSoonGameView from './components/games/ComingSoonGameView';
@@ -85,9 +84,6 @@ export default function App() {
     apk_download_url: '',
     app_version: 'v1.0.0',
   });
-  const [routePath, setRoutePath] = useState(() =>
-    typeof window !== 'undefined' ? window.location.pathname : '/'
-  );
 
   // Wake up Render backend & hydrate live APK download config from PostgreSQL
   useEffect(() => {
@@ -146,20 +142,6 @@ export default function App() {
       setColorGame(colorGameRef.current);
     }
   }, [activeTab, activeGameId]);
-
-  const navigate = useCallback((path) => {
-    if (typeof window !== 'undefined' && window.location.pathname !== path) {
-      window.history.pushState({}, '', path);
-    }
-    setRoutePath(path);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  }, []);
-
-  useEffect(() => {
-    const onPop = () => setRoutePath(window.location.pathname);
-    window.addEventListener('popstate', onPop);
-    return () => window.removeEventListener('popstate', onPop);
-  }, []);
 
   useEffect(() => {
     soundRef.current = soundEnabled;
@@ -521,59 +503,6 @@ export default function App() {
     );
   }
 
-  // Role-protected /admin route
-  if (routePath === '/admin') {
-    if (user?.role !== 'admin') {
-      return (
-        <div className="flex min-h-screen flex-col items-center justify-center bg-[#0B0E14] px-4 text-center text-white">
-          <div className="glass-card max-w-md rounded-3xl border-rose-500/30 p-7">
-            <div className="text-4xl font-extrabold text-rose-400">403</div>
-            <h1 className="mt-2 text-lg font-extrabold">Admin Access Required</h1>
-            <p className="mt-1.5 text-xs text-slate-400">
-              Your account does not have administrator privileges for PlayZone.
-            </p>
-            <button
-              type="button"
-              onClick={() => navigate('/')}
-              className="mt-5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-400 px-5 py-2.5 text-xs font-extrabold text-[#06120D]"
-            >
-              Back to Lobby
-            </button>
-          </div>
-        </div>
-      );
-    }
-    return (
-      <>
-        {toast && (
-          <div className="pointer-events-none fixed inset-x-0 top-4 z-[60] flex justify-center px-4">
-            <div
-              className={`animate-fade-in-up inline-flex max-w-md items-center gap-2 rounded-2xl border px-4 py-2.5 text-xs font-bold shadow-2xl ${
-                toast.variant === 'error'
-                  ? 'border-rose-400/40 bg-rose-950/90 text-rose-200'
-                  : 'border-emerald-400/40 bg-[#072017]/90 text-emerald-200'
-              }`}
-            >
-              {toast.variant === 'error' ? (
-                <AlertTriangle className="h-4 w-4 shrink-0" />
-              ) : (
-                <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />
-              )}
-              <span>{toast.message}</span>
-            </div>
-          </div>
-        )}
-        <AdminPanelView
-          socketRef={socketRef}
-          currentUserId={user?.id}
-          onBalanceSync={setLiveBalance}
-          onExitAdmin={() => navigate('/')}
-          onNotify={showToast}
-        />
-      </>
-    );
-  }
-
   const canUseDemoTopup = Boolean(features?.demoTopupEnabled && user?.role === 'admin');
   const isPlayingGame = activeTab === 'games' && Boolean(activeGameId);
 
@@ -584,7 +513,6 @@ export default function App() {
         balance={balance}
         balanceBump={balanceBump}
         username={user?.username}
-        isAdmin={user?.role === 'admin'}
         isConnected={isConnected}
         pwa={pwa}
         soundEnabled={soundEnabled}
@@ -592,7 +520,6 @@ export default function App() {
         onLogoClick={() => handleNavChange('home')}
         onWalletClick={() => handleNavChange('wallet')}
         onProfileClick={() => handleNavChange('profile')}
-        onAdminClick={() => navigate('/admin')}
         showDemoTopup={canUseDemoTopup}
         addingFunds={addingFunds}
         onDemoTopup={() => handleDemoTopup(1000)}
@@ -668,7 +595,6 @@ export default function App() {
             onBalanceSync={setLiveBalance}
             onUserUpdated={updateUser}
             onNotify={showToast}
-            onAdminClick={() => navigate('/admin')}
             pwa={pwa}
             apkConfig={apkConfig}
             onLogout={() => {

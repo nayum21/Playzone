@@ -492,7 +492,7 @@ export default function AdminPanelView({
             className="flex w-full items-center justify-center gap-2 rounded-xl border border-white/10 bg-[#161B24] py-2.5 text-xs font-bold text-slate-200 transition hover:border-white/25 hover:text-white"
           >
             <ArrowLeft className="h-4 w-4" />
-            Back to Player App
+            Sign Out
           </button>
         </div>
       </aside>

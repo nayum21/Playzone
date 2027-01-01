@@ -57,7 +57,11 @@ const DEFAULT_ALLOWED_ORIGINS = [
   'https://playzone-xi-nine.vercel.app',
   'http://localhost:5173',
 ];
-const ENV_ALLOWED_ORIGINS = [process.env.FRONTEND_URL, process.env.CLIENT_ORIGIN]
+const ENV_ALLOWED_ORIGINS = [
+  process.env.FRONTEND_URL,
+  process.env.ADMIN_FRONTEND_URL,
+  process.env.CLIENT_ORIGIN,
+]
   .filter(Boolean)
   .flatMap((value) => String(value).split(','))
   .map((origin) => origin.trim().replace(/^['"]|['"]$/g, '').replace(/\/$/, ''))

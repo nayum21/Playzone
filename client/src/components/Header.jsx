@@ -1,5 +1,5 @@
 import React, { memo } from 'react';
-import { Wallet, Plus, User, Shield, Volume2, VolumeX, Zap } from 'lucide-react';
+import { Wallet, Plus, User, Volume2, VolumeX, Zap } from 'lucide-react';
 import AnimatedBalance from './AnimatedBalance';
 import { soundManager } from '../utils/soundManager';
 
@@ -9,8 +9,6 @@ function Header({
   onLogoClick,
   onWalletClick,
   onProfileClick,
-  onAdminClick,
-  isAdmin = false,
   isConnected,
   username,
   soundEnabled = true,
@@ -76,18 +74,6 @@ function Header({
           >
             {soundEnabled ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
           </button>
-
-          {isAdmin && (
-            <button
-              type="button"
-              onClick={onAdminClick}
-              className="hidden h-8 shrink-0 items-center gap-1 rounded-full border border-[#E11D48]/30 bg-[#E11D48]/10 px-2.5 text-[11px] font-semibold text-[#F43F5E] transition-colors duration-150 ease-out hover:bg-[#E11D48]/20 active:scale-95 sm:inline-flex"
-              title="Admin Panel"
-            >
-              <Shield className="h-3.5 w-3.5" />
-              <span>Admin</span>
-            </button>
-          )}
 
           <button
             type="button"

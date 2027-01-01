@@ -4,7 +4,6 @@ import {
   Wallet,
   History,
   Share2,
-  Shield,
   ShieldCheck,
   Edit3,
   Check,
@@ -74,7 +73,6 @@ export default function UserPanelView({
   onBalanceSync,
   onUserUpdated,
   onNotify,
-  onAdminClick,
   pwa = null,
   apkConfig = null,
   onLogout,
@@ -361,17 +359,6 @@ export default function UserPanelView({
                 {formatMoney(balance)}
               </div>
             </div>
-            {user?.role === 'admin' && onAdminClick && (
-              <button
-                type="button"
-                onClick={onAdminClick}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-[#E11D48]/40 bg-[#E11D48]/15 px-3.5 py-3 text-xs font-bold text-[#FDA4AF] transition hover:bg-[#E11D48]/25 active:scale-95"
-                title="Open Admin Panel"
-              >
-                <Shield className="h-4 w-4 text-[#F43F5E]" />
-                <span>Admin Panel</span>
-              </button>
-            )}
             <button
               type="button"
               onClick={onLogout}
