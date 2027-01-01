@@ -10,6 +10,11 @@ const {
   bulkUpdateGameSettings,
 } = require('../services/gameSettings');
 const { getAllAppSettings, setAppSetting } = require('../services/appSettingsService');
+const {
+  getAllGameConfigs,
+  updateGameConfig,
+  bulkUpdateGameConfigs,
+} = require('../services/gameRegistryService');
 const { formatPaymentSettings, getPaymentSettings, isSafeImageSource } = require('../services/paymentService');
 const {
   getReferralSettings,
@@ -1066,6 +1071,118 @@ router.get('/audit-logs', async (req, res, next) => {
     const engine = req.app.get('liveRoundEngine');
     const logs = engine ? await engine.getRecentAuditLogs(req.query.limit || 50) : [];
     return res.json({ logs });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+// ---------------------------------------------------------------------------
+// Central 24-Game Registry Control (`game_configs` table — single source of truth)
+// ---------------------------------------------------------------------------
+router.get('/game-configs', async (req, res, next) => {
+  try {
+    const statsRes = await query(
+      `SELECT game_type,
+              COUNT(*)::int AS total_bets,
+              COUNT(*) FILTER (WHERE status = 'won')::int AS total_wins,
+              COALESCE(SUM(stake), 0)::numeric(14,2) AS total_volume,
+              COALESCE(SUM(payout), 0)::numeric(14,2) AS total_payouts
+         FROM bets
+        GROUP BY game_type`
+    );
+    const statsMap = new Map(statsRes.rows.map((r) => [r.game_type, r]));
+    const liveEngine = req.app.get('liveRoundEngine');
+    const colourEngine = req.app.get('colorGameEngine');
+    const liveMap = new Map(
+      (liveEngine ? liveEngine.getAllAdminSnapshots() : []).map((t) => [t.gameKey, t])
+    );
+
+    const games = getAllGameConfigs().map((cfg) => {
+      const s = statsMap.get(cfg.game_id) || {};
+      const totalBets = Number(s.total_bets || 0);
+      const totalWins = Number(s.total_wins || 0);
+      const totalVolume = roundMoney(s.total_volume || 0);
+      const totalPayouts = roundMoney(s.total_payouts || 0);
+      return {
+        ...cfg,
+        stats: {
+          totalBets,
+          totalWins,
+          actualWinRate: totalBets > 0 ? Math.round((totalWins / totalBets) * 1000) / 10 : 0,
+          totalVolume,
+          totalPayouts,
+          netProfitLoss: roundMoney(totalVolume - totalPayouts),
+          actualRtp: totalVolume > 0 ? Math.round((totalPayouts / totalVolume) * 1000) / 10 : 0,
+        },
+        liveTable: liveMap.get(cfg.game_id) || null,
+      };
+    });
+
+    const colourSnap = colourEngine ? await colourEngine.getAdminSnapshot() : null;
+    const auditLogs = liveEngine ? await liveEngine.getRecentAuditLogs(30) : [];
+    return res.json({ games, colourSnap, auditLogs });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+router.put('/game-configs/bulk', async (req, res, next) => {
+  try {
+    const items = Array.isArray(req.body?.games) ? req.body.games : [];
+    const saved = await bulkUpdateGameConfigs(items, req.user.id);
+    const liveEngine = req.app.get('liveRoundEngine');
+    const colourEngine = req.app.get('colorGameEngine');
+    for (const s of saved) {
+      if (liveEngine && liveEngine.GAME_KEYS.includes(s.game_id)) {
+        await liveEngine.updateConfig(
+          s.game_id,
+          { mode: s.result_mode, targetRtp: s.target_rtp, paused: s.status !== 'LIVE' },
+          req.user.id
+        ).catch(() => {});
+      }
+      if (s.game_id === 'colour_prediction' && colourEngine) {
+        await colourEngine.updateSettings({
+          paused: s.status !== 'LIVE',
+          adminId: req.user.id,
+        }).catch(() => {});
+      }
+    }
+    return res.json({ success: true, count: saved.length, games: saved });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+router.patch('/game-configs/:gameId', async (req, res, next) => {
+  try {
+    const gameId = req.params.gameId;
+    const saved = await updateGameConfig(gameId, req.body || {}, req.user.id);
+    const liveEngine = req.app.get('liveRoundEngine');
+    const colourEngine = req.app.get('colorGameEngine');
+
+    let liveTable = null;
+    if (liveEngine && liveEngine.GAME_KEYS.includes(gameId)) {
+      const timerPatch = {
+        mode: saved.result_mode,
+        targetRtp: saved.target_rtp,
+        paused: saved.status !== 'LIVE',
+      };
+      if (req.body?.timerEnabled !== undefined) timerPatch.timerEnabled = Boolean(req.body.timerEnabled);
+      if (req.body?.bettingDuration !== undefined) timerPatch.bettingDuration = Number(req.body.bettingDuration);
+      if (req.body?.lockDuration !== undefined) timerPatch.lockDuration = Number(req.body.lockDuration);
+      if (req.body?.resultDuration !== undefined) timerPatch.resultDuration = Number(req.body.resultDuration);
+      liveTable = await liveEngine.updateConfig(gameId, timerPatch, req.user.id);
+    }
+
+    if (gameId === 'colour_prediction' && colourEngine) {
+      const colPatch = { paused: saved.status !== 'LIVE' };
+      if (req.body?.bettingDuration !== undefined) {
+        colPatch.roundDuration = Number(req.body.bettingDuration);
+      }
+      await colourEngine.updateSettings({ ...colPatch, adminId: req.user.id });
+    }
+
+    return res.json({ success: true, game: saved, liveTable });
   } catch (err) {
     return next(err);
   }

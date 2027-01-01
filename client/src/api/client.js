@@ -169,6 +169,12 @@ export const adminApi = {
     api.post(`/admin/live-tables/${encodeURIComponent(gameKey)}/next-round`).then((r) => r.data),
   getAuditLogs: (limit = 50) =>
     api.get('/admin/audit-logs', { params: { limit } }).then((r) => r.data),
+  // Central 24-Game Registry Control (`game_configs` table)
+  getGameConfigs: () => api.get('/admin/game-configs').then((r) => r.data),
+  updateGameConfig: (gameId, payload) =>
+    api.patch(`/admin/game-configs/${encodeURIComponent(gameId)}`, payload).then((r) => r.data),
+  bulkSaveGameConfigs: (games) =>
+    api.put('/admin/game-configs/bulk', { games }).then((r) => r.data),
 };
 
 // Live Synchronized Table Games API helpers

@@ -273,3 +273,26 @@ CREATE TABLE IF NOT EXISTS admin_audit_logs (
 
 CREATE INDEX IF NOT EXISTS idx_admin_audit_logs_created
   ON admin_audit_logs (created_at DESC);
+
+-- ---------------------------------------------------------------------------
+-- 14. game_configs (Central 24-game persistent registry — single source of truth)
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS game_configs (
+  game_id           VARCHAR(40)   PRIMARY KEY,
+  title             VARCHAR(80)   NOT NULL,
+  category          VARCHAR(30)   NOT NULL,
+  status            VARCHAR(20)   NOT NULL DEFAULT 'LIVE'
+                                  CHECK (status IN ('LIVE', 'MAINTENANCE')),
+  min_bet           NUMERIC(12,2) NOT NULL DEFAULT 1.00 CHECK (min_bet > 0),
+  max_bet           NUMERIC(12,2) NOT NULL DEFAULT 100000.00 CHECK (max_bet >= min_bet),
+  payout_scale      NUMERIC(4,2)  NOT NULL DEFAULT 1.00
+                                  CHECK (payout_scale >= 0.50 AND payout_scale <= 1.20),
+  platform_fee_pct  NUMERIC(5,2)  NOT NULL DEFAULT 0.00
+                                  CHECK (platform_fee_pct >= 0 AND platform_fee_pct <= 25),
+  target_rtp        NUMERIC(5,2)  NOT NULL DEFAULT 92.00
+                                  CHECK (target_rtp >= 50 AND target_rtp <= 98),
+  result_mode       VARCHAR(20)   NOT NULL DEFAULT 'AUTO_RNG'
+                                  CHECK (result_mode IN ('AUTO_RNG', 'HOUSE_EDGE', 'MANUAL')),
+  updated_by        UUID          REFERENCES users(id) ON DELETE SET NULL,
+  updated_at        TIMESTAMPTZ   NOT NULL DEFAULT NOW()
+);

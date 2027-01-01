@@ -2,6 +2,7 @@ const crypto = require('crypto');
 const { query, withTransaction } = require('../config/db');
 const { roundMoney } = require('./walletService');
 const { applyPayoutScale, getGamePayoutScale } = require('./gameSettings');
+const { assertGameBetAllowed, applyPlatformFee } = require('./gameRegistryService');
 const { scheduleReferralCheck } = require('./referralService');
 const { createHttpError } = require('../utils/validators');
 const { VALID_GAME_TYPES } = require('../data/gamesCatalog');
@@ -69,6 +70,7 @@ async function executeInstantGameRound({
     throw createHttpError(400, `Unsupported game type: ${gameType}`);
   }
   const safeStake = assertValidStake(stake);
+  assertGameBetAllowed(gameType, safeStake);
   const outcome = computeOutcome(safeStake);
   const status = outcome.won ? 'won' : outcome.status || 'lost';
   const baseMultiplier = Number(outcome.multiplier || 0);
@@ -78,9 +80,13 @@ async function executeInstantGameRound({
   const effectiveMultiplier = applyScale
     ? applyPayoutScale(gameType, baseMultiplier)
     : baseMultiplier;
-  const payout = applyScale
+  const rawPayout = applyScale
     ? roundMoney(safeStake * effectiveMultiplier)
     : roundMoney(outcome.payout || 0);
+  const payout =
+    status === 'won' && rawPayout > safeStake
+      ? applyPlatformFee(gameType, safeStake, rawPayout)
+      : rawPayout;
   const finalResultData = applyScale
     ? { ...(outcome.resultData || {}), baseMultiplier, payoutScale, multiplier: effectiveMultiplier }
     : outcome.resultData || {};

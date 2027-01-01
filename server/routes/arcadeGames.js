@@ -15,6 +15,7 @@ const {
 } = require('../services/minesService');
 const { createShuffledDeck } = require('../services/deckUtils');
 const { isGamePaused } = require('../services/gameSettings');
+const { assertGameBetAllowed, getAllGameConfigs } = require('../services/gameRegistryService');
 const {
   getActiveAviatorFlight,
   startAviatorFlight,
@@ -65,11 +66,22 @@ const { createHttpError } = require('../utils/validators');
 
 const router = express.Router();
 
-// Public catalog of all 24 PlayZone games in 4 categories
+// Public catalog of all 24 PlayZone games in 4 categories with live status/limits
 router.get('/catalog', (_req, res) => {
+  const cfgMap = new Map(getAllGameConfigs().map((c) => [c.game_id, c]));
   res.json({
     categories: GAME_CATEGORIES,
-    games: GAMES_CATALOG,
+    games: GAMES_CATALOG.map((g) => {
+      const c = cfgMap.get(g.id);
+      return {
+        ...g,
+        liveStatus: c?.status || 'LIVE',
+        minBet: c?.min_bet ?? 1,
+        maxBet: c?.max_bet ?? 100000,
+        platformFeePct: c?.platform_fee_pct ?? 0,
+        isTimedLive: Boolean(c?.isTimedLive),
+      };
+    }),
   });
 });
 
@@ -86,9 +98,13 @@ router.get('/mines/multipliers', (req, res) => {
 // All gameplay routes below require JWT auth
 router.use(authenticate);
 
-function ensureActive(gameId) {
+function ensureActive(gameId, stake = undefined) {
+  if (stake !== undefined) {
+    assertGameBetAllowed(gameId, stake);
+    return;
+  }
   if (isGamePaused(gameId)) {
-    throw createHttpError(403, 'This game is temporarily paused by admin.');
+    throw createHttpError(403, 'This game is temporarily under maintenance by admin.');
   }
 }
 
@@ -355,7 +371,7 @@ router.get('/mines/active', async (req, res, next) => {
 
 router.post('/mines/start', async (req, res, next) => {
   try {
-    ensureActive('mines');
+    ensureActive('mines', req.body?.stake ?? req.body?.amount);
     const result = await startMinesRound({
       userId: req.user.id,
       stake: req.body?.stake ?? req.body?.amount,
@@ -415,7 +431,7 @@ router.get('/aviator/active', async (req, res, next) => {
 
 router.post('/aviator/start', async (req, res, next) => {
   try {
-    ensureActive('aviator');
+    ensureActive('aviator', req.body?.stake ?? req.body?.amount);
     const result = await startAviatorFlight({
       userId: req.user.id,
       stake: req.body?.stake ?? req.body?.amount,
@@ -726,7 +742,7 @@ router.get('/tower/active', async (req, res, next) => {
 
 router.post('/tower/start', async (req, res, next) => {
   try {
-    ensureActive('tower');
+    ensureActive('tower', req.body?.stake ?? req.body?.amount);
     const result = await startTowerGame({
       userId: req.user.id,
       stake: req.body?.stake ?? req.body?.amount,
@@ -838,7 +854,7 @@ router.get('/blackjack/active', async (req, res, next) => {
 
 router.post('/blackjack/start', async (req, res, next) => {
   try {
-    ensureActive('blackjack');
+    ensureActive('blackjack', req.body?.stake ?? req.body?.amount);
     const result = await startBlackjackGame({
       userId: req.user.id,
       stake: req.body?.stake ?? req.body?.amount,
@@ -1069,7 +1085,7 @@ router.get('/penalty-shootout/active', async (req, res, next) => {
 
 router.post('/penalty-shootout/start', async (req, res, next) => {
   try {
-    ensureActive('penalty_shootout');
+    ensureActive('penalty_shootout', req.body?.stake ?? req.body?.amount);
     const result = await startPenalty({
       userId: req.user.id,
       stake: req.body?.stake ?? req.body?.amount,
@@ -1166,7 +1182,7 @@ router.get('/balloon-pop/active', async (req, res, next) => {
 
 router.post('/balloon-pop/start', async (req, res, next) => {
   try {
-    ensureActive('balloon_pop');
+    ensureActive('balloon_pop', req.body?.stake ?? req.body?.amount);
     const result = await startBalloon({
       userId: req.user.id,
       stake: req.body?.stake ?? req.body?.amount,

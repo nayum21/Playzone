@@ -33,6 +33,7 @@ import { GAMES } from '../../data/games';
 import AdminPaymentsSection from './AdminPaymentsSection';
 import AdminReferralsSection from './AdminReferralsSection';
 import AdminTimersSection from './AdminTimersSection';
+import AdminGameControlSection from './AdminGameControlSection';
 
 const ADMIN_TABS = [
   { id: 'overview', label: 'Overview', icon: LayoutDashboard },
@@ -598,9 +599,10 @@ export default function AdminPanelView({
           <AdminTimersSection socketRef={socketRef} onNotify={onNotify} />
         )}
 
-        {/* ── 2. GAME CONTROL TAB ─────────────────────────────────────────── */}
+        {/* ── 2. GAME CONTROL TAB (All 24 Games Central Registry) ─────────── */}
         {tab === 'games' && (
           <div className="animate-fade-in-up space-y-5">
+            <AdminGameControlSection socketRef={socketRef} onNotify={onNotify} />
             {/* Live Period + Override Panel */}
             <section className="glass-card space-y-5 rounded-3xl border-emerald-500/25 p-5">
               <div className="flex flex-wrap items-center justify-between gap-4">

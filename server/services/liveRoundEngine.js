@@ -3,6 +3,7 @@ const { query, withTransaction } = require('../config/db');
 const { executeAtomicWalletTransaction, roundMoney } = require('./walletService');
 const { getAppSetting, setAppSetting } = require('./appSettingsService');
 const { applyPayoutScale } = require('./gameSettings');
+const { assertGameBetAllowed, applyPlatformFee } = require('./gameRegistryService');
 const { createShuffledDeck } = require('./deckUtils');
 const { playBaccaratRound } = require('./baccaratUtils');
 const { getRouletteColor } = require('./batch2Configs');
@@ -273,7 +274,12 @@ function evaluateBet(gameKey, selection, stake, resultData) {
     const opt = def.options.find((o) => o.id === sel);
     const baseMult = opt ? opt.mult : 2.0;
     const effective = applyPayoutScale(gameKey, baseMult);
-    return { status: 'won', multiplier: effective, payout: roundMoney(stake * effective) };
+    const gross = roundMoney(stake * effective);
+    return {
+      status: 'won',
+      multiplier: effective,
+      payout: applyPlatformFee(gameKey, stake, gross),
+    };
   }
 
   return { status: 'lost', multiplier: 0, payout: 0 };
@@ -723,9 +729,7 @@ function createLiveRoundEngine(io) {
     }
 
     const amount = roundMoney(stake);
-    if (!Number.isFinite(amount) || amount < 1 || amount > 100000) {
-      throw createHttpError(400, 'Stake must be between 1 and 100,000.');
-    }
+    assertGameBetAllowed(gameKey, amount);
 
     const betId = crypto.randomUUID();
     const result = await withTransaction(async (client) => {

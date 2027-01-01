@@ -18,6 +18,7 @@ const { getJwtSecret } = require('./services/otpService');
 const { createColorGameEngine } = require('./services/colorGameEngine');
 const { createLiveRoundEngine } = require('./services/liveRoundEngine');
 const { loadGameSettingsFromDb, isGamePaused } = require('./services/gameSettings');
+const { seedAndLoadGameConfigs } = require('./services/gameRegistryService');
 const { getAppSetting, setAppSetting } = require('./services/appSettingsService');
 const { backfillMissingReferralCodes } = require('./services/referralService');
 const authRoutes = require('./routes/auth');
@@ -315,6 +316,7 @@ async function bootstrap() {
       }
     }
     await loadGameSettingsFromDb();
+    await seedAndLoadGameConfigs();
     await backfillMissingReferralCodes();
   } catch (err) {
     console.warn(

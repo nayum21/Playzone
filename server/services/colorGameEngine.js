@@ -2,6 +2,7 @@ const crypto = require('crypto');
 const { query, withTransaction } = require('../config/db');
 const { executeAtomicWalletTransaction, roundMoney } = require('./walletService');
 const { applyPayoutScale } = require('./gameSettings');
+const { assertGameBetAllowed, applyPlatformFee } = require('./gameRegistryService');
 const { getAppSetting, setAppSetting } = require('./appSettingsService');
 const { scheduleReferralCheck } = require('./referralService');
 const { createHttpError } = require('../utils/validators');
@@ -41,19 +42,19 @@ function calculatePayout(selection, stake, resultNumber) {
 
   if (sel === String(resultNumber)) {
     const m = scaled(8.5);
-    return { won: true, multiplier: m, payout: roundMoney(stake * m) };
+    return { won: true, multiplier: m, payout: applyPlatformFee('colour_prediction', stake, roundMoney(stake * m)) };
   }
   if (sel === 'violet' && colors.includes('violet')) {
     const m = scaled(4.2);
-    return { won: true, multiplier: m, payout: roundMoney(stake * m) };
+    return { won: true, multiplier: m, payout: applyPlatformFee('colour_prediction', stake, roundMoney(stake * m)) };
   }
   if (sel === 'green' && colors.includes('green')) {
     const m = scaled(1.9);
-    return { won: true, multiplier: m, payout: roundMoney(stake * m) };
+    return { won: true, multiplier: m, payout: applyPlatformFee('colour_prediction', stake, roundMoney(stake * m)) };
   }
   if (sel === 'red' && colors.includes('red')) {
     const m = scaled(1.9);
-    return { won: true, multiplier: m, payout: roundMoney(stake * m) };
+    return { won: true, multiplier: m, payout: applyPlatformFee('colour_prediction', stake, roundMoney(stake * m)) };
   }
   return { won: false, multiplier: 0, payout: 0 };
 }
@@ -578,9 +579,7 @@ function createColorGameEngine(io) {
     }
 
     const amount = roundMoney(stake);
-    if (!Number.isFinite(amount) || amount < 1 || amount > 100000) {
-      throw createHttpError(400, 'Stake must be between 1 and 100,000.');
-    }
+    assertGameBetAllowed('colour_prediction', amount);
 
     const betId = crypto.randomUUID();
     const betRef = `bet-${betId}`;
