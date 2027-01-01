@@ -83,7 +83,7 @@ export default function GameShell({
         <button
           type="button"
           onClick={onBack}
-          className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2 text-xs font-semibold text-slate-200 transition hover:border-emerald-400/35 hover:text-white"
+          className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.04] px-3.5 py-2 text-xs font-semibold text-slate-200 transition hover:border-emerald-400/35 hover:text-white"
         >
           <ArrowLeft className="h-4 w-4" />
           Lobby
@@ -130,8 +130,8 @@ export default function GameShell({
 
       {/* Title Card */}
       <div>
-        <h2 className="text-xl font-extrabold tracking-tight text-white sm:text-2xl">{title}</h2>
-        {subtitle && <p className="mt-0.5 text-xs text-slate-400">{subtitle}</p>}
+        <h2 className="fluid-h2 font-extrabold tracking-tight text-white">{title}</h2>
+        {subtitle && <p className="mt-0.5 text-xs text-slate-400 sm:text-sm">{subtitle}</p>}
       </div>
 
       {/* Main Game Area */}

@@ -32,7 +32,7 @@ export default function AdminLoginScreen({ onLogin, pwa }) {
   }
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-[#0B0E14] px-4 py-10 text-[#F1F5F9]">
+    <div className="flex min-h-[100dvh] flex-col items-center justify-center bg-[#0B0E14] px-4 py-10 text-[#F1F5F9]">
       <div className="cmd-card w-full max-w-md space-y-6 rounded-2xl p-6 shadow-2xl sm:p-8">
         <div className="flex flex-col items-center text-center">
           <img

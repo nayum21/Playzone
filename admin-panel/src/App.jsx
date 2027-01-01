@@ -120,7 +120,7 @@ export default function App() {
 
   if (initializing) {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center bg-[#0B0E14] text-slate-300">
+      <div className="flex min-h-[100dvh] flex-col items-center justify-center bg-[#0B0E14] text-slate-300">
         <Loader2 className="h-6 w-6 animate-spin text-[#E11D48]" />
         <span className="mt-3 text-xs font-medium text-slate-400">Loading PZ Admin...</span>
       </div>

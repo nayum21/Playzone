@@ -8,8 +8,18 @@
     background-color: #0D1017;
     color: #F1F5F9;
     font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
-    min-height: 100%;
+    min-height: 100dvh;
     overflow-x: hidden;
+  }
+
+  /* Fluid heading helper */
+  .fluid-h1 {
+    font-size: clamp(1.25rem, 1.05rem + 0.9vw, 1.85rem);
+    line-height: 1.2;
+  }
+  .fluid-h2 {
+    font-size: clamp(1rem, 0.92rem + 0.4vw, 1.25rem);
+    line-height: 1.3;
   }
 
   /* Keep numeric readouts (balances, multipliers, odds, timers) jitter-free */
@@ -301,6 +311,13 @@
 .dt-pb-safe,
 .pz-pb-safe {
   padding-bottom: calc(7rem + env(safe-area-inset-bottom));
+}
+
+@media (min-width: 1024px) {
+  .dt-pb-safe,
+  .pz-pb-safe {
+    padding-bottom: 2.5rem;
+  }
 }
 
 /* Tactile AAA Material Surfaces (lightweight CSS gradients, zero heavy blurs) */

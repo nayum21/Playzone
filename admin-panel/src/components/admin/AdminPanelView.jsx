@@ -462,10 +462,10 @@ export default function AdminPanelView({
           : 'Checking';
 
   return (
-    <div className="min-h-screen overflow-x-hidden bg-[#0B0E14] text-[#F1F5F9] lg:flex">
+    <div className="min-h-[100dvh] overflow-x-hidden bg-[#0B0E14] text-[#F1F5F9] lg:flex">
       {/* Desktop Slim Collapsible Left Sidebar */}
       <aside
-        className={`hidden transition-[width] duration-200 lg:sticky lg:top-0 lg:flex lg:h-screen lg:shrink-0 lg:flex-col lg:border-r lg:border-white/[0.06] lg:bg-[#0D1119] ${
+        className={`hidden transition-[width] duration-200 lg:sticky lg:top-0 lg:flex lg:h-[100dvh] lg:shrink-0 lg:flex-col lg:border-r lg:border-white/[0.06] lg:bg-[#0D1119] ${
           sidebarCollapsed ? 'lg:w-[72px]' : 'lg:w-[240px]'
         }`}
       >
@@ -587,7 +587,7 @@ export default function AdminPanelView({
       <div className="min-w-0 flex-1">
         {/* Sticky Top Bar (Desktop + Mobile) */}
         <header className="sticky top-0 z-30 border-b border-white/[0.06] bg-[#0B0E14]/95 backdrop-blur-md">
-          <div className="mx-auto flex h-[53px] max-w-7xl items-center justify-between gap-2 px-3 sm:px-5 lg:h-[61px]">
+          <div className="mx-auto flex h-[53px] max-w-[1440px] items-center justify-between gap-2 px-3 sm:px-6 lg:h-[61px] lg:px-8">
             {/* Left: Brand icon (mobile) + Active title + Admin badge */}
             <div className="flex min-w-0 items-center gap-2.5">
               <img
@@ -661,7 +661,7 @@ export default function AdminPanelView({
         </header>
 
         {/* Scrollable Workspace Content */}
-        <main className="pb-mobile-nav mx-auto max-w-7xl space-y-4 px-3 pt-4 sm:px-5 sm:pt-5 lg:pb-10">
+        <main className="pb-mobile-nav mx-auto max-w-[1440px] space-y-4 px-3 pt-4 sm:px-6 sm:pt-5 lg:space-y-5 lg:px-8 lg:pb-10">
           {/* ── 1. OVERVIEW (KPI BENTO GRID) ──────────────────────────────── */}
           {tab === 'overview' && (
             <div className="animate-fade-in-up space-y-4">
@@ -1480,7 +1480,92 @@ export default function AdminPanelView({
                   {txLoading && txList.length === 0 ? (
                     <ListSkeleton rows={6} />
                   ) : (
-                    <div className="cmd-card overflow-hidden rounded-2xl">
+                    <>
+                      {/* Mobile Card List (< 768px) */}
+                      <div className="space-y-2 md:hidden">
+                        {txList.map((tx) => {
+                          const isCredit = Number(tx.amount) >= 0;
+                          const canReview =
+                            tx.status === 'pending' &&
+                            (tx.type === 'deposit' || tx.type === 'withdrawal');
+                          return (
+                            <div key={tx.id} className="cmd-card space-y-2.5 rounded-2xl p-3.5">
+                              <div className="flex items-start justify-between gap-2">
+                                <div className="min-w-0">
+                                  <div className="truncate text-xs font-bold text-white">
+                                    {tx.username}
+                                  </div>
+                                  <div className="text-[11px] capitalize text-slate-400">
+                                    {tx.type} • {tx.phone || tx.email || '—'}
+                                  </div>
+                                </div>
+                                <span
+                                  className={`shrink-0 rounded-md border px-2 py-0.5 text-[10px] font-bold uppercase ${
+                                    tx.status === 'pending'
+                                      ? 'border-amber-500/30 bg-amber-500/15 text-amber-400'
+                                      : tx.status === 'completed'
+                                        ? 'border-emerald-500/30 bg-emerald-500/15 text-emerald-400'
+                                        : 'border-rose-500/30 bg-rose-500/15 text-rose-400'
+                                  }`}
+                                >
+                                  {tx.status}
+                                </span>
+                              </div>
+                              <div className="flex items-center justify-between">
+                                <span
+                                  className={`tabular-nums font-mono text-sm font-bold ${
+                                    isCredit ? 'text-emerald-400' : 'text-rose-400'
+                                  }`}
+                                >
+                                  {isCredit ? '+' : ''}₹{formatMoney(tx.amount)}
+                                </span>
+                                <span className="tabular-nums font-mono text-[10px] text-slate-500">
+                                  {new Date(tx.created_at).toLocaleDateString()}
+                                </span>
+                              </div>
+                              {canReview && (
+                                <div className="grid grid-cols-2 gap-2">
+                                  <button
+                                    type="button"
+                                    disabled={reviewingId === tx.id}
+                                    onClick={() =>
+                                      setConfirmState({
+                                        title: `Approve ${tx.type}?`,
+                                        message: `Approves ₹${formatMoney(Math.abs(tx.amount))} for ${tx.username}.`,
+                                        confirmLabel: 'Approve',
+                                        variant: 'success',
+                                        onConfirm: () => executeReviewTx(tx.id, 'approve'),
+                                      })
+                                    }
+                                    className="inline-flex min-h-[40px] items-center justify-center gap-1 rounded-xl bg-emerald-500/20 text-xs font-bold text-emerald-300"
+                                  >
+                                    <CheckCircle2 className="h-3.5 w-3.5" /> Approve
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={reviewingId === tx.id}
+                                    onClick={() =>
+                                      setConfirmState({
+                                        title: `Reject ${tx.type}?`,
+                                        message: `Rejects ₹${formatMoney(Math.abs(tx.amount))} for ${tx.username}.`,
+                                        confirmLabel: 'Reject',
+                                        variant: 'danger',
+                                        onConfirm: () => executeReviewTx(tx.id, 'reject'),
+                                      })
+                                    }
+                                    className="inline-flex min-h-[40px] items-center justify-center gap-1 rounded-xl bg-rose-500/20 text-xs font-bold text-rose-300"
+                                  >
+                                    <XCircle className="h-3.5 w-3.5" /> Reject
+                                  </button>
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+
+                      {/* Desktop Table (>= 768px) */}
+                      <div className="cmd-card hidden overflow-hidden rounded-2xl md:block">
                       <div className="overflow-x-auto">
                         <table className="w-full min-w-[600px] text-left text-xs">
                           <thead className="border-b border-white/[0.06] bg-[#0B0E14]/60 text-[10px] font-bold uppercase text-slate-400">
@@ -1575,7 +1660,8 @@ export default function AdminPanelView({
                           </tbody>
                         </table>
                       </div>
-                    </div>
+                      </div>
+                    </>
                   )}
                 </div>
               )}
@@ -1657,7 +1743,42 @@ export default function AdminPanelView({
                   {betsLoading && betsList.length === 0 ? (
                     <ListSkeleton rows={6} />
                   ) : (
-                    <div className="cmd-card overflow-hidden rounded-2xl">
+                    <>
+                      {/* Mobile Card List (< 768px) */}
+                      <div className="space-y-2 md:hidden">
+                        {betsList.map((b) => (
+                          <div key={b.id} className="cmd-card flex items-center justify-between gap-2 rounded-2xl p-3.5 text-xs">
+                            <div className="min-w-0">
+                              <div className="truncate font-bold text-white">{b.username}</div>
+                              <div className="truncate text-[11px] text-slate-400">
+                                {b.game_name} • <span className="font-mono uppercase">{b.selection}</span>
+                              </div>
+                              <div className="tabular-nums mt-0.5 font-mono text-[10px] text-slate-500">
+                                Stake ₹{formatMoney(b.stake)}
+                              </div>
+                            </div>
+                            <div className="shrink-0 text-right">
+                              <span
+                                className={`rounded-md border px-2 py-0.5 text-[10px] font-bold uppercase ${
+                                  b.status === 'won'
+                                    ? 'border-emerald-500/30 bg-emerald-500/15 text-emerald-400'
+                                    : b.status === 'lost'
+                                      ? 'border-rose-500/30 bg-rose-500/15 text-rose-400'
+                                      : 'border-amber-500/30 bg-amber-500/15 text-amber-400'
+                                }`}
+                              >
+                                {b.status}
+                              </span>
+                              <div className="tabular-nums mt-1 font-mono text-xs font-bold text-emerald-400">
+                                ₹{formatMoney(b.payout)}
+                              </div>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+
+                      {/* Desktop Table (>= 768px) */}
+                      <div className="cmd-card hidden overflow-hidden rounded-2xl md:block">
                       <div className="flex items-center justify-between border-b border-white/[0.06] px-4 py-2.5 text-xs">
                         <span className="font-bold text-white">Bet Logs</span>
                         <span className="tabular-nums text-slate-400">{betsTotal} total</span>
@@ -1708,7 +1829,8 @@ export default function AdminPanelView({
                           </tbody>
                         </table>
                       </div>
-                    </div>
+                      </div>
+                    </>
                   )}
                 </div>
               )}

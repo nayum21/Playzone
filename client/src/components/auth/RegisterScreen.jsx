@@ -251,7 +251,7 @@ export default function RegisterScreen({ onSuccess, onSwitchToLogin }) {
   }
 
   return (
-    <div className="relative flex min-h-screen flex-col items-center justify-center bg-[#0A0708] px-4 py-8 text-[#F8FAFC]">
+    <div className="relative flex min-h-[100dvh] flex-col items-center justify-center bg-[#0A0708] px-4 py-8 text-[#F8FAFC]">
       <div
         className="pointer-events-none fixed inset-0 bg-grid-pattern opacity-45"
         style={{

@@ -12,7 +12,7 @@ function BottomNav({ activeTab, onChange }) {
   return (
     <nav
       aria-label="Primary navigation"
-      className="safe-bottom fixed inset-x-0 bottom-0 z-40 border-t border-white/[0.07] bg-[#0D1017]/95 px-2 pt-1.5"
+      className="safe-bottom fixed inset-x-0 bottom-0 z-40 border-t border-white/[0.07] bg-[#0D1017]/95 px-2 pt-1.5 backdrop-blur-md lg:hidden"
     >
       <div className="mx-auto grid w-full max-w-md grid-cols-4 gap-1 sm:max-w-lg">
         {NAV_ITEMS.map((item) => {
@@ -23,7 +23,7 @@ function BottomNav({ activeTab, onChange }) {
               key={item.id}
               type="button"
               onClick={() => onChange(item.id)}
-              className={`relative flex flex-col items-center justify-center gap-1 rounded-xl py-2 text-[11px] font-medium transition-colors duration-150 ease-out active:scale-95 ${
+              className={`relative flex min-h-[46px] flex-col items-center justify-center gap-1 rounded-xl py-1.5 text-[11px] font-medium transition-colors duration-150 ease-out active:scale-95 ${
                 isActive ? 'text-[#F1F5F9]' : 'text-[#64748B] hover:text-[#94A3B8]'
               }`}
             >

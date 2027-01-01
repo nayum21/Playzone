@@ -135,7 +135,7 @@ export default function WalletView({
       </section>
 
       {/* Deposit / Withdraw / Transactions Switcher */}
-      <div className="grid grid-cols-3 gap-1.5 rounded-2xl border border-[#2A161A] bg-[#150F11] p-1">
+      <div className="grid grid-cols-3 gap-1.5 rounded-2xl border border-white/[0.07] bg-[#161B24] p-1">
         {[
           { id: 'deposit', label: 'Deposit' },
           { id: 'withdraw', label: 'Withdraw' },
@@ -145,9 +145,9 @@ export default function WalletView({
             key={t.id}
             type="button"
             onClick={() => setWalletTab(t.id)}
-            className={`rounded-xl py-2.5 text-xs font-bold transition active:scale-95 ${
+            className={`min-h-[44px] rounded-xl py-2.5 text-xs font-bold transition active:scale-95 sm:text-sm ${
               walletTab === t.id
-                ? 'bg-gradient-to-r from-[#FF2E4D] to-[#F97316] text-white shadow-crimson-sm'
+                ? 'bg-[#E11D48] text-white'
                 : 'text-[#94A3B8] hover:text-white'
             }`}
           >

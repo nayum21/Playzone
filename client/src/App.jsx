@@ -13,6 +13,7 @@ import {
 import { GAMES } from './data/games';
 import Header from './components/Header';
 import BottomNav from './components/BottomNav';
+import DesktopSidebar from './components/DesktopSidebar';
 import ParticleCanvas from './components/games/ParticleCanvas';
 import { IosInstallModal, usePwaInstall } from './components/InstallAppBanner';
 import soundManager from './utils/soundManager';
@@ -479,7 +480,7 @@ export default function App() {
 
   if (initializing) {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center bg-[#0B0E14] text-slate-300">
+      <div className="flex min-h-[100dvh] flex-col items-center justify-center bg-[#0B0E14] text-slate-300">
         <Loader2 className="h-7 w-7 animate-spin text-emerald-400" />
         <span className="mt-3 text-xs font-medium">Loading PlayZone...</span>
       </div>
@@ -504,108 +505,135 @@ export default function App() {
   }
 
   const canUseDemoTopup = Boolean(features?.demoTopupEnabled && user?.role === 'admin');
-  const isPlayingGame = activeTab === 'games' && Boolean(activeGameId);
+  const currentGameMeta = activeGameId ? GAMES.find((g) => g.id === activeGameId) : null;
+  const pageTitle =
+    activeTab === 'games' && currentGameMeta
+      ? currentGameMeta.title
+      : activeTab === 'games'
+        ? 'All Games'
+        : activeTab === 'wallet'
+          ? 'Wallet & Deposits'
+          : activeTab === 'profile'
+            ? 'Profile & Settings'
+            : 'Lobby';
+
+  const handleLogoutAction = () => {
+    logout();
+    setAuthView('login');
+    setActiveTab('home');
+    setActiveGameId(null);
+  };
 
   return (
-    <div className="relative min-h-screen bg-[#0D1017] text-[#F1F5F9]">
-
-      <Header
-        balance={balance}
-        balanceBump={balanceBump}
-        username={user?.username}
+    <div className="relative min-h-[100dvh] overflow-x-hidden bg-[#0D1017] text-[#F1F5F9] lg:flex">
+      <DesktopSidebar
+        activeTab={activeTab}
+        activeGameId={activeGameId}
         isConnected={isConnected}
-        pwa={pwa}
         soundEnabled={soundEnabled}
         onToggleSound={handleToggleSound}
-        onLogoClick={() => handleNavChange('home')}
-        onWalletClick={() => handleNavChange('wallet')}
-        onProfileClick={() => handleNavChange('profile')}
-        showDemoTopup={canUseDemoTopup}
-        addingFunds={addingFunds}
-        onDemoTopup={() => handleDemoTopup(1000)}
+        onChangeTab={handleNavChange}
+        onSelectGame={handleSelectGame}
+        onLogout={handleLogoutAction}
+        pwa={pwa}
+        apkConfig={apkConfig}
       />
 
-      {toast && (
-        <div className="pointer-events-none fixed inset-x-0 top-[74px] z-[90] flex justify-center px-4">
-          <div
-            className={`modal-bounce-in inline-flex max-w-md items-center gap-2 rounded-2xl border px-4 py-2.5 text-xs font-bold shadow-2xl ${
-              toast.variant === 'error'
-                ? 'border-[#FF2E4D]/50 bg-[#2A0E14]/95 text-rose-200 shadow-crimson-sm'
-                : toast.variant === 'info'
-                  ? 'border-[#F97316]/40 bg-[#24130D]/95 text-orange-200'
-                  : 'border-emerald-400/45 bg-[#072017]/95 text-emerald-200'
-            }`}
-          >
-            {toast.variant === 'error' ? (
-              <AlertTriangle className="h-4 w-4 shrink-0" />
-            ) : (
-              <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />
-            )}
-            <span>{toast.message}</span>
+      <div className="min-w-0 flex-1">
+        <Header
+          balance={balance}
+          balanceBump={balanceBump}
+          pageTitle={pageTitle}
+          username={user?.username}
+          isConnected={isConnected}
+          pwa={pwa}
+          soundEnabled={soundEnabled}
+          onToggleSound={handleToggleSound}
+          onLogoClick={() => handleNavChange('home')}
+          onWalletClick={() => handleNavChange('wallet')}
+          onProfileClick={() => handleNavChange('profile')}
+          showDemoTopup={canUseDemoTopup}
+          addingFunds={addingFunds}
+          onDemoTopup={() => handleDemoTopup(1000)}
+        />
+
+        {toast && (
+          <div className="pointer-events-none fixed inset-x-0 top-[68px] z-[90] flex justify-center px-4">
+            <div
+              className={`modal-bounce-in inline-flex max-w-md items-center gap-2 rounded-2xl border px-4 py-2.5 text-xs font-bold shadow-2xl ${
+                toast.variant === 'error'
+                  ? 'border-[#FF2E4D]/50 bg-[#2A0E14]/95 text-rose-200 shadow-crimson-sm'
+                  : toast.variant === 'info'
+                    ? 'border-[#F97316]/40 bg-[#24130D]/95 text-orange-200'
+                    : 'border-emerald-400/45 bg-[#072017]/95 text-emerald-200'
+              }`}
+            >
+              {toast.variant === 'error' ? (
+                <AlertTriangle className="h-4 w-4 shrink-0" />
+              ) : (
+                <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />
+              )}
+              <span>{toast.message}</span>
+            </div>
           </div>
-        </div>
-      )}
-
-      <main className="relative z-10 mx-auto w-full max-w-6xl px-4 pb-28 pt-4 sm:px-5 sm:pt-5">
-        {activeTab === 'home' && (
-          <LobbyView
-            username={user?.username}
-            colorGame={colorGame}
-            onSelectGame={handleSelectGame}
-            pwa={pwa}
-            apkConfig={apkConfig}
-            showHero
-          />
         )}
 
-        {activeTab === 'games' && activeGameId && renderActiveGame()}
+        <main className="relative z-10 mx-auto w-full max-w-[1440px] px-3 pb-28 pt-4 sm:px-6 sm:pt-5 lg:px-8 lg:pb-10 lg:pt-6">
+          {activeTab === 'home' && (
+            <LobbyView
+              username={user?.username}
+              colorGame={colorGame}
+              onSelectGame={handleSelectGame}
+              pwa={pwa}
+              apkConfig={apkConfig}
+              showHero
+            />
+          )}
 
-        {activeTab === 'games' && !activeGameId && (
-          <LobbyView
-            username={user?.username}
-            colorGame={colorGame}
-            onSelectGame={handleSelectGame}
-            pwa={pwa}
-            apkConfig={apkConfig}
-            showHero={false}
-          />
-        )}
+          {activeTab === 'games' && activeGameId && renderActiveGame()}
 
-        {activeTab === 'wallet' && (
-          <WalletView
-            balance={balance}
-            showDemoTopup={canUseDemoTopup}
-            addingFunds={addingFunds}
-            onDemoTopup={handleDemoTopup}
-            onBalanceSync={setLiveBalance}
-            onNotify={showToast}
-          />
-        )}
+          {activeTab === 'games' && !activeGameId && (
+            <LobbyView
+              username={user?.username}
+              colorGame={colorGame}
+              onSelectGame={handleSelectGame}
+              pwa={pwa}
+              apkConfig={apkConfig}
+              showHero={false}
+            />
+          )}
 
-        {activeTab === 'profile' && (
-          <UserPanelView
-            user={user}
-            balance={balance}
-            showDemoTopup={canUseDemoTopup}
-            addingFunds={addingFunds}
-            soundEnabled={soundEnabled}
-            isConnected={isConnected}
-            onToggleSound={handleToggleSound}
-            onDemoTopup={handleDemoTopup}
-            onBalanceSync={setLiveBalance}
-            onUserUpdated={updateUser}
-            onNotify={showToast}
-            pwa={pwa}
-            apkConfig={apkConfig}
-            onLogout={() => {
-              logout();
-              setAuthView('login');
-              setActiveTab('home');
-              setActiveGameId(null);
-            }}
-          />
-        )}
-      </main>
+          {activeTab === 'wallet' && (
+            <WalletView
+              balance={balance}
+              showDemoTopup={canUseDemoTopup}
+              addingFunds={addingFunds}
+              onDemoTopup={handleDemoTopup}
+              onBalanceSync={setLiveBalance}
+              onNotify={showToast}
+            />
+          )}
+
+          {activeTab === 'profile' && (
+            <UserPanelView
+              user={user}
+              balance={balance}
+              showDemoTopup={canUseDemoTopup}
+              addingFunds={addingFunds}
+              soundEnabled={soundEnabled}
+              isConnected={isConnected}
+              onToggleSound={handleToggleSound}
+              onDemoTopup={handleDemoTopup}
+              onBalanceSync={setLiveBalance}
+              onUserUpdated={updateUser}
+              onNotify={showToast}
+              pwa={pwa}
+              apkConfig={apkConfig}
+              onLogout={handleLogoutAction}
+            />
+          )}
+        </main>
+      </div>
 
       <BottomNav activeTab={activeTab} onChange={handleNavChange} />
       <ParticleCanvas />

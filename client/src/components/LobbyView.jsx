@@ -45,14 +45,14 @@ function LobbyView({
   return (
     <div className="animate-fade-in-up space-y-5">
       {showHero && (
-        <section className="glass-card relative overflow-hidden rounded-2xl p-4 sm:p-6">
+        <section className="glass-card relative overflow-hidden rounded-2xl p-4 sm:p-6 lg:p-7">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <div className="max-w-lg">
+            <div className="max-w-xl">
               <div className="inline-flex items-center gap-1.5 rounded-full border border-[#10B981]/25 bg-[#10B981]/10 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[#34D399]">
                 <span className="h-1.5 w-1.5 rounded-full bg-[#10B981]" />
                 {LIVE_GAMES_COUNT} Live Arenas
               </div>
-              <h1 className="mt-2.5 text-xl font-bold tracking-tight text-[#F1F5F9] sm:text-2xl">
+              <h1 className="fluid-h1 mt-2.5 font-bold tracking-tight text-[#F1F5F9]">
                 Welcome back, {username || 'Player'}
               </h1>
               <p className="mt-1 text-xs leading-relaxed text-[#94A3B8] sm:text-sm">
@@ -63,7 +63,7 @@ function LobbyView({
             <button
               type="button"
               onClick={() => onSelectGame(GAMES.find((g) => g.id === 'colour_prediction'))}
-              className="btn-crimson inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl px-5 py-2.5 text-xs font-semibold sm:text-sm"
+              className="btn-crimson inline-flex min-h-[44px] w-full shrink-0 items-center justify-center gap-1.5 rounded-xl px-5 py-2.5 text-xs font-semibold sm:w-auto sm:text-sm"
             >
               <Radio className="h-4 w-4" />
               Play Colour Live
@@ -169,7 +169,7 @@ function LobbyView({
                   View all ({section.games.length})
                 </button>
               </div>
-              <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3">
+              <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5">
                 {section.games.map((game, idx) => (
                   <GameCard key={game.id} game={game} onSelect={onSelectGame} index={idx} />
                 ))}
@@ -198,7 +198,7 @@ function LobbyView({
           <div className="mb-2.5 flex items-center justify-between text-xs text-[#94A3B8]">
             <span>Showing {filteredGames.length} game(s)</span>
           </div>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5">
             {filteredGames.map((game, idx) => (
               <GameCard key={game.id} game={game} onSelect={onSelectGame} index={idx} />
             ))}
