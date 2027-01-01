@@ -1,12 +1,13 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   LayoutDashboard,
   SlidersHorizontal,
   Users,
-  Receipt,
+  Wallet,
+  Settings,
   History,
-  ArrowLeft,
+  LogOut,
   RefreshCw,
   Pause,
   Play,
@@ -16,7 +17,6 @@ import {
   XCircle,
   Ban,
   Unlock,
-  Wallet,
   Loader2,
   TrendingUp,
   TrendingDown,
@@ -25,53 +25,67 @@ import {
   Clock,
   ArrowDownLeft,
   ArrowUpRight,
-  QrCode,
-  Gift,
+  Download,
+  PanelLeftClose,
+  PanelLeftOpen,
+  ChevronRight,
+  Plus,
+  Minus,
+  AlertCircle,
+  Activity,
 } from 'lucide-react';
-import { adminApi, formatMoney } from '../../api/client';
+import { adminApi, authApi, formatMoney } from '../../api/client';
 import { GAMES } from '../../data/games';
+import ConfirmDialog from '../ConfirmDialog';
+import { CardGridSkeleton, ListSkeleton, OverviewSkeleton } from '../Skeletons';
 import AdminPaymentsSection from './AdminPaymentsSection';
-import AdminReferralsSection from './AdminReferralsSection';
 import AdminTimersSection from './AdminTimersSection';
 import AdminGameControlSection from './AdminGameControlSection';
 import AdminBonusesSettingsSection from './AdminBonusesSettingsSection';
 import AdminAuditLogsSection from './AdminAuditLogsSection';
 
-const ADMIN_TABS = [
-  { id: 'overview', label: 'Overview', icon: LayoutDashboard },
-  { id: 'games', label: 'Game Control (24)', icon: SlidersHorizontal },
-  { id: 'users', label: 'Users & Wallets', icon: Users },
-  { id: 'deposits', label: 'Deposits & Withdrawals', icon: ArrowDownLeft },
-  { id: 'bonuses', label: 'Bonuses & Settings', icon: Gift },
-  { id: 'audit', label: 'Audit Logs', icon: History },
-  { id: 'timers', label: 'Live Timers', icon: Clock },
-  { id: 'withdrawals', label: 'Withdrawals', icon: ArrowUpRight },
-  { id: 'payment_settings', label: 'UPI / QR Settings', icon: QrCode },
-  { id: 'transactions', label: 'Transactions', icon: Receipt },
-  { id: 'bets', label: 'Bet Logs', icon: History },
+const NAV_ITEMS = [
+  { id: 'overview', label: 'Overview', shortLabel: 'Overview', icon: LayoutDashboard },
+  { id: 'games', label: 'Game Control', shortLabel: 'Games', icon: SlidersHorizontal },
+  { id: 'users', label: 'Users & Wallets', shortLabel: 'Users', icon: Users },
+  { id: 'wallet', label: 'Wallet & Payouts', shortLabel: 'Wallet', icon: Wallet },
+  { id: 'settings', label: 'Settings', shortLabel: 'Settings', icon: Settings },
+  { id: 'logs', label: 'Audit & Logs', shortLabel: 'Logs', icon: History },
 ];
-
-const PRIMARY_SIDEBAR_TABS = ADMIN_TABS.slice(0, 6);
-const EXTRA_SIDEBAR_TABS = ADMIN_TABS.slice(6);
 
 export default function AdminPanelView({
   socketRef,
   currentUserId,
+  adminUser,
+  pwa,
   onBalanceSync,
   onExitAdmin,
   onNotify,
 }) {
   const [tab, setTab] = useState('overview');
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+
+  // Sub-views
+  const [gamesSubTab, setGamesSubTab] = useState('registry'); // 'registry' | 'colour' | 'timers'
+  const [walletSubTab, setWalletSubTab] = useState('deposits'); // 'deposits' | 'withdrawals' | 'payment_settings' | 'transactions'
+  const [logsSubTab, setLogsSubTab] = useState('audit'); // 'audit' | 'bets'
+
+  // Live server health indicator
+  const [serverHealth, setServerHealth] = useState({ status: 'checking', latencyMs: null });
+  const [isRefreshing, setIsRefreshing] = useState(false);
 
   // Overview
   const [overview, setOverview] = useState(null);
+  const [depositStats, setDepositStats] = useState({
+    totalApproved: 0,
+    approvedToday: 0,
+    pendingCount: 0,
+  });
+  const [pendingWithdrawalCount, setPendingWithdrawalCount] = useState(0);
   const [loadingOverview, setLoadingOverview] = useState(true);
 
-  // Game Control
+  // Colour Prediction Live Panel (inside Games → Colour Live)
   const [colourAdmin, setColourAdmin] = useState(null);
-  const [gameSettings, setGameSettings] = useState([]);
-  const [scaleDrafts, setScaleDrafts] = useState({});
-  const [bulkScalePct, setBulkScalePct] = useState('100');
   const [roundDurationInput, setRoundDurationInput] = useState('60');
   const [auditRounds, setAuditRounds] = useState([]);
   const [gameBusy, setGameBusy] = useState(false);
@@ -86,8 +100,11 @@ export default function AdminPanelView({
   const [walletAction, setWalletAction] = useState('credit');
   const [walletAmount, setWalletAmount] = useState('500');
   const [walletBusy, setWalletBusy] = useState(false);
+  const [historyUser, setHistoryUser] = useState(null);
+  const [historyBets, setHistoryBets] = useState([]);
+  const [historyLoading, setHistoryLoading] = useState(false);
 
-  // Transactions
+  // Transactions (inside Wallet → Transactions)
   const [txTypeFilter, setTxTypeFilter] = useState('all');
   const [txStatusFilter, setTxStatusFilter] = useState('all');
   const [txList, setTxList] = useState([]);
@@ -95,7 +112,7 @@ export default function AdminPanelView({
   const [txLoading, setTxLoading] = useState(false);
   const [reviewingId, setReviewingId] = useState(null);
 
-  // Bets
+  // Bets (inside Logs → Bet Logs)
   const [betGameFilter, setBetGameFilter] = useState('all');
   const [betStatusFilter, setBetStatusFilter] = useState('all');
   const [betSearch, setBetSearch] = useState('');
@@ -103,34 +120,77 @@ export default function AdminPanelView({
   const [betsTotal, setBetsTotal] = useState(0);
   const [betsLoading, setBetsLoading] = useState(false);
 
+  // Global Confirm Dialog
+  const [confirmState, setConfirmState] = useState(null);
+
+  const checkHealth = useCallback(async () => {
+    try {
+      const h = await authApi.health();
+      setServerHealth({
+        status: h.ok !== false && h.database !== 'disconnected' ? 'online' : 'degraded',
+        latencyMs: h.latencyMs ?? null,
+      });
+    } catch {
+      setServerHealth({ status: 'offline', latencyMs: null });
+    }
+  }, []);
+
+  useEffect(() => {
+    checkHealth();
+    const id = setInterval(checkHealth, 45000);
+    return () => clearInterval(id);
+  }, [checkHealth]);
+
   const loadOverview = useCallback(async () => {
     setLoadingOverview(true);
     try {
-      const data = await adminApi.getOverview();
-      setOverview(data);
-    } catch (err) {
-      onNotify(err.message, 'error');
+      const [ovRes, depRes, wRes] = await Promise.allSettled([
+        adminApi.getOverview(),
+        adminApi.getDepositRequests({ status: 'all' }),
+        adminApi.getWithdrawalRequests({ status: 'pending' }),
+      ]);
+
+      if (ovRes.status === 'fulfilled') {
+        setOverview(ovRes.value);
+      } else {
+        onNotify(ovRes.reason?.message || 'Failed to load overview', 'error');
+      }
+
+      if (depRes.status === 'fulfilled') {
+        const list = depRes.value.deposits || [];
+        const todayStart = new Date();
+        todayStart.setUTCHours(0, 0, 0, 0);
+        let totalApproved = 0;
+        let approvedToday = 0;
+        let pendingCount = 0;
+        for (const d of list) {
+          if (d.status === 'approved') {
+            const amt = Number(d.amount) || 0;
+            totalApproved += amt;
+            if (new Date(d.created_at) >= todayStart) approvedToday += amt;
+          } else if (d.status === 'pending') {
+            pendingCount += 1;
+          }
+        }
+        setDepositStats({ totalApproved, approvedToday, pendingCount });
+      }
+
+      if (wRes.status === 'fulfilled') {
+        setPendingWithdrawalCount((wRes.value.withdrawals || []).length);
+      }
     } finally {
       setLoadingOverview(false);
     }
   }, [onNotify]);
 
-  const loadGameControl = useCallback(async () => {
+  const loadColourPanel = useCallback(async () => {
     try {
-      const [colRes, setRes, rndRes] = await Promise.all([
+      const [colRes, rndRes] = await Promise.all([
         adminApi.getColourState(),
-        adminApi.getGameSettings(),
         adminApi.getRounds({ limit: 20 }),
       ]);
       setColourAdmin(colRes);
       setRoundDurationInput(String(colRes.roundDuration || 60));
-      const loadedGames = setRes.games || [];
-      setGameSettings(loadedGames);
-      const drafts = {};
-      for (const g of loadedGames) {
-        drafts[g.id] = String(Math.round(Number(g.payoutScale ?? 1) * 100));
-      }
-      setScaleDrafts(drafts);
       setAuditRounds(rndRes.rounds || []);
     } catch (err) {
       onNotify(err.message, 'error');
@@ -191,20 +251,27 @@ export default function AdminPanelView({
 
   useEffect(() => {
     if (tab === 'overview') loadOverview();
-    if (tab === 'games') loadGameControl();
+    if (tab === 'games' && gamesSubTab === 'colour') loadColourPanel();
     if (tab === 'users') loadUsers();
-    if (tab === 'transactions') loadTransactions();
-    if (tab === 'bets') loadBets();
-  }, [tab, loadOverview, loadGameControl, loadUsers, loadTransactions, loadBets]);
+    if (tab === 'wallet' && walletSubTab === 'transactions') loadTransactions();
+    if (tab === 'logs' && logsSubTab === 'bets') loadBets();
+  }, [
+    tab,
+    gamesSubTab,
+    walletSubTab,
+    logsSubTab,
+    loadOverview,
+    loadColourPanel,
+    loadUsers,
+    loadTransactions,
+    loadBets,
+  ]);
 
-  // Live Socket.io updates for Game Control distribution & countdown
+  // Live Socket.io updates for Colour Prediction
   useEffect(() => {
     const socket = socketRef?.current;
     if (!socket) return undefined;
-
-    const handleAdminColour = (snap) => {
-      setColourAdmin(snap);
-    };
+    const handleAdminColour = (snap) => setColourAdmin(snap);
     const handleTimer = (tick) => {
       setColourAdmin((prev) =>
         prev
@@ -220,7 +287,6 @@ export default function AdminPanelView({
           : prev
       );
     };
-
     socket.on('admin:colour_update', handleAdminColour);
     socket.on('timer', handleTimer);
     return () => {
@@ -229,7 +295,23 @@ export default function AdminPanelView({
     };
   }, [socketRef]);
 
+  async function handleTopRefresh() {
+    setIsRefreshing(true);
+    try {
+      await checkHealth();
+      if (tab === 'overview') await loadOverview();
+      else if (tab === 'games' && gamesSubTab === 'colour') await loadColourPanel();
+      else if (tab === 'users') await loadUsers();
+      else if (tab === 'wallet' && walletSubTab === 'transactions') await loadTransactions();
+      else if (tab === 'logs' && logsSubTab === 'bets') await loadBets();
+      onNotify('Synced', 'info');
+    } finally {
+      setIsRefreshing(false);
+    }
+  }
+
   async function handleOverride(payload) {
+    setConfirmState(null);
     setGameBusy(true);
     try {
       const res = await adminApi.setColourOverride(payload);
@@ -238,8 +320,8 @@ export default function AdminPanelView({
       );
       onNotify(
         res.mode === 'auto'
-          ? 'Switched back to Auto / Random mode.'
-          : `Manual override set: ${res.manualOverride?.selectionLabel}`,
+          ? 'Switched to Auto RNG'
+          : `Forced ${res.manualOverride?.selectionLabel}`,
         'success'
       );
     } catch (err) {
@@ -254,13 +336,8 @@ export default function AdminPanelView({
     try {
       const res = await adminApi.updateColourSettings(payload);
       setColourAdmin((prev) => (prev ? { ...prev, ...res } : prev));
-      if (res.roundDuration !== undefined) {
-        setRoundDurationInput(String(res.roundDuration));
-      }
-      setGameSettings((prev) =>
-        prev.map((g) => (g.id === 'colour_prediction' ? { ...g, paused: res.paused } : g))
-      );
-      onNotify('Colour Prediction settings updated.', 'success');
+      if (res.roundDuration !== undefined) setRoundDurationInput(String(res.roundDuration));
+      onNotify('Saved', 'success');
     } catch (err) {
       onNotify(err.message, 'error');
     } finally {
@@ -268,92 +345,14 @@ export default function AdminPanelView({
     }
   }
 
-  async function handleToggleGamePause(game) {
-    setGameBusy(true);
-    try {
-      const res = await adminApi.setGameStatus(game.id, { paused: !game.paused });
-      setGameSettings((prev) =>
-        prev.map((g) => (g.id === game.id ? { ...g, paused: res.game.paused } : g))
-      );
-      if (game.id === 'colour_prediction') {
-        setColourAdmin((prev) => (prev ? { ...prev, paused: res.game.paused } : prev));
-      }
-      onNotify(`${game.title} ${res.game.paused ? 'paused' : 'resumed'}.`, 'success');
-    } catch (err) {
-      onNotify(err.message, 'error');
-    } finally {
-      setGameBusy(false);
-    }
-  }
-
-  async function handleSaveGameScale(game, explicitPct) {
-    const rawPct = explicitPct !== undefined ? Number(explicitPct) : Number(scaleDrafts[game.id]);
-    if (!Number.isFinite(rawPct) || rawPct < 50 || rawPct > 120) {
-      onNotify('Payout scale must be between 50% and 120%.', 'error');
-      return;
-    }
-    const payoutScale = Math.round(rawPct) / 100;
-    setGameBusy(true);
-    try {
-      const res = await adminApi.setGameStatus(game.id, { payoutScale });
-      setGameSettings((prev) =>
-        prev.map((g) =>
-          g.id === game.id ? { ...g, payoutScale: res.game.payoutScale } : g
-        )
-      );
-      setScaleDrafts((prev) => ({
-        ...prev,
-        [game.id]: String(Math.round(res.game.payoutScale * 100)),
-      }));
-      onNotify(
-        `${game.title} payout scale set to ${Math.round(res.game.payoutScale * 100)}%.`,
-        'success'
-      );
-    } catch (err) {
-      onNotify(err.message, 'error');
-    } finally {
-      setGameBusy(false);
-    }
-  }
-
-  async function handleBulkGameUpdate(payload, label) {
-    setGameBusy(true);
-    try {
-      const res = await adminApi.bulkUpdateGameSettings(payload);
-      const updatedMap = new Map((res.games || []).map((g) => [g.id, g]));
-      setGameSettings((prev) =>
-        prev.map((g) => {
-          const u = updatedMap.get(g.id);
-          return u ? { ...g, paused: u.paused, payoutScale: u.payoutScale } : g;
-        })
-      );
-      if (payload.payoutScale !== undefined) {
-        const nextPct = String(Math.round(payload.payoutScale * 100));
-        setScaleDrafts((prev) => {
-          const next = { ...prev };
-          for (const g of res.games || []) next[g.id] = nextPct;
-          return next;
-        });
-      }
-      if (payload.paused !== undefined) {
-        setColourAdmin((prev) => (prev ? { ...prev, paused: Boolean(payload.paused) } : prev));
-      }
-      onNotify(label, 'success');
-    } catch (err) {
-      onNotify(err.message, 'error');
-    } finally {
-      setGameBusy(false);
-    }
-  }
-
-  async function handleWalletAdjustSubmit(e) {
-    e.preventDefault();
+  async function executeWalletAdjust() {
     if (!walletModalUser) return;
     const amt = Number(String(walletAmount || '').trim());
     if (!Number.isFinite(amt) || amt <= 0 || amt > 1000000) {
       onNotify('Enter a valid amount between 0.01 and 1,000,000.', 'error');
       return;
     }
+    setConfirmState(null);
     setWalletBusy(true);
     try {
       const targetId = walletModalUser.id;
@@ -367,19 +366,21 @@ export default function AdminPanelView({
         prev.map((u) => {
           if (u.id !== targetId) return u;
           if (res.user) return res.user;
-          return { ...u, wallet_balance: Number.isFinite(nextBalance) ? nextBalance : u.wallet_balance };
+          return {
+            ...u,
+            wallet_balance: Number.isFinite(nextBalance) ? nextBalance : u.wallet_balance,
+          };
         })
       );
       if (currentUserId && targetId === currentUserId && Number.isFinite(nextBalance)) {
         onBalanceSync?.(nextBalance);
       }
       onNotify(
-        `${walletAction === 'credit' ? 'Credited' : 'Debited'} ₹${formatMoney(amt)} for ${targetName}. New balance: ₹${formatMoney(nextBalance)}`,
+        `${walletAction === 'credit' ? '+' : '-'}₹${formatMoney(amt)} for ${targetName}`,
         'success'
       );
       setWalletModalUser(null);
       setWalletAmount('500');
-      // Refresh authoritative DB state on Admin Panel
       loadUsers();
       loadOverview();
     } catch (err) {
@@ -389,21 +390,40 @@ export default function AdminPanelView({
     }
   }
 
-  async function handleToggleBan(u) {
+  async function executeToggleBan(u) {
+    setConfirmState(null);
     try {
       const res = await adminApi.setUserStatus(u.id, !u.is_banned);
       setUsersList((prev) => prev.map((row) => (row.id === u.id ? res.user : row)));
-      onNotify(`${u.username} ${res.user.is_banned ? 'blocked' : 'unblocked'}.`, 'success');
+      onNotify(
+        `${u.username} ${res.user.is_banned ? 'blocked' : 'unblocked'}`,
+        res.user.is_banned ? 'warning' : 'success'
+      );
     } catch (err) {
       onNotify(err.message, 'error');
     }
   }
 
-  async function handleReviewTx(txId, decision) {
+  async function openUserHistory(u) {
+    setHistoryUser(u);
+    setHistoryBets([]);
+    setHistoryLoading(true);
+    try {
+      const res = await adminApi.getBets({ search: u.username, limit: 15 });
+      setHistoryBets(res.bets || []);
+    } catch (err) {
+      onNotify(err.message, 'error');
+    } finally {
+      setHistoryLoading(false);
+    }
+  }
+
+  async function executeReviewTx(txId, decision) {
+    setConfirmState(null);
     setReviewingId(txId);
     try {
       await adminApi.reviewTransaction(txId, decision);
-      onNotify(`Transaction ${decision}d.`, 'success');
+      onNotify(decision === 'approve' ? 'Approved' : 'Rejected', decision === 'approve' ? 'success' : 'warning');
       loadTransactions();
       loadOverview();
     } catch (err) {
@@ -416,1087 +436,1296 @@ export default function AdminPanelView({
   const dist = colourAdmin?.distribution || {
     totalBets: 0,
     totalAmount: 0,
-    colors: { green: { count: 0, amount: 0 }, red: { count: 0, amount: 0 }, violet: { count: 0, amount: 0 } },
+    colors: {
+      green: { count: 0, amount: 0 },
+      red: { count: 0, amount: 0 },
+      violet: { count: 0, amount: 0 },
+    },
     numbers: {},
   };
-  const liveGames = GAMES.filter((g) => g.status === 'live');
-  const netPnL = Number(overview?.netProfitLoss || 0);
+
+  const liveGames = useMemo(() => GAMES.filter((g) => g.status === 'live'), []);
+  const netToday = Number(overview?.netToday || 0);
+  const netAllTime = Number(overview?.netProfitLoss || 0);
+  const activePlayers = Math.max(
+    0,
+    Number(overview?.totalUsers || 0) - Number(overview?.bannedUsers || 0)
+  );
+  const totalPendingDeposits = Math.max(
+    depositStats.pendingCount,
+    Number(overview?.pendingDeposits || 0)
+  );
+  const totalPendingWithdrawals = Math.max(
+    pendingWithdrawalCount,
+    Number(overview?.pendingWithdrawals || 0)
+  );
+  const activeNavLabel = NAV_ITEMS.find((n) => n.id === tab)?.label || 'Overview';
+
+  const healthDotColor =
+    serverHealth.status === 'online'
+      ? 'bg-emerald-400'
+      : serverHealth.status === 'degraded'
+        ? 'bg-amber-400'
+        : serverHealth.status === 'offline'
+          ? 'bg-rose-500'
+          : 'bg-amber-400 animate-pulse';
+
+  const healthLabel =
+    serverHealth.status === 'online'
+      ? serverHealth.latencyMs
+        ? `Online • ${serverHealth.latencyMs}ms`
+        : 'Online'
+      : serverHealth.status === 'degraded'
+        ? 'Degraded'
+        : serverHealth.status === 'offline'
+          ? 'Offline'
+          : 'Checking';
 
   return (
-    <div className="min-h-screen overflow-x-hidden bg-[#0D1017] text-[#F1F5F9] lg:flex">
-      {/* Desktop Fixed Left Sidebar */}
-      <aside className="hidden lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-64 lg:shrink-0 lg:flex-col lg:border-r lg:border-white/[0.07] lg:bg-[#0A0D13]">
-        <div className="flex items-center justify-between border-b border-white/[0.07] px-5 py-4">
-          <div className="flex items-center gap-2">
-            <h1 className="text-lg font-extrabold tracking-tight text-white">
-              Play<span className="text-[#E11D48]">Zone</span>
-            </h1>
-            <span className="rounded-md border border-[#E11D48]/40 bg-[#E11D48]/15 px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase text-[#FDA4AF]">
-              Admin
-            </span>
+    <div className="min-h-screen overflow-x-hidden bg-[#0B0E14] text-[#F1F5F9] lg:flex">
+      {/* Desktop Slim Collapsible Left Sidebar */}
+      <aside
+        className={`hidden transition-[width] duration-200 lg:sticky lg:top-0 lg:flex lg:h-screen lg:shrink-0 lg:flex-col lg:border-r lg:border-white/[0.06] lg:bg-[#0D1119] ${
+          sidebarCollapsed ? 'lg:w-[72px]' : 'lg:w-[240px]'
+        }`}
+      >
+        <div
+          className={`flex h-[61px] items-center border-b border-white/[0.06] ${
+            sidebarCollapsed ? 'justify-center px-2' : 'justify-between px-4'
+          }`}
+        >
+          <div className="flex items-center gap-2.5 overflow-hidden">
+            <img
+              src="/icons/icon-192.png"
+              alt="PZ Admin"
+              className="h-8 w-8 shrink-0 rounded-lg border border-white/10"
+            />
+            {!sidebarCollapsed && (
+              <div className="min-w-0">
+                <div className="truncate text-sm font-extrabold tracking-tight text-white">
+                  PZ <span className="text-[#E11D48]">Admin</span>
+                </div>
+                <div className="truncate text-[10px] font-medium text-slate-500">
+                  Command Center
+                </div>
+              </div>
+            )}
           </div>
+          {!sidebarCollapsed && (
+            <button
+              type="button"
+              onClick={() => setSidebarCollapsed(true)}
+              className="rounded-lg p-1.5 text-slate-400 transition hover:bg-white/[0.06] hover:text-white"
+              title="Collapse sidebar"
+            >
+              <PanelLeftClose className="h-4 w-4" />
+            </button>
+          )}
         </div>
 
-        <nav className="flex-1 space-y-1 overflow-y-auto p-3">
-          <div className="px-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-500">
-            Command Center
-          </div>
-          {PRIMARY_SIDEBAR_TABS.map((t) => {
-            const Icon = t.icon;
-            const active = tab === t.id;
+        <nav className="flex-1 space-y-1 overflow-y-auto p-2.5">
+          {sidebarCollapsed && (
+            <button
+              type="button"
+              onClick={() => setSidebarCollapsed(false)}
+              className="mb-2 flex w-full items-center justify-center rounded-xl p-2.5 text-slate-400 transition hover:bg-white/[0.06] hover:text-white"
+              title="Expand sidebar"
+            >
+              <PanelLeftOpen className="h-4 w-4" />
+            </button>
+          )}
+          {NAV_ITEMS.map((item) => {
+            const Icon = item.icon;
+            const active = tab === item.id;
+            const showBadge =
+              (item.id === 'wallet' && totalPendingDeposits + totalPendingWithdrawals > 0) ||
+              false;
             return (
               <button
-                key={t.id}
+                key={item.id}
                 type="button"
-                onClick={() => setTab(t.id)}
-                className={`flex w-full items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-left text-xs font-bold transition ${
+                onClick={() => setTab(item.id)}
+                title={sidebarCollapsed ? item.label : undefined}
+                className={`relative flex w-full items-center rounded-xl py-2.5 text-xs font-semibold transition ${
+                  sidebarCollapsed ? 'justify-center px-2' : 'gap-2.5 px-3'
+                } ${
                   active
-                    ? 'bg-[#E11D48]/20 text-white ring-1 ring-[#E11D48]/45'
+                    ? 'bg-[#E11D48]/15 text-white ring-1 ring-[#E11D48]/35'
                     : 'text-slate-400 hover:bg-white/[0.04] hover:text-white'
                 }`}
               >
-                <Icon className={`h-4 w-4 ${active ? 'text-[#FB7185]' : ''}`} />
-                {t.label}
-              </button>
-            );
-          })}
-
-          <div className="px-3 pb-1 pt-4 text-[10px] font-bold uppercase tracking-wider text-slate-500">
-            Detailed Views
-          </div>
-          {EXTRA_SIDEBAR_TABS.map((t) => {
-            const Icon = t.icon;
-            const active = tab === t.id;
-            return (
-              <button
-                key={t.id}
-                type="button"
-                onClick={() => setTab(t.id)}
-                className={`flex w-full items-center gap-2.5 rounded-xl px-3.5 py-2 text-left text-xs font-semibold transition ${
-                  active
-                    ? 'bg-white/[0.08] text-white'
-                    : 'text-slate-400 hover:bg-white/[0.04] hover:text-white'
-                }`}
-              >
-                <Icon className="h-3.5 w-3.5" />
-                {t.label}
+                <Icon className={`h-4 w-4 shrink-0 ${active ? 'text-[#FB7185]' : ''}`} />
+                {!sidebarCollapsed && <span className="truncate">{item.label}</span>}
+                {showBadge && !sidebarCollapsed && (
+                  <span className="tabular-nums ml-auto rounded-full bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-bold text-amber-400">
+                    {totalPendingDeposits + totalPendingWithdrawals}
+                  </span>
+                )}
+                {showBadge && sidebarCollapsed && (
+                  <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-amber-400" />
+                )}
               </button>
             );
           })}
         </nav>
 
-        <div className="border-t border-white/[0.07] p-3">
+        <div className="space-y-2 border-t border-white/[0.06] p-2.5">
+          {!sidebarCollapsed && adminUser && (
+            <div className="rounded-xl border border-white/[0.05] bg-[#121721] px-3 py-2">
+              <div className="truncate text-xs font-bold text-white">{adminUser.username}</div>
+              <div className="truncate text-[10px] text-slate-400">
+                {adminUser.email || adminUser.phone || 'Administrator'}
+              </div>
+            </div>
+          )}
           <button
             type="button"
-            onClick={onExitAdmin}
-            className="flex w-full items-center justify-center gap-2 rounded-xl border border-white/10 bg-[#161B24] py-2.5 text-xs font-bold text-slate-200 transition hover:border-white/25 hover:text-white"
+            onClick={() =>
+              setConfirmState({
+                title: 'Sign Out of PZ Admin?',
+                message: 'You will need your admin credentials to sign back in.',
+                confirmLabel: 'Sign Out',
+                variant: 'danger',
+                onConfirm: () => {
+                  setConfirmState(null);
+                  onExitAdmin();
+                },
+              })
+            }
+            className={`btn-subtle flex w-full items-center justify-center rounded-xl py-2 text-xs font-semibold text-slate-300 ${
+              sidebarCollapsed ? 'px-2' : 'gap-2 px-3'
+            }`}
+            title="Sign Out"
           >
-            <ArrowLeft className="h-4 w-4" />
-            Sign Out
+            <LogOut className="h-4 w-4 shrink-0" />
+            {!sidebarCollapsed && <span>Sign Out</span>}
           </button>
         </div>
       </aside>
 
-      {/* Main Content Area */}
+      {/* Main Column */}
       <div className="min-w-0 flex-1">
-        {/* Top Bar (Mobile primary / Desktop actions) */}
-        <header className="sticky top-0 z-40 border-b border-white/[0.07] bg-[#0D1017]/95">
-          <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-3 py-2.5 sm:px-5 sm:py-3">
+        {/* Sticky Top Bar (Desktop + Mobile) */}
+        <header className="sticky top-0 z-30 border-b border-white/[0.06] bg-[#0B0E14]/95 backdrop-blur-md">
+          <div className="mx-auto flex h-[53px] max-w-7xl items-center justify-between gap-2 px-3 sm:px-5 lg:h-[61px]">
+            {/* Left: Brand icon (mobile) + Active title + Admin badge */}
             <div className="flex min-w-0 items-center gap-2.5">
-              <button
-                type="button"
-                onClick={onExitAdmin}
-                className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-white/10 bg-[#161B24] px-2.5 py-2 text-xs font-semibold text-white transition hover:border-white/25 lg:hidden"
-              >
-                <ArrowLeft className="h-4 w-4" />
-              </button>
-              <div className="min-w-0">
-                <div className="flex items-center gap-2">
-                  <h1 className="truncate text-sm font-extrabold tracking-tight text-white sm:text-base">
-                    {ADMIN_TABS.find((t) => t.id === tab)?.label || 'Admin Panel'}
-                  </h1>
-                  <span className="hidden rounded-md border border-[#E11D48]/40 bg-[#E11D48]/15 px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase text-[#FDA4AF] sm:inline">
-                    Standalone /admin
-                  </span>
-                </div>
-              </div>
+              <img
+                src="/icons/icon-192.png"
+                alt="PZ"
+                className="h-7 w-7 shrink-0 rounded-lg border border-white/10 lg:hidden"
+              />
+              <h1 className="truncate text-sm font-bold tracking-tight text-white sm:text-base">
+                {activeNavLabel}
+              </h1>
+              <span className="hidden rounded-md border border-[#E11D48]/30 bg-[#E11D48]/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-[#FB7185] sm:inline-flex">
+                Admin
+              </span>
             </div>
 
-            <button
-              type="button"
-              onClick={() => {
-                if (tab === 'overview') loadOverview();
-                if (tab === 'games') loadGameControl();
-                if (tab === 'users') loadUsers();
-                if (tab === 'transactions') loadTransactions();
-                if (tab === 'bets') loadBets();
-              }}
-              className="btn-crimson inline-flex shrink-0 items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold"
-            >
-              <RefreshCw className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Refresh</span>
-            </button>
+            {/* Right: Live Health Dot + Install App Button + Refresh */}
+            <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+              <div
+                className="inline-flex items-center gap-1.5 rounded-xl border border-white/[0.06] bg-[#121721] px-2.5 py-1.5 text-[11px] font-semibold text-slate-300"
+                title={`API Server: ${healthLabel}`}
+              >
+                <span className={`h-2 w-2 shrink-0 rounded-full ${healthDotColor}`} />
+                <span className="tabular-nums hidden md:inline">{healthLabel}</span>
+              </div>
+
+              {pwa && !pwa.isInstalled && (
+                <button
+                  type="button"
+                  onClick={() => pwa.triggerInstall()}
+                  className="btn-crimson inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-bold sm:px-3"
+                  title="Install Admin App"
+                >
+                  <Download className="h-3.5 w-3.5 shrink-0" />
+                  <span className="hidden sm:inline">Install App</span>
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={handleTopRefresh}
+                disabled={isRefreshing}
+                className="btn-subtle inline-flex items-center justify-center gap-1.5 rounded-xl p-1.5 text-xs font-semibold sm:px-3 sm:py-1.5"
+                title="Refresh data"
+              >
+                <RefreshCw className={`h-3.5 w-3.5 ${isRefreshing ? 'animate-spin' : ''}`} />
+                <span className="hidden sm:inline">Refresh</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() =>
+                  setConfirmState({
+                    title: 'Sign Out of PZ Admin?',
+                    message: 'You will need your admin credentials to sign back in.',
+                    confirmLabel: 'Sign Out',
+                    variant: 'danger',
+                    onConfirm: () => {
+                      setConfirmState(null);
+                      onExitAdmin();
+                    },
+                  })
+                }
+                className="btn-subtle inline-flex items-center justify-center rounded-xl p-1.5 text-slate-300 lg:hidden"
+                title="Sign Out"
+                aria-label="Sign Out"
+              >
+                <LogOut className="h-3.5 w-3.5" />
+              </button>
+            </div>
           </div>
         </header>
 
-        <main className="relative z-10 mx-auto max-w-7xl space-y-5 px-3 pb-16 pt-4 sm:px-5 sm:pt-5">
-          {/* Mobile Horizontal Pill Tabs (Desktop uses fixed left sidebar) */}
-          <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-1 lg:hidden">
-            {ADMIN_TABS.map((t) => {
-              const Icon = t.icon;
-              const active = tab === t.id;
-              return (
-                <button
-                  key={t.id}
-                  type="button"
-                  onClick={() => setTab(t.id)}
-                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold transition active:scale-95 ${
-                    active
-                      ? 'bg-[#E11D48] text-white'
-                      : 'border border-white/[0.08] bg-[#161B24] text-slate-400 hover:text-white'
-                  }`}
-                >
-                  <Icon className="h-3.5 w-3.5" />
-                  {t.label}
-                </button>
-              );
-            })}
-          </div>
+        {/* Scrollable Workspace Content */}
+        <main className="pb-mobile-nav mx-auto max-w-7xl space-y-4 px-3 pt-4 sm:px-5 sm:pt-5 lg:pb-10">
+          {/* ── 1. OVERVIEW (KPI BENTO GRID) ──────────────────────────────── */}
+          {tab === 'overview' && (
+            <div className="animate-fade-in-up space-y-4">
+              {loadingOverview && !overview ? (
+                <OverviewSkeleton />
+              ) : (
+                <>
+                  {/* Primary 4 KPI Bento Cards */}
+                  <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+                    <div className="cmd-card rounded-2xl p-4 sm:p-5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-medium text-slate-400">
+                          Today&apos;s Profit / P&amp;L
+                        </span>
+                        {netToday >= 0 ? (
+                          <TrendingUp className="h-4 w-4 text-emerald-400" />
+                        ) : (
+                          <TrendingDown className="h-4 w-4 text-rose-400" />
+                        )}
+                      </div>
+                      <div
+                        className={`tabular-nums mt-2 text-xl font-extrabold tracking-tight sm:text-2xl ${
+                          netToday >= 0 ? 'text-emerald-400' : 'text-rose-400'
+                        }`}
+                      >
+                        {netToday >= 0 ? '+' : ''}₹{formatMoney(netToday)}
+                      </div>
+                      <div className="tabular-nums mt-1 text-[11px] text-slate-500">
+                        All-time: {netAllTime >= 0 ? '+' : ''}₹{formatMoney(netAllTime)}
+                      </div>
+                    </div>
 
-          {/* ── 1b. BONUSES & SETTINGS TAB (Referrals + APK Download) ───────── */}
-          {tab === 'bonuses' && <AdminBonusesSettingsSection onNotify={onNotify} />}
+                    <div className="cmd-card rounded-2xl p-4 sm:p-5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-medium text-slate-400">Total Deposits</span>
+                        <ArrowDownLeft className="h-4 w-4 text-emerald-400" />
+                      </div>
+                      <div className="tabular-nums mt-2 text-xl font-extrabold tracking-tight text-white sm:text-2xl">
+                        ₹{formatMoney(depositStats.totalApproved)}
+                      </div>
+                      <div className="tabular-nums mt-1 text-[11px] text-emerald-400/90">
+                        Today: ₹{formatMoney(depositStats.approvedToday)}
+                      </div>
+                    </div>
 
-          {/* ── 1c. DEDICATED AUDIT LOGS TAB ────────────────────────────────── */}
-          {tab === 'audit' && <AdminAuditLogsSection onNotify={onNotify} />}
-
-        {/* ── 1. OVERVIEW TAB ─────────────────────────────────────────────── */}
-        {tab === 'overview' && (
-          <div className="animate-fade-in-up space-y-4">
-            {loadingOverview && !overview ? (
-              <div className="flex items-center justify-center py-12 text-xs text-slate-400">
-                <Loader2 className="mr-2 h-5 w-5 animate-spin text-emerald-400" />
-                Loading dashboard metrics...
-              </div>
-            ) : (
-              <>
-                <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
-                  <div className="glass-card rounded-2xl p-4">
-                    <div className="text-[11px] font-medium text-slate-400">Total Users</div>
-                    <div className="mt-1.5 font-mono text-2xl font-extrabold text-white">
-                      {overview?.totalUsers ?? 0}
-                    </div>
-                    <div className="mt-1 text-[10px] text-slate-500">
-                      {overview?.bannedUsers ?? 0} blocked
-                    </div>
-                  </div>
-                  <div className="glass-card rounded-2xl p-4">
-                    <div className="text-[11px] font-medium text-slate-400">Total Bets Today</div>
-                    <div className="mt-1.5 font-mono text-2xl font-extrabold text-white">
-                      {overview?.totalBetsToday ?? 0}
-                    </div>
-                    <div className="mt-1 text-[10px] text-slate-500">
-                      All-time: {overview?.totalBets ?? 0}
-                    </div>
-                  </div>
-                  <div className="glass-card rounded-2xl p-4">
-                    <div className="text-[11px] font-medium text-slate-400">Total Bet Volume</div>
-                    <div className="mt-1.5 font-mono text-xl font-extrabold text-white">
-                      {formatMoney(overview?.totalBetVolume)}
-                    </div>
-                    <div className="mt-1 text-[10px] text-slate-500">
-                      Today: {formatMoney(overview?.volumeToday)}
-                    </div>
-                  </div>
-                  <div className="glass-card rounded-2xl p-4">
-                    <div className="text-[11px] font-medium text-slate-400">Total Payouts</div>
-                    <div className="mt-1.5 font-mono text-xl font-extrabold text-amber-300">
-                      {formatMoney(overview?.totalPayouts)}
-                    </div>
-                    <div className="mt-1 text-[10px] text-slate-500">
-                      Today: {formatMoney(overview?.payoutsToday)}
-                    </div>
-                  </div>
-                  <div className="glass-card col-span-2 rounded-2xl border-emerald-500/25 p-4 lg:col-span-1">
-                    <div className="text-[11px] font-medium text-slate-400">Net Profit / Loss</div>
-                    <div
-                      className={`mt-1.5 flex items-center gap-1 font-mono text-xl font-extrabold ${
-                        netPnL >= 0 ? 'text-emerald-300' : 'text-rose-300'
-                      }`}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setWalletSubTab('withdrawals');
+                        setTab('wallet');
+                      }}
+                      className="cmd-card-interactive rounded-2xl p-4 text-left sm:p-5"
                     >
-                      {netPnL >= 0 ? (
-                        <TrendingUp className="h-4 w-4" />
-                      ) : (
-                        <TrendingDown className="h-4 w-4" />
-                      )}
-                      {netPnL >= 0 ? '+' : ''}
-                      {formatMoney(netPnL)}
-                    </div>
-                    <div className="mt-1 text-[10px] text-slate-500">
-                      Today: {formatMoney(overview?.netToday)}
-                    </div>
-                  </div>
-                </div>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-medium text-slate-400">
+                          Pending Withdrawals
+                        </span>
+                        <ArrowUpRight className="h-4 w-4 text-amber-400" />
+                      </div>
+                      <div
+                        className={`tabular-nums mt-2 text-xl font-extrabold tracking-tight sm:text-2xl ${
+                          totalPendingWithdrawals > 0 ? 'text-amber-400' : 'text-white'
+                        }`}
+                      >
+                        {totalPendingWithdrawals}
+                      </div>
+                      <div className="mt-1 text-[11px] text-slate-500">Tap to review payouts</div>
+                    </button>
 
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                  <div className="glass-card rounded-2xl p-4">
-                    <div className="text-xs text-slate-400">Total User Wallet Liability</div>
-                    <div className="mt-1 font-mono text-lg font-extrabold text-white">
-                      {formatMoney(overview?.totalUserBalances)}
-                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setTab('users')}
+                      className="cmd-card-interactive rounded-2xl p-4 text-left sm:p-5"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-medium text-slate-400">Active Players</span>
+                        <Users className="h-4 w-4 text-blue-400" />
+                      </div>
+                      <div className="tabular-nums mt-2 text-xl font-extrabold tracking-tight text-white sm:text-2xl">
+                        {activePlayers}
+                      </div>
+                      <div className="tabular-nums mt-1 text-[11px] text-slate-500">
+                        {overview?.totalUsers ?? 0} total • {overview?.bannedUsers ?? 0} blocked
+                      </div>
+                    </button>
                   </div>
+
+                  {/* Secondary Metrics + Live Action Alerts */}
+                  <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
+                    <section className="cmd-card rounded-2xl p-4 sm:p-5 lg:col-span-2">
+                      <div className="mb-3 flex items-center gap-2">
+                        <Activity className="h-4 w-4 text-blue-400" />
+                        <h2 className="text-sm font-bold text-white">Platform Snapshot</h2>
+                      </div>
+                      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+                        <div className="rounded-xl border border-white/[0.05] bg-[#0B0E14] p-3">
+                          <div className="text-[10px] font-medium text-slate-400">Bets Today</div>
+                          <div className="tabular-nums mt-1 text-lg font-extrabold text-white">
+                            {overview?.totalBetsToday ?? 0}
+                          </div>
+                          <div className="tabular-nums text-[10px] text-slate-500">
+                            All: {overview?.totalBets ?? 0}
+                          </div>
+                        </div>
+                        <div className="rounded-xl border border-white/[0.05] bg-[#0B0E14] p-3">
+                          <div className="text-[10px] font-medium text-slate-400">
+                            Volume Today
+                          </div>
+                          <div className="tabular-nums mt-1 text-base font-extrabold text-white">
+                            ₹{formatMoney(overview?.volumeToday)}
+                          </div>
+                          <div className="tabular-nums text-[10px] text-slate-500">
+                            All: ₹{formatMoney(overview?.totalBetVolume)}
+                          </div>
+                        </div>
+                        <div className="rounded-xl border border-white/[0.05] bg-[#0B0E14] p-3">
+                          <div className="text-[10px] font-medium text-slate-400">
+                            Payouts Today
+                          </div>
+                          <div className="tabular-nums mt-1 text-base font-extrabold text-amber-400">
+                            ₹{formatMoney(overview?.payoutsToday)}
+                          </div>
+                          <div className="tabular-nums text-[10px] text-slate-500">
+                            All: ₹{formatMoney(overview?.totalPayouts)}
+                          </div>
+                        </div>
+                        <div className="rounded-xl border border-white/[0.05] bg-[#0B0E14] p-3">
+                          <div className="text-[10px] font-medium text-slate-400">
+                            Wallet Liability
+                          </div>
+                          <div className="tabular-nums mt-1 text-base font-extrabold text-white">
+                            ₹{formatMoney(overview?.totalUserBalances)}
+                          </div>
+                          <div className="text-[10px] text-slate-500">User balances</div>
+                        </div>
+                      </div>
+                    </section>
+
+                    {/* Live Action Alerts */}
+                    <section className="cmd-card rounded-2xl p-4 sm:p-5">
+                      <div className="mb-3 flex items-center gap-2">
+                        <AlertCircle className="h-4 w-4 text-amber-400" />
+                        <h2 className="text-sm font-bold text-white">Live Action Alerts</h2>
+                      </div>
+                      <div className="space-y-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setWalletSubTab('deposits');
+                            setTab('wallet');
+                          }}
+                          className="flex w-full items-center justify-between rounded-xl border border-white/[0.06] bg-[#0B0E14] px-3 py-2.5 text-left transition hover:border-emerald-500/35"
+                        >
+                          <div className="flex items-center gap-2.5">
+                            <span
+                              className={`h-2 w-2 rounded-full ${
+                                totalPendingDeposits > 0 ? 'bg-amber-400' : 'bg-emerald-400'
+                              }`}
+                            />
+                            <span className="text-xs font-semibold text-white">
+                              Pending Deposits
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-1.5">
+                            <span
+                              className={`tabular-nums rounded-md px-2 py-0.5 text-[11px] font-bold ${
+                                totalPendingDeposits > 0
+                                  ? 'bg-amber-500/15 text-amber-400'
+                                  : 'bg-emerald-500/10 text-emerald-400'
+                              }`}
+                            >
+                              {totalPendingDeposits}
+                            </span>
+                            <ChevronRight className="h-3.5 w-3.5 text-slate-500" />
+                          </div>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setWalletSubTab('withdrawals');
+                            setTab('wallet');
+                          }}
+                          className="flex w-full items-center justify-between rounded-xl border border-white/[0.06] bg-[#0B0E14] px-3 py-2.5 text-left transition hover:border-amber-500/35"
+                        >
+                          <div className="flex items-center gap-2.5">
+                            <span
+                              className={`h-2 w-2 rounded-full ${
+                                totalPendingWithdrawals > 0 ? 'bg-amber-400' : 'bg-emerald-400'
+                              }`}
+                            />
+                            <span className="text-xs font-semibold text-white">
+                              Pending Withdrawals
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-1.5">
+                            <span
+                              className={`tabular-nums rounded-md px-2 py-0.5 text-[11px] font-bold ${
+                                totalPendingWithdrawals > 0
+                                  ? 'bg-amber-500/15 text-amber-400'
+                                  : 'bg-emerald-500/10 text-emerald-400'
+                              }`}
+                            >
+                              {totalPendingWithdrawals}
+                            </span>
+                            <ChevronRight className="h-3.5 w-3.5 text-slate-500" />
+                          </div>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setGamesSubTab('registry');
+                            setTab('games');
+                          }}
+                          className="flex w-full items-center justify-between rounded-xl border border-white/[0.06] bg-[#0B0E14] px-3 py-2.5 text-left transition hover:border-[#E11D48]/35"
+                        >
+                          <div className="flex items-center gap-2.5">
+                            <SlidersHorizontal className="h-3.5 w-3.5 text-[#FB7185]" />
+                            <span className="text-xs font-semibold text-white">
+                              Game Control (24)
+                            </span>
+                          </div>
+                          <ChevronRight className="h-3.5 w-3.5 text-slate-500" />
+                        </button>
+                      </div>
+                    </section>
+                  </div>
+                </>
+              )}
+            </div>
+          )}
+
+          {/* ── 2. GAMES TAB ──────────────────────────────────────────────── */}
+          {tab === 'games' && (
+            <div className="space-y-4">
+              <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto">
+                {[
+                  { id: 'registry', label: 'All Games (24)' },
+                  { id: 'colour', label: 'Colour Live' },
+                  { id: 'timers', label: 'Live Timers' },
+                ].map((s) => (
                   <button
+                    key={s.id}
                     type="button"
-                    onClick={() => {
-                      setTxTypeFilter('deposit');
-                      setTxStatusFilter('pending');
-                      setTab('transactions');
-                    }}
-                    className="glass-card rounded-2xl p-4 text-left transition hover:border-emerald-400/40"
-                  >
-                    <div className="text-xs text-slate-400">Pending Deposits</div>
-                    <div className="mt-1 font-mono text-lg font-extrabold text-emerald-300">
-                      {overview?.pendingDeposits ?? 0}
-                    </div>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setTxTypeFilter('withdrawal');
-                      setTxStatusFilter('pending');
-                      setTab('transactions');
-                    }}
-                    className="glass-card rounded-2xl p-4 text-left transition hover:border-amber-400/40"
-                  >
-                    <div className="text-xs text-slate-400">Pending Withdrawals</div>
-                    <div className="mt-1 font-mono text-lg font-extrabold text-amber-300">
-                      {overview?.pendingWithdrawals ?? 0}
-                    </div>
-                  </button>
-                </div>
-              </>
-            )}
-          </div>
-        )}
-
-        {/* ── 1b. LIVE GAME TIMERS & CONTROLS TAB ─────────────────────────── */}
-        {tab === 'timers' && (
-          <AdminTimersSection socketRef={socketRef} onNotify={onNotify} />
-        )}
-
-        {/* ── 2. GAME CONTROL TAB (All 24 Games Central Registry) ─────────── */}
-        {tab === 'games' && (
-          <div className="animate-fade-in-up space-y-5">
-            <AdminGameControlSection socketRef={socketRef} onNotify={onNotify} />
-            {/* Live Period + Override Panel */}
-            <section className="glass-card space-y-5 rounded-3xl border-emerald-500/25 p-5">
-              <div className="flex flex-wrap items-center justify-between gap-4">
-                <div>
-                  <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-emerald-300">
-                    <span>Colour Prediction • Live Round</span>
-                    {colourAdmin?.paused && (
-                      <span className="rounded bg-amber-500/20 px-1.5 py-0.5 text-[10px] text-amber-300">
-                        PAUSED
-                      </span>
-                    )}
-                  </div>
-                  <div className="mt-1 font-mono text-2xl font-extrabold text-white">
-                    #{colourAdmin?.roundCode || '—'}
-                  </div>
-                  <div className="mt-1 text-xs text-slate-400">
-                    {dist.totalBets} bet(s) placed • Total Stake:{' '}
-                    <span className="font-mono font-bold text-white">
-                      {formatMoney(dist.totalAmount)}
-                    </span>
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-3">
-                  <div className="rounded-2xl border border-emerald-400/35 bg-emerald-500/10 px-4 py-2 text-center">
-                    <div className="flex items-center justify-center gap-1 text-[10px] font-bold uppercase text-emerald-300">
-                      <Clock className="h-3 w-3" />
-                      Timer
-                    </div>
-                    <div className="font-mono text-2xl font-extrabold text-white">
-                      00:{String(Math.max(0, colourAdmin?.secondsLeft ?? 0)).padStart(2, '0')}
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    disabled={gameBusy}
-                    onClick={() => handleColourSettings({ paused: !colourAdmin?.paused })}
-                    className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-3 text-xs font-extrabold transition ${
-                      colourAdmin?.paused
-                        ? 'bg-emerald-500 text-[#06120D]'
-                        : 'border border-amber-400/40 bg-amber-500/15 text-amber-200'
+                    onClick={() => setGamesSubTab(s.id)}
+                    className={`shrink-0 rounded-xl px-3.5 py-2 text-xs font-semibold transition ${
+                      gamesSubTab === s.id
+                        ? 'bg-white/[0.1] text-white ring-1 ring-white/15'
+                        : 'text-slate-400 hover:bg-white/[0.04] hover:text-white'
                     }`}
                   >
-                    {colourAdmin?.paused ? <Play className="h-4 w-4" /> : <Pause className="h-4 w-4" />}
-                    {colourAdmin?.paused ? 'Resume' : 'Pause'}
+                    {s.label}
                   </button>
-                </div>
+                ))}
               </div>
 
-              {/* Real-Time Bet Distribution */}
-              <div>
-                <div className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-400">
-                  Real-Time Bet Distribution
-                </div>
-                <div className="grid grid-cols-3 gap-3">
-                  {[
-                    { key: 'green', label: 'Green', color: 'border-emerald-400/35 bg-emerald-500/10 text-emerald-300' },
-                    { key: 'violet', label: 'Violet', color: 'border-violet-400/35 bg-violet-500/10 text-violet-300' },
-                    { key: 'red', label: 'Red', color: 'border-rose-400/35 bg-rose-500/10 text-rose-300' },
-                  ].map((c) => {
-                    const stat = dist.colors?.[c.key] || { count: 0, amount: 0 };
-                    return (
-                      <div key={c.key} className={`rounded-2xl border p-3.5 ${c.color}`}>
-                        <div className="text-xs font-bold uppercase">{c.label}</div>
-                        <div className="mt-1 font-mono text-lg font-extrabold text-white">
-                          {formatMoney(stat.amount)}
+              {gamesSubTab === 'registry' && (
+                <AdminGameControlSection socketRef={socketRef} onNotify={onNotify} />
+              )}
+
+              {gamesSubTab === 'timers' && (
+                <AdminTimersSection socketRef={socketRef} onNotify={onNotify} />
+              )}
+
+              {gamesSubTab === 'colour' && (
+                <div className="animate-fade-in-up space-y-4">
+                  <section className="cmd-card space-y-5 rounded-2xl p-4 sm:p-5">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div>
+                        <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-emerald-400">
+                          <span>Colour Prediction • Live</span>
+                          {colourAdmin?.paused && (
+                            <span className="rounded bg-amber-500/20 px-1.5 py-0.5 text-[10px] text-amber-400">
+                              PAUSED
+                            </span>
+                          )}
                         </div>
-                        <div className="text-[10px] opacity-80">{stat.count} bet(s)</div>
-                      </div>
-                    );
-                  })}
-                </div>
-
-                <div className="mt-3 grid grid-cols-5 gap-2 sm:grid-cols-10">
-                  {Array.from({ length: 10 }, (_, n) => {
-                    const stat = dist.numbers?.[String(n)] || { count: 0, amount: 0 };
-                    return (
-                      <div
-                        key={n}
-                        className="rounded-xl border border-white/[0.08] bg-white/[0.03] p-2 text-center"
-                      >
-                        <div className="font-mono text-xs font-extrabold text-white">{n}</div>
-                        <div className="mt-0.5 font-mono text-[10px] font-bold text-emerald-300">
-                          {stat.amount > 0 ? formatMoney(stat.amount) : '0'}
+                        <div className="tabular-nums mt-1 font-mono text-2xl font-extrabold text-white">
+                          #{colourAdmin?.roundCode || '—'}
                         </div>
-                        <div className="text-[9px] text-slate-500">{stat.count}</div>
+                        <div className="tabular-nums mt-1 text-xs text-slate-400">
+                          {dist.totalBets} bet(s) • Stake:{' '}
+                          <span className="font-bold text-white">
+                            ₹{formatMoney(dist.totalAmount)}
+                          </span>
+                        </div>
                       </div>
-                    );
-                  })}
-                </div>
-              </div>
 
-              {/* Manual Result Override */}
-              <div className="rounded-2xl border border-white/[0.08] bg-[#0B0E14]/75 p-4">
-                <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <div className="text-xs font-bold uppercase tracking-wider text-white">
-                      Result Mode &amp; Manual Override
-                    </div>
-                    <div className="mt-0.5 text-[11px] text-slate-400">
-                      Current Mode:{' '}
-                      <span
-                        className={`font-bold ${
-                          colourAdmin?.mode === 'manual' ? 'text-amber-300' : 'text-emerald-300'
-                        }`}
-                      >
-                        {colourAdmin?.mode === 'manual'
-                          ? `MANUAL → ${colourAdmin.manualOverride?.selectionLabel}`
-                          : 'AUTO / RANDOM'}
-                      </span>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    disabled={gameBusy || colourAdmin?.mode !== 'manual'}
-                    onClick={() => handleOverride({ mode: 'auto' })}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-400/40 bg-emerald-500/15 px-3 py-2 text-xs font-bold text-emerald-200 disabled:opacity-40"
-                  >
-                    <Shuffle className="h-3.5 w-3.5" />
-                    Auto / Random
-                  </button>
-                </div>
-
-                <div className="flex flex-wrap gap-2">
-                  {['green', 'violet', 'red'].map((c) => (
-                    <button
-                      key={c}
-                      type="button"
-                      disabled={gameBusy}
-                      onClick={() => handleOverride({ mode: 'manual', color: c })}
-                      className={`rounded-xl px-4 py-2 text-xs font-extrabold uppercase transition ${
-                        c === 'green'
-                          ? 'bg-emerald-500/20 text-emerald-300 ring-1 ring-emerald-400/40 hover:bg-emerald-500 hover:text-[#06120D]'
-                          : c === 'violet'
-                            ? 'bg-violet-500/20 text-violet-300 ring-1 ring-violet-400/40 hover:bg-violet-500 hover:text-white'
-                            : 'bg-rose-500/20 text-rose-300 ring-1 ring-rose-400/40 hover:bg-rose-500 hover:text-white'
-                      }`}
-                    >
-                      Force {c}
-                    </button>
-                  ))}
-                </div>
-
-                <div className="mt-3 grid grid-cols-5 gap-2 sm:grid-cols-10">
-                  {Array.from({ length: 10 }, (_, n) => {
-                    const selected =
-                      colourAdmin?.mode === 'manual' && colourAdmin?.manualOverride?.number === n;
-                    return (
-                      <button
-                        key={n}
-                        type="button"
-                        disabled={gameBusy}
-                        onClick={() => handleOverride({ mode: 'manual', number: n })}
-                        className={`rounded-xl py-2 font-mono text-xs font-extrabold transition ${
-                          selected
-                            ? 'bg-amber-400 text-[#1D1303] ring-2 ring-amber-200'
-                            : 'border border-white/15 bg-white/[0.05] text-white hover:border-amber-400/50'
-                        }`}
-                      >
-                        {n}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Round Duration Setting */}
-              <div className="flex flex-wrap items-end gap-3 border-t border-white/[0.07] pt-4">
-                <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-300">
-                    Round Duration (seconds, 15–300)
-                  </label>
-                  <input
-                    type="number"
-                    min="15"
-                    max="300"
-                    value={roundDurationInput}
-                    onChange={(e) => setRoundDurationInput(e.target.value)}
-                    className="w-36 rounded-xl border border-white/15 bg-[#0B0E14] px-3 py-2 font-mono text-sm text-white outline-none focus:border-emerald-400/60"
-                  />
-                </div>
-                <button
-                  type="button"
-                  disabled={gameBusy}
-                  onClick={() =>
-                    handleColourSettings({ roundDuration: Number(roundDurationInput) })
-                  }
-                  className="rounded-xl bg-gradient-to-r from-emerald-500 to-teal-400 px-4 py-2 text-xs font-extrabold text-[#06120D]"
-                >
-                  Save Duration
-                </button>
-              </div>
-            </section>
-
-            {/* All Games Control: Pause / Resume + Payout/RTP Scale + Live Stats */}
-            <section className="glass-card rounded-3xl p-4 sm:p-5">
-              <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-                <div>
-                  <h3 className="text-sm font-bold text-white">
-                    All Games Control ({gameSettings.length} Live Games)
-                  </h3>
-                  <p className="mt-0.5 text-[11px] text-slate-400">
-                    Pause/Resume aur Payout / Win-Rate Scale (50%–120%) database me save hota hai aur sab games par turant apply hota hai.
-                  </p>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    disabled={gameBusy}
-                    onClick={() => handleBulkGameUpdate({ paused: false }, 'All games resumed.')}
-                    className="rounded-xl bg-emerald-500/20 px-3 py-1.5 text-[11px] font-bold text-emerald-300 ring-1 ring-emerald-400/30 transition hover:bg-emerald-500/30 disabled:opacity-50"
-                  >
-                    Resume All
-                  </button>
-                  <button
-                    type="button"
-                    disabled={gameBusy}
-                    onClick={() => handleBulkGameUpdate({ paused: true }, 'All games paused.')}
-                    className="rounded-xl bg-amber-500/15 px-3 py-1.5 text-[11px] font-bold text-amber-200 ring-1 ring-amber-400/30 transition hover:bg-amber-500/25 disabled:opacity-50"
-                  >
-                    Pause All
-                  </button>
-                  <div className="flex items-center gap-1.5 rounded-xl border border-white/10 bg-[#0B0E14]/80 px-2 py-1">
-                    <input
-                      type="number"
-                      min="50"
-                      max="120"
-                      value={bulkScalePct}
-                      onChange={(e) => setBulkScalePct(e.target.value)}
-                      className="w-12 bg-transparent text-center font-mono text-xs font-bold text-white outline-none"
-                    />
-                    <span className="text-[10px] font-bold text-slate-400">%</span>
-                    <button
-                      type="button"
-                      disabled={gameBusy}
-                      onClick={() => {
-                        const pct = Number(bulkScalePct);
-                        if (!Number.isFinite(pct) || pct < 50 || pct > 120) {
-                          onNotify('Bulk scale must be 50%–120%.', 'error');
-                          return;
-                        }
-                        handleBulkGameUpdate(
-                          { payoutScale: Math.round(pct) / 100 },
-                          `All games payout scale set to ${Math.round(pct)}%.`
-                        );
-                      }}
-                      className="rounded-lg bg-sky-500/20 px-2 py-1 text-[10px] font-bold text-sky-200 transition hover:bg-sky-500/30 disabled:opacity-50"
-                    >
-                      Apply All
-                    </button>
-                  </div>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                {gameSettings.map((g) => {
-                  const draftPct =
-                    scaleDrafts[g.id] ?? String(Math.round(Number(g.payoutScale ?? 1) * 100));
-                  const stats = g.stats || {};
-                  const net = Number(stats.netProfitLoss || 0);
-                  return (
-                    <div
-                      key={g.id}
-                      className="flex flex-col gap-3 rounded-2xl border border-white/[0.08] bg-white/[0.03] p-3.5"
-                    >
-                      <div className="flex items-start justify-between gap-2">
-                        <div>
-                          <div className="text-xs font-extrabold text-white">{g.title}</div>
-                          <div
-                            className={`text-[10px] font-semibold ${
-                              g.paused ? 'text-amber-300' : 'text-emerald-300'
-                            }`}
-                          >
-                            {g.paused ? 'Paused' : 'Running'} • Scale:{' '}
-                            {Math.round(Number(g.payoutScale ?? 1) * 100)}%
+                      <div className="flex items-center gap-2.5">
+                        <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-2 text-center">
+                          <div className="flex items-center justify-center gap-1 text-[10px] font-bold uppercase text-emerald-400">
+                            <Clock className="h-3 w-3" /> Timer
+                          </div>
+                          <div className="tabular-nums font-mono text-xl font-extrabold text-white">
+                            00:{String(Math.max(0, colourAdmin?.secondsLeft ?? 0)).padStart(2, '0')}
                           </div>
                         </div>
                         <button
                           type="button"
                           disabled={gameBusy}
-                          onClick={() => handleToggleGamePause(g)}
-                          className={`rounded-lg px-2.5 py-1.5 text-[11px] font-bold transition disabled:opacity-50 ${
-                            g.paused
-                              ? 'bg-emerald-500/20 text-emerald-300 hover:bg-emerald-500/30'
-                              : 'bg-amber-500/15 text-amber-200 hover:bg-amber-500/25'
+                          onClick={() => handleColourSettings({ paused: !colourAdmin?.paused })}
+                          className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-3 text-xs font-bold transition ${
+                            colourAdmin?.paused
+                              ? 'bg-emerald-500 text-[#05150E]'
+                              : 'border border-amber-500/35 bg-amber-500/15 text-amber-300'
                           }`}
                         >
-                          {g.paused ? 'Resume' : 'Pause'}
+                          {colourAdmin?.paused ? (
+                            <Play className="h-4 w-4" />
+                          ) : (
+                            <Pause className="h-4 w-4" />
+                          )}
+                          {colourAdmin?.paused ? 'Resume' : 'Pause'}
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-3 gap-2.5">
+                      {[
+                        {
+                          key: 'green',
+                          label: 'Green',
+                          cls: 'border-emerald-500/25 bg-emerald-500/10 text-emerald-400',
+                        },
+                        {
+                          key: 'violet',
+                          label: 'Violet',
+                          cls: 'border-violet-500/25 bg-violet-500/10 text-violet-300',
+                        },
+                        {
+                          key: 'red',
+                          label: 'Red',
+                          cls: 'border-rose-500/25 bg-rose-500/10 text-rose-400',
+                        },
+                      ].map((c) => {
+                        const stat = dist.colors?.[c.key] || { count: 0, amount: 0 };
+                        return (
+                          <div key={c.key} className={`rounded-xl border p-3 ${c.cls}`}>
+                            <div className="text-[11px] font-bold uppercase">{c.label}</div>
+                            <div className="tabular-nums mt-1 text-base font-extrabold text-white">
+                              ₹{formatMoney(stat.amount)}
+                            </div>
+                            <div className="tabular-nums text-[10px] opacity-80">
+                              {stat.count} bet(s)
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    <div className="space-y-3 rounded-xl border border-white/[0.06] bg-[#0B0E14] p-4">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="text-xs font-bold text-white">
+                          Mode:{' '}
+                          <span
+                            className={
+                              colourAdmin?.mode === 'manual'
+                                ? 'text-amber-400'
+                                : 'text-emerald-400'
+                            }
+                          >
+                            {colourAdmin?.mode === 'manual'
+                              ? `MANUAL → ${colourAdmin.manualOverride?.selectionLabel}`
+                              : 'AUTO RNG'}
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          disabled={gameBusy || colourAdmin?.mode !== 'manual'}
+                          onClick={() => handleOverride({ mode: 'auto' })}
+                          className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-1.5 text-xs font-semibold text-emerald-300 disabled:opacity-40"
+                        >
+                          <Shuffle className="h-3.5 w-3.5" /> Auto RNG
                         </button>
                       </div>
 
-                      <div className="grid grid-cols-3 gap-1.5 rounded-xl bg-[#0B0E14]/65 px-2.5 py-2 text-[10px]">
-                        <div>
-                          <div className="text-slate-500">Bets / Win%</div>
-                          <div className="font-mono font-bold text-slate-200">
-                            {stats.totalBets || 0} / {stats.actualWinRate ?? 0}%
-                          </div>
-                        </div>
-                        <div>
-                          <div className="text-slate-500">Actual RTP</div>
-                          <div className="font-mono font-bold text-sky-300">
-                            {stats.actualRtp ?? 0}%
-                          </div>
-                        </div>
-                        <div className="text-right">
-                          <div className="text-slate-500">House P/L</div>
-                          <div
-                            className={`font-mono font-bold ${
-                              net >= 0 ? 'text-emerald-300' : 'text-rose-300'
-                            }`}
-                          >
-                            {net >= 0 ? '+' : ''}
-                            {formatMoney(net)}
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="space-y-2">
-                        <div className="flex items-center gap-2">
-                          <input
-                            type="range"
-                            min="50"
-                            max="120"
-                            step="1"
-                            value={draftPct}
-                            onChange={(e) =>
-                              setScaleDrafts((prev) => ({ ...prev, [g.id]: e.target.value }))
-                            }
-                            className="flex-1 accent-emerald-400"
-                          />
-                          <span className="w-10 text-right font-mono text-[11px] font-bold text-white">
-                            {draftPct}%
-                          </span>
+                      <div className="flex flex-wrap gap-2">
+                        {['green', 'violet', 'red'].map((c) => (
                           <button
+                            key={c}
                             type="button"
                             disabled={gameBusy}
-                            onClick={() => handleSaveGameScale(g)}
-                            className="rounded-lg bg-emerald-500/20 px-2.5 py-1 text-[10px] font-extrabold text-emerald-300 transition hover:bg-emerald-500/30 disabled:opacity-50"
-                          >
-                            Save
-                          </button>
-                        </div>
-                        <div className="flex gap-1">
-                          {[60, 75, 85, 100].map((pct) => (
-                            <button
-                              key={pct}
-                              type="button"
-                              disabled={gameBusy}
-                              onClick={() => handleSaveGameScale(g, pct)}
-                              className={`flex-1 rounded-md py-1 font-mono text-[10px] font-bold transition ${
-                                Math.round(Number(g.payoutScale ?? 1) * 100) === pct
-                                  ? 'bg-emerald-500/25 text-emerald-200 ring-1 ring-emerald-400/40'
-                                  : 'bg-white/[0.04] text-slate-400 hover:bg-white/[0.08] hover:text-white'
-                              }`}
-                            >
-                              {pct}%
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </section>
-
-            {/* Audit Past Rounds Table */}
-            <section className="glass-card overflow-hidden rounded-3xl p-5">
-              <h3 className="mb-3 text-sm font-bold text-white">Recent Rounds Audit</h3>
-              <div className="overflow-x-auto rounded-2xl border border-white/[0.07]">
-                <table className="w-full min-w-[600px] text-left text-xs">
-                  <thead className="bg-white/[0.04] text-[10px] font-bold uppercase text-slate-400">
-                    <tr>
-                      <th className="px-3 py-2.5">Game</th>
-                      <th className="px-3 py-2.5">Round</th>
-                      <th className="px-3 py-2.5">Result</th>
-                      <th className="px-3 py-2.5 text-center">Source</th>
-                      <th className="px-3 py-2.5 text-right">Bets</th>
-                      <th className="px-3 py-2.5 text-right">Stake / Payout</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-white/[0.06]">
-                    {auditRounds.map((r) => (
-                      <tr key={r.id} className="hover:bg-white/[0.025]">
-                        <td className="px-3 py-2.5 font-bold text-white">{r.game_name}</td>
-                        <td className="px-3 py-2.5 font-mono text-[11px] text-slate-400">
-                          #{r.result_data?.roundCode || String(r.id).slice(0, 8)}
-                        </td>
-                        <td className="px-3 py-2.5 font-mono text-[11px] text-slate-200">
-                          {r.result_data?.number !== undefined
-                            ? `${r.result_data.number} (${(r.result_data.colors || []).join('+')})`
-                            : r.result_data?.winner || r.result_data?.flip || r.status}
-                        </td>
-                        <td className="px-3 py-2.5 text-center">
-                          <span
-                            className={`rounded-md px-1.5 py-0.5 text-[10px] font-bold uppercase ${
-                              r.result_data?.resultSource === 'manual'
-                                ? 'bg-amber-500/20 text-amber-300'
-                                : 'bg-emerald-500/15 text-emerald-300'
+                            onClick={() =>
+                              setConfirmState({
+                                title: `Force Colour: ${c.toUpperCase()}?`,
+                                message: `Round #${colourAdmin?.roundCode} will settle on ${c.toUpperCase()}.`,
+                                confirmLabel: `Force ${c.toUpperCase()}`,
+                                variant: 'warning',
+                                onConfirm: () => handleOverride({ mode: 'manual', color: c }),
+                              })
+                            }
+                            className={`rounded-xl px-4 py-2 text-xs font-bold uppercase transition ${
+                              c === 'green'
+                                ? 'border border-emerald-500/30 bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500 hover:text-[#05150E]'
+                                : c === 'violet'
+                                  ? 'border border-violet-500/30 bg-violet-500/15 text-violet-300 hover:bg-violet-500 hover:text-white'
+                                  : 'border border-rose-500/30 bg-rose-500/15 text-rose-300 hover:bg-rose-500 hover:text-white'
                             }`}
                           >
-                            {r.result_data?.resultSource || 'auto'}
-                          </span>
-                        </td>
-                        <td className="px-3 py-2.5 text-right font-mono text-slate-300">
-                          {r.bet_count}
-                        </td>
-                        <td className="px-3 py-2.5 text-right font-mono text-[11px]">
-                          <span className="text-white">{formatMoney(r.total_stake)}</span> /{' '}
-                          <span className="text-emerald-300">{formatMoney(r.total_payout)}</span>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </section>
-          </div>
-        )}
+                            Force {c}
+                          </button>
+                        ))}
+                      </div>
 
-        {/* ── 3. USERS & WALLETS TAB ──────────────────────────────────────── */}
-        {tab === 'users' && (
-          <div className="animate-fade-in-up space-y-4">
-            <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  loadUsers();
-                }}
-                className="flex flex-1 items-center gap-2 rounded-2xl border border-white/10 bg-[#0F141F] px-3.5 py-2.5"
-              >
-                <Search className="h-4 w-4 text-slate-400" />
-                <input
-                  type="text"
-                  value={userSearch}
-                  onChange={(e) => setUserSearch(e.target.value)}
-                  placeholder="Search name, phone, email, or user ID..."
-                  className="w-full bg-transparent text-xs text-white outline-none placeholder:text-slate-500"
-                />
-                <button
-                  type="submit"
-                  className="rounded-lg bg-emerald-500/20 px-2.5 py-1 text-[11px] font-bold text-emerald-300"
-                >
-                  Search
-                </button>
-              </form>
-
-              <select
-                value={userStatusFilter}
-                onChange={(e) => setUserStatusFilter(e.target.value)}
-                className="rounded-xl border border-white/10 bg-[#0F141F] px-3 py-2.5 text-xs font-semibold text-white outline-none"
-              >
-                <option value="all">All Status</option>
-                <option value="active">Active Only</option>
-                <option value="banned">Blocked Only</option>
-              </select>
-            </div>
-
-            <section className="glass-card overflow-hidden rounded-3xl p-4 sm:p-5">
-              <div className="mb-3 flex items-center justify-between">
-                <h3 className="text-sm font-bold text-white">Registered Users</h3>
-                <span className="font-mono text-[11px] text-slate-400">{usersTotal} total</span>
-              </div>
-
-              {usersLoading ? (
-                <div className="flex justify-center py-8">
-                  <Loader2 className="h-5 w-5 animate-spin text-emerald-400" />
-                </div>
-              ) : (
-                <div className="overflow-x-auto rounded-2xl border border-white/[0.07]">
-                  <table className="w-full min-w-[680px] text-left text-xs">
-                    <thead className="bg-white/[0.04] text-[10px] font-bold uppercase text-slate-400">
-                      <tr>
-                        <th className="px-3 py-2.5">Name</th>
-                        <th className="px-3 py-2.5">Phone / Email</th>
-                        <th className="px-3 py-2.5 text-right">Wallet Balance</th>
-                        <th className="px-3 py-2.5 text-center">Status</th>
-                        <th className="px-3 py-2.5 text-right">Actions</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-white/[0.06]">
-                      {usersList.map((u) => (
-                        <tr key={u.id} className="hover:bg-white/[0.025]">
-                          <td className="px-3 py-2.5">
-                            <div className="font-bold text-white">
-                              {u.username}{' '}
-                              {u.role === 'admin' && (
-                                <span className="ml-1 rounded bg-amber-500/20 px-1 py-0.5 text-[9px] uppercase text-amber-300">
-                                  admin
-                                </span>
-                              )}
-                            </div>
-                          </td>
-                          <td className="px-3 py-2.5">
-                            <div className="font-mono text-[11px] text-slate-200">{u.phone || '—'}</div>
-                            <div className="text-[10px] text-slate-500">{u.email || '—'}</div>
-                          </td>
-                          <td className="px-3 py-2.5 text-right font-mono font-bold text-emerald-300">
-                            {formatMoney(u.wallet_balance)}
-                          </td>
-                          <td className="px-3 py-2.5 text-center">
-                            <span
-                              className={`rounded-md px-2 py-0.5 text-[10px] font-bold uppercase ${
-                                u.is_banned
-                                  ? 'bg-rose-500/20 text-rose-300'
-                                  : 'bg-emerald-500/15 text-emerald-300'
+                      <div className="grid grid-cols-5 gap-2 sm:grid-cols-10">
+                        {Array.from({ length: 10 }, (_, n) => {
+                          const selected =
+                            colourAdmin?.mode === 'manual' &&
+                            colourAdmin?.manualOverride?.number === n;
+                          return (
+                            <button
+                              key={n}
+                              type="button"
+                              disabled={gameBusy}
+                              onClick={() =>
+                                setConfirmState({
+                                  title: `Force Number ${n}?`,
+                                  message: `Round #${colourAdmin?.roundCode} will land on ${n}.`,
+                                  confirmLabel: `Force ${n}`,
+                                  variant: 'warning',
+                                  onConfirm: () => handleOverride({ mode: 'manual', number: n }),
+                                })
+                              }
+                              className={`tabular-nums rounded-xl py-2 font-mono text-xs font-bold transition ${
+                                selected
+                                  ? 'bg-amber-400 text-[#1C1202]'
+                                  : 'border border-white/10 bg-[#121721] text-white hover:border-amber-400/50'
                               }`}
                             >
-                              {u.is_banned ? 'Blocked' : 'Active'}
-                            </span>
-                          </td>
-                          <td className="px-3 py-2.5 text-right">
-                            <div className="inline-flex items-center gap-1.5">
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setWalletModalUser(u);
-                                  setWalletAction('credit');
-                                  setWalletAmount('500');
-                                }}
-                                className="inline-flex items-center gap-1 rounded-lg border border-emerald-400/35 bg-emerald-500/15 px-2.5 py-1 text-[11px] font-bold text-emerald-300 hover:bg-emerald-500 hover:text-[#06120D]"
-                              >
-                                <Wallet className="h-3 w-3" />
-                                Wallet
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => handleToggleBan(u)}
-                                className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-bold ${
-                                  u.is_banned
-                                    ? 'bg-sky-500/15 text-sky-300 hover:bg-sky-500/25'
-                                    : 'bg-rose-500/15 text-rose-300 hover:bg-rose-500/25'
-                                }`}
-                              >
-                                {u.is_banned ? <Unlock className="h-3 w-3" /> : <Ban className="h-3 w-3" />}
-                                {u.is_banned ? 'Unblock' : 'Block'}
-                              </button>
-                            </div>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </section>
-          </div>
-        )}
+                              {n}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
 
-        {/* ── 4. TRANSACTIONS TAB ─────────────────────────────────────────── */}
-        {tab === 'transactions' && (
-          <div className="animate-fade-in-up space-y-4">
-            <div className="flex flex-wrap gap-2">
-              <select
-                value={txTypeFilter}
-                onChange={(e) => setTxTypeFilter(e.target.value)}
-                className="rounded-xl border border-white/10 bg-[#0F141F] px-3 py-2 text-xs font-semibold text-white outline-none"
-              >
-                <option value="all">All Types</option>
-                <option value="deposit">Deposits</option>
-                <option value="withdrawal">Withdrawals</option>
-                <option value="adjustment">Adjustments</option>
-                <option value="bonus">Bonus</option>
-                <option value="bet">Bets</option>
-                <option value="win">Wins</option>
-              </select>
-              <select
-                value={txStatusFilter}
-                onChange={(e) => setTxStatusFilter(e.target.value)}
-                className="rounded-xl border border-white/10 bg-[#0F141F] px-3 py-2 text-xs font-semibold text-white outline-none"
-              >
-                <option value="all">All Status</option>
-                <option value="pending">Pending</option>
-                <option value="completed">Completed</option>
-                <option value="failed">Failed</option>
-                <option value="reversed">Reversed</option>
-              </select>
-            </div>
+                    <div className="flex flex-wrap items-end gap-3 border-t border-white/[0.06] pt-4">
+                      <label className="text-xs font-semibold text-slate-300">
+                        Round Duration (15–300s)
+                        <input
+                          type="number"
+                          min="15"
+                          max="300"
+                          value={roundDurationInput}
+                          onChange={(e) => setRoundDurationInput(e.target.value)}
+                          className="tabular-nums mt-1 block w-36 rounded-xl border border-white/[0.08] bg-[#0B0E14] px-3 py-2 text-sm text-white outline-none focus:border-emerald-500/60"
+                        />
+                      </label>
+                      <button
+                        type="button"
+                        disabled={gameBusy}
+                        onClick={() =>
+                          handleColourSettings({ roundDuration: Number(roundDurationInput) })
+                        }
+                        className="rounded-xl bg-emerald-500 px-4 py-2 text-xs font-bold text-[#05150E] transition hover:bg-emerald-400"
+                      >
+                        Save Duration
+                      </button>
+                    </div>
+                  </section>
 
-            <section className="glass-card overflow-hidden rounded-3xl p-4 sm:p-5">
-              <div className="mb-3 flex items-center justify-between">
-                <h3 className="text-sm font-bold text-white">Platform Transactions</h3>
-                <span className="font-mono text-[11px] text-slate-400">{txTotal} total</span>
-              </div>
-
-              {txLoading ? (
-                <div className="flex justify-center py-8">
-                  <Loader2 className="h-5 w-5 animate-spin text-emerald-400" />
-                </div>
-              ) : (
-                <div className="overflow-x-auto rounded-2xl border border-white/[0.07]">
-                  <table className="w-full min-w-[680px] text-left text-xs">
-                    <thead className="bg-white/[0.04] text-[10px] font-bold uppercase text-slate-400">
-                      <tr>
-                        <th className="px-3 py-2.5">User</th>
-                        <th className="px-3 py-2.5">Type</th>
-                        <th className="px-3 py-2.5 text-right">Amount</th>
-                        <th className="px-3 py-2.5 text-center">Status</th>
-                        <th className="px-3 py-2.5 text-right">Action</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-white/[0.06]">
-                      {txList.map((tx) => {
-                        const isCredit = Number(tx.amount) >= 0;
-                        const canReview =
-                          tx.status === 'pending' &&
-                          (tx.type === 'deposit' || tx.type === 'withdrawal');
-                        return (
-                          <tr key={tx.id} className="hover:bg-white/[0.025]">
-                            <td className="px-3 py-2.5">
-                              <div className="font-bold text-white">{tx.username}</div>
-                              <div className="font-mono text-[10px] text-slate-500">
-                                {tx.phone || tx.email}
-                              </div>
-                            </td>
-                            <td className="px-3 py-2.5 capitalize text-slate-200">{tx.type}</td>
-                            <td
-                              className={`px-3 py-2.5 text-right font-mono font-bold ${
-                                isCredit ? 'text-emerald-300' : 'text-rose-300'
-                              }`}
-                            >
-                              {isCredit ? '+' : ''}
-                              {formatMoney(tx.amount)}
-                            </td>
-                            <td className="px-3 py-2.5 text-center">
-                              <span
-                                className={`rounded-md px-2 py-0.5 text-[10px] font-bold uppercase ${
-                                  tx.status === 'pending'
-                                    ? 'bg-amber-500/20 text-amber-300'
-                                    : tx.status === 'completed'
-                                      ? 'bg-emerald-500/15 text-emerald-300'
-                                      : 'bg-rose-500/15 text-rose-300'
-                                }`}
-                              >
-                                {tx.status}
-                              </span>
-                            </td>
-                            <td className="px-3 py-2.5 text-right">
-                              {canReview ? (
-                                <div className="inline-flex items-center gap-1.5">
-                                  <button
-                                    type="button"
-                                    disabled={reviewingId === tx.id}
-                                    onClick={() => handleReviewTx(tx.id, 'approve')}
-                                    className="inline-flex items-center gap-1 rounded-lg bg-emerald-500/20 px-2.5 py-1 text-[11px] font-bold text-emerald-300 hover:bg-emerald-500 hover:text-[#06120D]"
-                                  >
-                                    <CheckCircle2 className="h-3.5 w-3.5" />
-                                    Approve
-                                  </button>
-                                  <button
-                                    type="button"
-                                    disabled={reviewingId === tx.id}
-                                    onClick={() => handleReviewTx(tx.id, 'reject')}
-                                    className="inline-flex items-center gap-1 rounded-lg bg-rose-500/20 px-2.5 py-1 text-[11px] font-bold text-rose-300 hover:bg-rose-500 hover:text-white"
-                                  >
-                                    <XCircle className="h-3.5 w-3.5" />
-                                    Reject
-                                  </button>
-                                </div>
-                              ) : (
-                                <span className="font-mono text-[10px] text-slate-500">
-                                  {new Date(tx.created_at).toLocaleDateString()}
-                                </span>
-                              )}
-                            </td>
+                  <section className="cmd-card overflow-hidden rounded-2xl p-4 sm:p-5">
+                    <h3 className="mb-3 text-sm font-bold text-white">Recent Rounds</h3>
+                    <div className="overflow-x-auto rounded-xl border border-white/[0.06]">
+                      <table className="w-full min-w-[560px] text-left text-xs">
+                        <thead className="bg-[#0B0E14]/70 text-[10px] font-bold uppercase text-slate-400">
+                          <tr>
+                            <th className="px-3 py-2.5">Game</th>
+                            <th className="px-3 py-2.5">Round</th>
+                            <th className="px-3 py-2.5">Result</th>
+                            <th className="px-3 py-2.5 text-center">Source</th>
+                            <th className="px-3 py-2.5 text-right">Stake / Payout</th>
                           </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
+                        </thead>
+                        <tbody className="divide-y divide-white/[0.05]">
+                          {auditRounds.map((r) => (
+                            <tr key={r.id} className="hover:bg-white/[0.02]">
+                              <td className="px-3 py-2.5 font-semibold text-white">{r.game_name}</td>
+                              <td className="tabular-nums px-3 py-2.5 font-mono text-[11px] text-slate-400">
+                                #{r.result_data?.roundCode || String(r.id).slice(0, 8)}
+                              </td>
+                              <td className="px-3 py-2.5 font-mono text-[11px] text-slate-200">
+                                {r.result_data?.number !== undefined
+                                  ? `${r.result_data.number} (${(r.result_data.colors || []).join('+')})`
+                                  : r.result_data?.winner || r.result_data?.flip || r.status}
+                              </td>
+                              <td className="px-3 py-2.5 text-center">
+                                <span
+                                  className={`rounded-md px-1.5 py-0.5 text-[10px] font-bold uppercase ${
+                                    r.result_data?.resultSource === 'manual'
+                                      ? 'bg-amber-500/15 text-amber-400'
+                                      : 'bg-emerald-500/15 text-emerald-400'
+                                  }`}
+                                >
+                                  {r.result_data?.resultSource || 'auto'}
+                                </span>
+                              </td>
+                              <td className="tabular-nums px-3 py-2.5 text-right font-mono text-[11px]">
+                                <span className="text-white">₹{formatMoney(r.total_stake)}</span> /{' '}
+                                <span className="text-emerald-400">
+                                  ₹{formatMoney(r.total_payout)}
+                                </span>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </section>
                 </div>
               )}
-            </section>
-          </div>
-        )}
-
-        {/* ── 5. BET LOGS TAB ─────────────────────────────────────────────── */}
-        {tab === 'bets' && (
-          <div className="animate-fade-in-up space-y-4">
-            <div className="flex flex-wrap gap-2">
-              <input
-                type="text"
-                value={betSearch}
-                onChange={(e) => setBetSearch(e.target.value)}
-                placeholder="Filter by user or pick..."
-                className="rounded-xl border border-white/10 bg-[#0F141F] px-3 py-2 text-xs text-white outline-none"
-              />
-              <select
-                value={betGameFilter}
-                onChange={(e) => setBetGameFilter(e.target.value)}
-                className="rounded-xl border border-white/10 bg-[#0F141F] px-3 py-2 text-xs font-semibold text-white outline-none"
-              >
-                <option value="all">All Games</option>
-                {liveGames.map((g) => (
-                  <option key={g.id} value={g.id}>
-                    {g.title}
-                  </option>
-                ))}
-              </select>
-              <select
-                value={betStatusFilter}
-                onChange={(e) => setBetStatusFilter(e.target.value)}
-                className="rounded-xl border border-white/10 bg-[#0F141F] px-3 py-2 text-xs font-semibold text-white outline-none"
-              >
-                <option value="all">All Status</option>
-                <option value="placed">Placed</option>
-                <option value="won">Won</option>
-                <option value="lost">Lost</option>
-                <option value="refunded">Refunded</option>
-              </select>
-              <button
-                type="button"
-                onClick={loadBets}
-                className="rounded-xl bg-emerald-500/20 px-3 py-2 text-xs font-bold text-emerald-300"
-              >
-                Apply
-              </button>
             </div>
+          )}
 
-            <section className="glass-card overflow-hidden rounded-3xl p-4 sm:p-5">
-              <div className="mb-3 flex items-center justify-between">
-                <h3 className="text-sm font-bold text-white">All Platform Bets</h3>
-                <span className="font-mono text-[11px] text-slate-400">{betsTotal} total</span>
+          {/* ── 3. USERS & WALLETS TAB ────────────────────────────────────── */}
+          {tab === 'users' && (
+            <div className="animate-fade-in-up space-y-4">
+              <div className="cmd-card flex flex-col gap-2.5 rounded-2xl p-3.5 sm:flex-row sm:items-center">
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    loadUsers();
+                  }}
+                  className="flex flex-1 items-center gap-2 rounded-xl border border-white/[0.08] bg-[#0B0E14] px-3 py-2"
+                >
+                  <Search className="h-4 w-4 shrink-0 text-slate-500" />
+                  <input
+                    type="text"
+                    value={userSearch}
+                    onChange={(e) => setUserSearch(e.target.value)}
+                    placeholder="Search name, phone, email, or ID..."
+                    className="w-full bg-transparent text-xs text-white placeholder-slate-500 outline-none"
+                  />
+                  <button
+                    type="submit"
+                    className="rounded-lg bg-[#E11D48] px-2.5 py-1 text-[11px] font-bold text-white"
+                  >
+                    Find
+                  </button>
+                </form>
+
+                <div className="flex items-center gap-1.5">
+                  {['all', 'active', 'banned'].map((st) => (
+                    <button
+                      key={st}
+                      type="button"
+                      onClick={() => setUserStatusFilter(st)}
+                      className={`rounded-xl px-3 py-2 text-[11px] font-semibold capitalize transition ${
+                        userStatusFilter === st
+                          ? 'bg-white/[0.1] text-white ring-1 ring-white/15'
+                          : 'text-slate-400 hover:bg-white/[0.04] hover:text-white'
+                      }`}
+                    >
+                      {st === 'banned' ? 'Blocked' : st}
+                    </button>
+                  ))}
+                </div>
               </div>
 
-              {betsLoading ? (
-                <div className="flex justify-center py-8">
-                  <Loader2 className="h-5 w-5 animate-spin text-emerald-400" />
+              <div className="flex items-center justify-between px-1">
+                <span className="text-xs font-semibold text-slate-400">
+                  Showing <span className="tabular-nums text-white">{usersList.length}</span> of{' '}
+                  <span className="tabular-nums text-white">{usersTotal}</span> users
+                </span>
+              </div>
+
+              {usersLoading && usersList.length === 0 ? (
+                <CardGridSkeleton cards={6} />
+              ) : usersList.length === 0 ? (
+                <div className="cmd-card rounded-2xl p-10 text-center text-xs text-slate-400">
+                  No users found.
                 </div>
               ) : (
-                <div className="overflow-x-auto rounded-2xl border border-white/[0.07]">
-                  <table className="w-full min-w-[680px] text-left text-xs">
-                    <thead className="bg-white/[0.04] text-[10px] font-bold uppercase text-slate-400">
-                      <tr>
-                        <th className="px-3 py-2.5">User</th>
-                        <th className="px-3 py-2.5">Game</th>
-                        <th className="px-3 py-2.5">Round</th>
-                        <th className="px-3 py-2.5">Choice</th>
-                        <th className="px-3 py-2.5 text-right">Stake</th>
-                        <th className="px-3 py-2.5 text-center">Status</th>
-                        <th className="px-3 py-2.5 text-right">Payout</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-white/[0.06]">
-                      {betsList.map((b) => (
-                        <tr key={b.id} className="hover:bg-white/[0.025]">
-                          <td className="px-3 py-2.5 font-bold text-white">{b.username}</td>
-                          <td className="px-3 py-2.5 text-slate-200">{b.game_name}</td>
-                          <td className="px-3 py-2.5 font-mono text-[11px] text-slate-400">
-                            #{b.round_code}
-                          </td>
-                          <td className="px-3 py-2.5 font-mono text-[11px] uppercase text-slate-200">
-                            {b.selection}
-                          </td>
-                          <td className="px-3 py-2.5 text-right font-mono text-white">
-                            {formatMoney(b.stake)}
-                          </td>
-                          <td className="px-3 py-2.5 text-center">
-                            <span
-                              className={`rounded-md px-2 py-0.5 text-[10px] font-bold uppercase ${
-                                b.status === 'won'
-                                  ? 'bg-emerald-500/20 text-emerald-300'
-                                  : b.status === 'lost'
-                                    ? 'bg-rose-500/20 text-rose-300'
-                                    : 'bg-amber-500/20 text-amber-300'
-                              }`}
-                            >
-                              {b.status}
-                            </span>
-                          </td>
-                          <td className="px-3 py-2.5 text-right font-mono font-bold text-emerald-300">
-                            {formatMoney(b.payout)}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+                  {usersList.map((u) => (
+                    <article
+                      key={u.id}
+                      className="cmd-card flex flex-col justify-between gap-3 rounded-2xl p-4"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5">
+                            <h4 className="truncate text-sm font-bold text-white">{u.username}</h4>
+                            {u.role === 'admin' && (
+                              <span className="rounded bg-amber-500/20 px-1.5 py-0.5 text-[9px] font-bold uppercase text-amber-400">
+                                Admin
+                              </span>
+                            )}
+                          </div>
+                          <p className="truncate font-mono text-[11px] text-slate-400">
+                            {u.phone || '—'}
+                          </p>
+                          <p className="truncate text-[10px] text-slate-500">{u.email || '—'}</p>
+                        </div>
+                        <span
+                          className={`shrink-0 rounded-md border px-2 py-0.5 text-[10px] font-bold uppercase ${
+                            u.is_banned
+                              ? 'border-rose-500/30 bg-rose-500/15 text-rose-400'
+                              : 'border-emerald-500/30 bg-emerald-500/15 text-emerald-400'
+                          }`}
+                        >
+                          {u.is_banned ? 'Blocked' : 'Active'}
+                        </span>
+                      </div>
+
+                      <div className="flex items-center justify-between rounded-xl border border-white/[0.05] bg-[#0B0E14] px-3 py-2.5">
+                        <span className="text-[10px] font-semibold uppercase text-slate-500">
+                          Wallet
+                        </span>
+                        <span className="tabular-nums text-base font-extrabold text-emerald-400">
+                          ₹{formatMoney(u.wallet_balance)}
+                        </span>
+                      </div>
+
+                      <div className="grid grid-cols-4 gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setWalletModalUser(u);
+                            setWalletAction('credit');
+                            setWalletAmount('500');
+                          }}
+                          className="inline-flex items-center justify-center gap-1 rounded-xl border border-emerald-500/30 bg-emerald-500/15 py-2 text-[11px] font-bold text-emerald-300 transition hover:bg-emerald-500 hover:text-[#05150E]"
+                        >
+                          <Plus className="h-3 w-3" /> ₹
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setWalletModalUser(u);
+                            setWalletAction('debit');
+                            setWalletAmount('100');
+                          }}
+                          className="inline-flex items-center justify-center gap-1 rounded-xl border border-rose-500/30 bg-rose-500/15 py-2 text-[11px] font-bold text-rose-300 transition hover:bg-rose-500 hover:text-white"
+                        >
+                          <Minus className="h-3 w-3" /> ₹
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => openUserHistory(u)}
+                          className="btn-subtle inline-flex items-center justify-center gap-1 rounded-xl py-2 text-[11px] font-semibold"
+                          title="Bet history preview"
+                        >
+                          <History className="h-3 w-3" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setConfirmState({
+                              title: u.is_banned
+                                ? `Unblock ${u.username}?`
+                                : `Block ${u.username}?`,
+                              message: u.is_banned
+                                ? 'Restores login and betting access for this player.'
+                                : 'Immediately prevents this player from logging in or placing bets.',
+                              confirmLabel: u.is_banned ? 'Unblock' : 'Block User',
+                              variant: u.is_banned ? 'success' : 'danger',
+                              onConfirm: () => executeToggleBan(u),
+                            })
+                          }
+                          className={`inline-flex items-center justify-center rounded-xl border py-2 text-[11px] font-bold transition ${
+                            u.is_banned
+                              ? 'border-blue-500/30 bg-blue-500/15 text-blue-300 hover:bg-blue-500 hover:text-white'
+                              : 'border-white/[0.08] bg-white/[0.04] text-slate-300 hover:border-rose-500/40 hover:text-rose-300'
+                          }`}
+                          title={u.is_banned ? 'Unblock' : 'Block'}
+                        >
+                          {u.is_banned ? (
+                            <Unlock className="h-3.5 w-3.5" />
+                          ) : (
+                            <Ban className="h-3.5 w-3.5" />
+                          )}
+                        </button>
+                      </div>
+                    </article>
+                  ))}
                 </div>
               )}
-            </section>
-          </div>
-        )}
+            </div>
+          )}
 
-        {(tab === 'deposits' || tab === 'withdrawals' || tab === 'payment_settings') && (
-          <AdminPaymentsSection mode={tab} onNotify={onNotify} />
-        )}
+          {/* ── 4. WALLET & PAYOUTS TAB ───────────────────────────────────── */}
+          {tab === 'wallet' && (
+            <div className="space-y-4">
+              <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto">
+                {[
+                  { id: 'deposits', label: 'Deposits', badge: totalPendingDeposits },
+                  { id: 'withdrawals', label: 'Withdrawals', badge: totalPendingWithdrawals },
+                  { id: 'payment_settings', label: 'UPI / QR', badge: 0 },
+                  { id: 'transactions', label: 'Transactions', badge: 0 },
+                ].map((s) => (
+                  <button
+                    key={s.id}
+                    type="button"
+                    onClick={() => setWalletSubTab(s.id)}
+                    className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition ${
+                      walletSubTab === s.id
+                        ? 'bg-white/[0.1] text-white ring-1 ring-white/15'
+                        : 'text-slate-400 hover:bg-white/[0.04] hover:text-white'
+                    }`}
+                  >
+                    <span>{s.label}</span>
+                    {s.badge > 0 && (
+                      <span className="tabular-nums rounded-full bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-bold text-amber-400">
+                        {s.badge}
+                      </span>
+                    )}
+                  </button>
+                ))}
+              </div>
 
-        {tab === 'referrals' && <AdminReferralsSection onNotify={onNotify} />}
-      </main>
+              {(walletSubTab === 'deposits' ||
+                walletSubTab === 'withdrawals' ||
+                walletSubTab === 'payment_settings') && (
+                <AdminPaymentsSection mode={walletSubTab} onNotify={onNotify} />
+              )}
 
-      {/* Manual Credit / Debit Wallet Modal (Portal above all stacking contexts) */}
+              {walletSubTab === 'transactions' && (
+                <div className="animate-fade-in-up space-y-3">
+                  <div className="flex flex-wrap gap-2">
+                    <select
+                      value={txTypeFilter}
+                      onChange={(e) => setTxTypeFilter(e.target.value)}
+                      className="rounded-xl border border-white/[0.08] bg-[#121721] px-3 py-2 text-xs font-semibold text-white outline-none"
+                    >
+                      <option value="all">All Types</option>
+                      <option value="deposit">Deposits</option>
+                      <option value="withdrawal">Withdrawals</option>
+                      <option value="adjustment">Adjustments</option>
+                      <option value="bonus">Bonus</option>
+                      <option value="bet">Bets</option>
+                      <option value="win">Wins</option>
+                    </select>
+                    <select
+                      value={txStatusFilter}
+                      onChange={(e) => setTxStatusFilter(e.target.value)}
+                      className="rounded-xl border border-white/[0.08] bg-[#121721] px-3 py-2 text-xs font-semibold text-white outline-none"
+                    >
+                      <option value="all">All Status</option>
+                      <option value="pending">Pending</option>
+                      <option value="completed">Completed</option>
+                      <option value="failed">Failed</option>
+                      <option value="reversed">Reversed</option>
+                    </select>
+                    <span className="tabular-nums ml-auto self-center text-xs text-slate-400">
+                      {txTotal} total
+                    </span>
+                  </div>
+
+                  {txLoading && txList.length === 0 ? (
+                    <ListSkeleton rows={6} />
+                  ) : (
+                    <div className="cmd-card overflow-hidden rounded-2xl">
+                      <div className="overflow-x-auto">
+                        <table className="w-full min-w-[600px] text-left text-xs">
+                          <thead className="border-b border-white/[0.06] bg-[#0B0E14]/60 text-[10px] font-bold uppercase text-slate-400">
+                            <tr>
+                              <th className="px-4 py-3">User</th>
+                              <th className="px-4 py-3">Type</th>
+                              <th className="px-4 py-3 text-right">Amount</th>
+                              <th className="px-4 py-3 text-center">Status</th>
+                              <th className="px-4 py-3 text-right">Action</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-white/[0.05]">
+                            {txList.map((tx) => {
+                              const isCredit = Number(tx.amount) >= 0;
+                              const canReview =
+                                tx.status === 'pending' &&
+                                (tx.type === 'deposit' || tx.type === 'withdrawal');
+                              return (
+                                <tr key={tx.id} className="hover:bg-white/[0.02]">
+                                  <td className="px-4 py-3">
+                                    <div className="font-semibold text-white">{tx.username}</div>
+                                    <div className="font-mono text-[10px] text-slate-500">
+                                      {tx.phone || tx.email}
+                                    </div>
+                                  </td>
+                                  <td className="px-4 py-3 capitalize text-slate-200">{tx.type}</td>
+                                  <td
+                                    className={`tabular-nums px-4 py-3 text-right font-mono font-bold ${
+                                      isCredit ? 'text-emerald-400' : 'text-rose-400'
+                                    }`}
+                                  >
+                                    {isCredit ? '+' : ''}₹{formatMoney(tx.amount)}
+                                  </td>
+                                  <td className="px-4 py-3 text-center">
+                                    <span
+                                      className={`rounded-md border px-2 py-0.5 text-[10px] font-bold uppercase ${
+                                        tx.status === 'pending'
+                                          ? 'border-amber-500/30 bg-amber-500/15 text-amber-400'
+                                          : tx.status === 'completed'
+                                            ? 'border-emerald-500/30 bg-emerald-500/15 text-emerald-400'
+                                            : 'border-rose-500/30 bg-rose-500/15 text-rose-400'
+                                      }`}
+                                    >
+                                      {tx.status}
+                                    </span>
+                                  </td>
+                                  <td className="px-4 py-3 text-right">
+                                    {canReview ? (
+                                      <div className="inline-flex items-center gap-1.5">
+                                        <button
+                                          type="button"
+                                          disabled={reviewingId === tx.id}
+                                          onClick={() =>
+                                            setConfirmState({
+                                              title: `Approve ${tx.type}?`,
+                                              message: `Approves ₹${formatMoney(Math.abs(tx.amount))} for ${tx.username}.`,
+                                              confirmLabel: 'Approve',
+                                              variant: 'success',
+                                              onConfirm: () => executeReviewTx(tx.id, 'approve'),
+                                            })
+                                          }
+                                          className="inline-flex items-center gap-1 rounded-lg bg-emerald-500/20 px-2.5 py-1 text-[11px] font-bold text-emerald-300"
+                                        >
+                                          <CheckCircle2 className="h-3 w-3" /> Approve
+                                        </button>
+                                        <button
+                                          type="button"
+                                          disabled={reviewingId === tx.id}
+                                          onClick={() =>
+                                            setConfirmState({
+                                              title: `Reject ${tx.type}?`,
+                                              message: `Rejects ₹${formatMoney(Math.abs(tx.amount))} for ${tx.username}.`,
+                                              confirmLabel: 'Reject',
+                                              variant: 'danger',
+                                              onConfirm: () => executeReviewTx(tx.id, 'reject'),
+                                            })
+                                          }
+                                          className="inline-flex items-center gap-1 rounded-lg bg-rose-500/20 px-2.5 py-1 text-[11px] font-bold text-rose-300"
+                                        >
+                                          <XCircle className="h-3 w-3" /> Reject
+                                        </button>
+                                      </div>
+                                    ) : (
+                                      <span className="tabular-nums font-mono text-[10px] text-slate-500">
+                                        {new Date(tx.created_at).toLocaleDateString()}
+                                      </span>
+                                    )}
+                                  </td>
+                                </tr>
+                              );
+                            })}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* ── 5. SETTINGS TAB ───────────────────────────────────────────── */}
+          {tab === 'settings' && (
+            <AdminBonusesSettingsSection pwa={pwa} onNotify={onNotify} />
+          )}
+
+          {/* ── 6. LOGS TAB ───────────────────────────────────────────────── */}
+          {tab === 'logs' && (
+            <div className="space-y-4">
+              <div className="flex items-center gap-1.5">
+                {[
+                  { id: 'audit', label: 'Audit Logs' },
+                  { id: 'bets', label: 'Bet Logs' },
+                ].map((s) => (
+                  <button
+                    key={s.id}
+                    type="button"
+                    onClick={() => setLogsSubTab(s.id)}
+                    className={`rounded-xl px-3.5 py-2 text-xs font-semibold transition ${
+                      logsSubTab === s.id
+                        ? 'bg-white/[0.1] text-white ring-1 ring-white/15'
+                        : 'text-slate-400 hover:bg-white/[0.04] hover:text-white'
+                    }`}
+                  >
+                    {s.label}
+                  </button>
+                ))}
+              </div>
+
+              {logsSubTab === 'audit' && <AdminAuditLogsSection onNotify={onNotify} />}
+
+              {logsSubTab === 'bets' && (
+                <div className="animate-fade-in-up space-y-3">
+                  <div className="cmd-card flex flex-wrap gap-2 rounded-2xl p-3.5">
+                    <input
+                      type="text"
+                      value={betSearch}
+                      onChange={(e) => setBetSearch(e.target.value)}
+                      placeholder="Filter by user or pick..."
+                      className="min-w-[160px] flex-1 rounded-xl border border-white/[0.08] bg-[#0B0E14] px-3 py-2 text-xs text-white placeholder-slate-500 outline-none"
+                    />
+                    <select
+                      value={betGameFilter}
+                      onChange={(e) => setBetGameFilter(e.target.value)}
+                      className="rounded-xl border border-white/[0.08] bg-[#0B0E14] px-3 py-2 text-xs font-semibold text-white outline-none"
+                    >
+                      <option value="all">All Games</option>
+                      {liveGames.map((g) => (
+                        <option key={g.id} value={g.id}>
+                          {g.title}
+                        </option>
+                      ))}
+                    </select>
+                    <select
+                      value={betStatusFilter}
+                      onChange={(e) => setBetStatusFilter(e.target.value)}
+                      className="rounded-xl border border-white/[0.08] bg-[#0B0E14] px-3 py-2 text-xs font-semibold text-white outline-none"
+                    >
+                      <option value="all">All Status</option>
+                      <option value="placed">Placed</option>
+                      <option value="won">Won</option>
+                      <option value="lost">Lost</option>
+                      <option value="refunded">Refunded</option>
+                    </select>
+                    <button
+                      type="button"
+                      onClick={loadBets}
+                      className="btn-crimson rounded-xl px-4 py-2 text-xs font-bold"
+                    >
+                      Apply
+                    </button>
+                  </div>
+
+                  {betsLoading && betsList.length === 0 ? (
+                    <ListSkeleton rows={6} />
+                  ) : (
+                    <div className="cmd-card overflow-hidden rounded-2xl">
+                      <div className="flex items-center justify-between border-b border-white/[0.06] px-4 py-2.5 text-xs">
+                        <span className="font-bold text-white">Bet Logs</span>
+                        <span className="tabular-nums text-slate-400">{betsTotal} total</span>
+                      </div>
+                      <div className="overflow-x-auto">
+                        <table className="w-full min-w-[640px] text-left text-xs">
+                          <thead className="bg-[#0B0E14]/60 text-[10px] font-bold uppercase text-slate-400">
+                            <tr>
+                              <th className="px-4 py-2.5">User</th>
+                              <th className="px-4 py-2.5">Game</th>
+                              <th className="px-4 py-2.5">Choice</th>
+                              <th className="px-4 py-2.5 text-right">Stake</th>
+                              <th className="px-4 py-2.5 text-center">Status</th>
+                              <th className="px-4 py-2.5 text-right">Payout</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-white/[0.05]">
+                            {betsList.map((b) => (
+                              <tr key={b.id} className="hover:bg-white/[0.02]">
+                                <td className="px-4 py-2.5 font-semibold text-white">
+                                  {b.username}
+                                </td>
+                                <td className="px-4 py-2.5 text-slate-300">{b.game_name}</td>
+                                <td className="px-4 py-2.5 font-mono text-[11px] uppercase text-slate-300">
+                                  {b.selection}
+                                </td>
+                                <td className="tabular-nums px-4 py-2.5 text-right font-mono text-white">
+                                  ₹{formatMoney(b.stake)}
+                                </td>
+                                <td className="px-4 py-2.5 text-center">
+                                  <span
+                                    className={`rounded-md border px-2 py-0.5 text-[10px] font-bold uppercase ${
+                                      b.status === 'won'
+                                        ? 'border-emerald-500/30 bg-emerald-500/15 text-emerald-400'
+                                        : b.status === 'lost'
+                                          ? 'border-rose-500/30 bg-rose-500/15 text-rose-400'
+                                          : 'border-amber-500/30 bg-amber-500/15 text-amber-400'
+                                    }`}
+                                  >
+                                    {b.status}
+                                  </span>
+                                </td>
+                                <td className="tabular-nums px-4 py-2.5 text-right font-mono font-bold text-emerald-400">
+                                  ₹{formatMoney(b.payout)}
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+        </main>
+      </div>
+
+      {/* Mobile Fixed Bottom Navigation Bar (6 Clean Tabs, Zero Overflow) */}
+      <nav
+        aria-label="Admin navigation"
+        className="fixed inset-x-0 bottom-0 z-40 border-t border-white/[0.08] bg-[#0B0E14]/95 pb-[env(safe-area-inset-bottom,0px)] backdrop-blur-md lg:hidden"
+      >
+        <div className="grid grid-cols-6">
+          {NAV_ITEMS.map((item) => {
+            const Icon = item.icon;
+            const active = tab === item.id;
+            const hasAlert =
+              item.id === 'wallet' && totalPendingDeposits + totalPendingWithdrawals > 0;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setTab(item.id)}
+                className={`relative flex flex-col items-center justify-center gap-0.5 py-2.5 text-[10px] font-semibold transition ${
+                  active ? 'text-white' : 'text-slate-500'
+                }`}
+              >
+                {active && (
+                  <span className="absolute inset-x-3 top-0 h-0.5 rounded-full bg-[#E11D48]" />
+                )}
+                <div className="relative">
+                  <Icon className={`h-4 w-4 ${active ? 'text-[#FB7185]' : ''}`} />
+                  {hasAlert && (
+                    <span className="absolute -right-1 -top-1 h-2 w-2 rounded-full bg-amber-400" />
+                  )}
+                </div>
+                <span className="truncate">{item.shortLabel}</span>
+              </button>
+            );
+          })}
+        </div>
+      </nav>
+
+      {/* Wallet Adjust Modal */}
       {walletModalUser &&
         typeof document !== 'undefined' &&
         createPortal(
           <div
-            className="fixed inset-0 z-[80] flex items-end justify-center bg-black/75 p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] backdrop-blur-md sm:items-center sm:p-4"
+            className="fixed inset-0 z-[90] flex items-end justify-center bg-black/75 p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] backdrop-blur-sm sm:items-center sm:p-4"
             onClick={() => !walletBusy && setWalletModalUser(null)}
           >
-            <form
-              onSubmit={handleWalletAdjustSubmit}
+            <div
               onClick={(e) => e.stopPropagation()}
-              className="glass-card modal-bounce-in max-h-[88dvh] w-full max-w-sm space-y-4 overflow-y-auto rounded-3xl border-[#FF2E4D]/45 bg-[#150F11]/98 p-5 shadow-crimson-lg"
+              className="modal-bounce-in w-full max-w-sm space-y-4 rounded-2xl border border-white/10 bg-[#121721] p-5 shadow-2xl"
             >
               <div className="flex items-start justify-between">
                 <div>
-                  <h3 className="text-base font-extrabold text-[#F8FAFC]">Adjust User Wallet</h3>
-                  <p className="text-xs text-[#94A3B8]">
-                    {walletModalUser.username} • Bal:{' '}
-                    <span className="font-mono font-bold text-emerald-400">
+                  <h3 className="text-sm font-bold text-white">Adjust Wallet</h3>
+                  <p className="mt-0.5 text-xs text-slate-400">
+                    {walletModalUser.username} • Balance:{' '}
+                    <span className="tabular-nums font-bold text-emerald-400">
                       ₹{formatMoney(walletModalUser.wallet_balance)}
                     </span>
                   </p>
@@ -1504,7 +1733,7 @@ export default function AdminPanelView({
                 <button
                   type="button"
                   onClick={() => setWalletModalUser(null)}
-                  className="rounded-lg border border-[#2A161A] p-1.5 text-[#94A3B8] hover:border-[#FF2E4D]/50 hover:text-white"
+                  className="rounded-lg p-1 text-slate-400 hover:bg-white/[0.06] hover:text-white"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -1516,48 +1745,77 @@ export default function AdminPanelView({
                     key={act}
                     type="button"
                     onClick={() => setWalletAction(act)}
-                    className={`rounded-xl py-2.5 text-xs font-extrabold uppercase transition active:scale-95 ${
+                    className={`rounded-xl py-2.5 text-xs font-bold uppercase transition ${
                       walletAction === act
                         ? act === 'credit'
-                          ? 'bg-emerald-500 text-[#06120D] shadow-emerald-sm'
-                          : 'bg-[#FF2E4D] text-white shadow-crimson-sm'
-                        : 'border border-[#2A161A] bg-[#0A0708]/70 text-[#94A3B8]'
+                          ? 'bg-emerald-500 text-[#05150E]'
+                          : 'bg-[#E11D48] text-white'
+                        : 'border border-white/[0.08] bg-[#0B0E14] text-slate-400'
                     }`}
                   >
-                    {act}
+                    {act === 'credit' ? '+ Credit' : '− Debit'}
                   </button>
                 ))}
               </div>
 
-              <input
-                type="number"
-                min="0.01"
-                step="any"
-                value={walletAmount}
-                onChange={(e) => setWalletAmount(e.target.value)}
-                className="w-full rounded-xl border border-[#2A161A] bg-[#0A0708] px-3.5 py-2.5 font-mono text-sm font-bold text-[#F8FAFC] outline-none focus:border-[#FF2E4D]/65"
-                placeholder="Amount"
-              />
+              <div>
+                <input
+                  type="number"
+                  min="0.01"
+                  step="any"
+                  value={walletAmount}
+                  onChange={(e) => setWalletAmount(e.target.value)}
+                  className="tabular-nums w-full rounded-xl border border-white/[0.08] bg-[#0B0E14] px-3.5 py-2.5 font-mono text-sm font-bold text-white outline-none focus:border-[#E11D48]/60"
+                  placeholder="Amount (₹)"
+                />
+                <div className="mt-2 grid grid-cols-4 gap-1.5">
+                  {[100, 500, 1000, 5000].map((preset) => (
+                    <button
+                      key={preset}
+                      type="button"
+                      onClick={() => setWalletAmount(String(preset))}
+                      className="tabular-nums rounded-lg border border-white/[0.06] bg-[#0B0E14] py-1.5 text-[11px] font-semibold text-slate-300 hover:border-white/20"
+                    >
+                      ₹{preset}
+                    </button>
+                  ))}
+                </div>
+              </div>
 
-              <div className="grid grid-cols-4 gap-1.5">
-                {[100, 500, 1000, 5000].map((preset) => (
-                  <button
-                    key={preset}
-                    type="button"
-                    onClick={() => setWalletAmount(String(preset))}
-                    className="rounded-lg border border-[#2A161A] bg-[#0A0708]/70 py-1.5 font-mono text-[11px] font-bold text-[#94A3B8] hover:border-[#FF2E4D]/45 hover:text-white"
-                  >
-                    ₹{preset}
-                  </button>
-                ))}
+              <div className="rounded-xl border border-white/[0.05] bg-[#0B0E14] px-3 py-2 text-[11px] text-slate-400">
+                Projected Balance:{' '}
+                <span className="tabular-nums font-bold text-white">
+                  ₹
+                  {formatMoney(
+                    Math.max(
+                      0,
+                      Number(walletModalUser.wallet_balance || 0) +
+                        (walletAction === 'credit' ? 1 : -1) * (Number(walletAmount) || 0)
+                    )
+                  )}
+                </span>
               </div>
 
               <button
-                type="submit"
+                type="button"
                 disabled={walletBusy}
-                className={`inline-flex w-full items-center justify-center gap-2 rounded-xl py-3 text-xs font-extrabold transition active:scale-95 disabled:opacity-60 ${
+                onClick={() => {
+                  const amt = Number(walletAmount);
+                  if (!Number.isFinite(amt) || amt <= 0) {
+                    onNotify('Enter a valid positive amount.', 'error');
+                    return;
+                  }
+                  setConfirmState({
+                    title: `Confirm ${walletAction.toUpperCase()} ₹${formatMoney(amt)}?`,
+                    message: `${walletAction === 'credit' ? 'Credits' : 'Debits'} ₹${formatMoney(amt)} ${walletAction === 'credit' ? 'to' : 'from'} ${walletModalUser.username}'s wallet immediately.`,
+                    confirmLabel: `Confirm ${walletAction}`,
+                    variant: walletAction === 'credit' ? 'success' : 'danger',
+                    onConfirm: executeWalletAdjust,
+                  });
+                }}
+                className={`inline-flex w-full items-center justify-center gap-2 rounded-xl py-3 text-xs font-bold transition active:scale-95 disabled:opacity-60 ${
                   walletAction === 'credit'
-                    ? 'bg-gradient-to-r from-emerald-500 to-teal-400 text-[#06120D] shadow-emerald-sm'
+                    ? 'bg-emerald-500 text-[#05150E] hover:bg-emerald-400'
                     : 'btn-crimson'
                 }`}
               >
@@ -1566,13 +1824,93 @@ export default function AdminPanelView({
                 ) : (
                   <ShieldAlert className="h-4 w-4" />
                 )}
-                Confirm {walletAction.toUpperCase()} ₹{formatMoney(Number(walletAmount) || 0)}
+                {walletAction === 'credit' ? 'Credit' : 'Debit'} ₹
+                {formatMoney(Number(walletAmount) || 0)}
               </button>
-            </form>
+            </div>
           </div>,
           document.body
         )}
-      </div>
+
+      {/* User History Preview Modal */}
+      {historyUser &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-[90] flex items-end justify-center bg-black/75 p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] backdrop-blur-sm sm:items-center sm:p-4"
+            onClick={() => setHistoryUser(null)}
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="modal-bounce-in flex max-h-[82dvh] w-full max-w-md flex-col rounded-2xl border border-white/10 bg-[#121721] shadow-2xl"
+            >
+              <div className="flex items-center justify-between border-b border-white/[0.06] px-4 py-3.5">
+                <div>
+                  <h3 className="text-sm font-bold text-white">{historyUser.username}</h3>
+                  <p className="text-[11px] text-slate-400">Recent bet history</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setHistoryUser(null)}
+                  className="rounded-lg p-1 text-slate-400 hover:bg-white/[0.06] hover:text-white"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+              <div className="flex-1 space-y-2 overflow-y-auto p-4">
+                {historyLoading ? (
+                  <ListSkeleton rows={4} />
+                ) : historyBets.length === 0 ? (
+                  <p className="py-8 text-center text-xs text-slate-400">
+                    No bets found for this user.
+                  </p>
+                ) : (
+                  historyBets.map((b) => (
+                    <div
+                      key={b.id}
+                      className="flex items-center justify-between rounded-xl border border-white/[0.05] bg-[#0B0E14] px-3 py-2.5 text-xs"
+                    >
+                      <div>
+                        <div className="font-semibold text-white">{b.game_name}</div>
+                        <div className="font-mono text-[10px] uppercase text-slate-400">
+                          {b.selection} • Stake ₹{formatMoney(b.stake)}
+                        </div>
+                      </div>
+                      <div className="text-right">
+                        <span
+                          className={`rounded px-1.5 py-0.5 text-[10px] font-bold uppercase ${
+                            b.status === 'won'
+                              ? 'bg-emerald-500/15 text-emerald-400'
+                              : b.status === 'lost'
+                                ? 'bg-rose-500/15 text-rose-400'
+                                : 'bg-amber-500/15 text-amber-400'
+                          }`}
+                        >
+                          {b.status}
+                        </span>
+                        <div className="tabular-nums mt-0.5 font-mono text-[11px] font-bold text-emerald-400">
+                          ₹{formatMoney(b.payout)}
+                        </div>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
+
+      {/* Global Confirmation Dialog */}
+      <ConfirmDialog
+        open={Boolean(confirmState)}
+        title={confirmState?.title}
+        message={confirmState?.message}
+        confirmLabel={confirmState?.confirmLabel}
+        variant={confirmState?.variant}
+        onCancel={() => setConfirmState(null)}
+        onConfirm={confirmState?.onConfirm}
+      />
     </div>
   );
 }

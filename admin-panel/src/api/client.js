@@ -70,6 +70,11 @@ export function createAdminSocket(token) {
 export const authApi = {
   login: (payload) => api.post('/auth/login', payload).then((r) => r.data),
   me: () => api.get('/auth/me').then((r) => r.data),
+  health: async () => {
+    const start = performance.now();
+    const res = await api.get('/health', { timeout: 8000 });
+    return { ...res.data, latencyMs: Math.round(performance.now() - start) };
+  },
 };
 
 export const adminApi = {

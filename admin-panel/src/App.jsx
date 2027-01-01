@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { AlertTriangle, CheckCircle2, Loader2 } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Info, Loader2, X } from 'lucide-react';
 import {
   authApi,
   createAdminSocket,
@@ -7,7 +7,9 @@ import {
   setStoredToken,
   setUnauthorizedHandler,
 } from './api/client';
+import { usePwaInstall } from './hooks/usePwaInstall';
 import AdminLoginScreen from './components/AdminLoginScreen';
+import IosInstallModal from './components/IosInstallModal';
 import AdminPanelView from './components/admin/AdminPanelView';
 
 export default function App() {
@@ -17,6 +19,12 @@ export default function App() {
   const [toast, setToast] = useState(null);
   const socketRef = useRef(null);
   const toastTimerRef = useRef(null);
+  const pwa = usePwaInstall();
+
+  const dismissToast = useCallback(() => {
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    setToast(null);
+  }, []);
 
   const showToast = useCallback((message, variant = 'success') => {
     setToast({ message, variant, id: Date.now() });
@@ -73,55 +81,83 @@ export default function App() {
     };
   }, [token, user?.role]);
 
+  const toastNode = toast ? (
+    <div className="pointer-events-none fixed inset-x-0 top-3 z-[120] flex justify-center px-3">
+      <div
+        className={`animate-toast-in pointer-events-auto inline-flex max-w-md items-center gap-2.5 rounded-2xl border px-3.5 py-2.5 text-xs font-semibold shadow-2xl ${
+          toast.variant === 'error'
+            ? 'border-rose-500/40 bg-[#1B0D12]/95 text-rose-100'
+            : toast.variant === 'warning'
+              ? 'border-amber-500/40 bg-[#1A1409]/95 text-amber-100'
+              : toast.variant === 'info'
+                ? 'border-blue-500/40 bg-[#0D1624]/95 text-blue-100'
+                : 'border-emerald-500/40 bg-[#091A14]/95 text-emerald-100'
+        }`}
+      >
+        {toast.variant === 'error' || toast.variant === 'warning' ? (
+          <AlertTriangle
+            className={`h-4 w-4 shrink-0 ${
+              toast.variant === 'error' ? 'text-rose-400' : 'text-amber-400'
+            }`}
+          />
+        ) : toast.variant === 'info' ? (
+          <Info className="h-4 w-4 shrink-0 text-blue-400" />
+        ) : (
+          <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />
+        )}
+        <span className="leading-snug">{toast.message}</span>
+        <button
+          type="button"
+          onClick={dismissToast}
+          className="ml-1 rounded-md p-0.5 opacity-70 transition hover:opacity-100"
+          aria-label="Dismiss notification"
+        >
+          <X className="h-3.5 w-3.5" />
+        </button>
+      </div>
+    </div>
+  ) : null;
+
   if (initializing) {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center bg-[#0D1017] text-slate-300">
-        <Loader2 className="h-7 w-7 animate-spin text-[#E11D48]" />
-        <span className="mt-3 text-xs font-medium">Loading PlayZone Admin...</span>
+      <div className="flex min-h-screen flex-col items-center justify-center bg-[#0B0E14] text-slate-300">
+        <Loader2 className="h-6 w-6 animate-spin text-[#E11D48]" />
+        <span className="mt-3 text-xs font-medium text-slate-400">Loading PZ Admin...</span>
       </div>
     );
   }
 
   if (!token || user?.role !== 'admin') {
     return (
-      <AdminLoginScreen
-        onLogin={(data) => {
-          setStoredToken(data.token);
-          setToken(data.token);
-          setUser(data.user);
-          showToast(`Welcome, ${data.user?.username || 'Admin'}!`, 'success');
-        }}
-      />
+      <>
+        {toastNode}
+        <AdminLoginScreen
+          pwa={pwa}
+          onLogin={(data) => {
+            setStoredToken(data.token);
+            setToken(data.token);
+            setUser(data.user);
+            showToast(`Signed in as ${data.user?.username || 'Admin'}`, 'success');
+          }}
+        />
+        <IosInstallModal open={pwa.showIosGuide} isIos={pwa.isIos} onClose={pwa.closeGuide} />
+      </>
     );
   }
 
   return (
     <>
-      {toast && (
-        <div className="pointer-events-none fixed inset-x-0 top-4 z-[90] flex justify-center px-4">
-          <div
-            className={`inline-flex max-w-md items-center gap-2 rounded-2xl border px-4 py-2.5 text-xs font-bold shadow-2xl ${
-              toast.variant === 'error'
-                ? 'border-rose-400/45 bg-rose-950/95 text-rose-200'
-                : 'border-emerald-400/45 bg-[#072017]/95 text-emerald-200'
-            }`}
-          >
-            {toast.variant === 'error' ? (
-              <AlertTriangle className="h-4 w-4 shrink-0" />
-            ) : (
-              <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />
-            )}
-            <span>{toast.message}</span>
-          </div>
-        </div>
-      )}
+      {toastNode}
       <AdminPanelView
         socketRef={socketRef}
         currentUserId={user?.id}
+        adminUser={user}
+        pwa={pwa}
         onBalanceSync={() => {}}
         onExitAdmin={logout}
         onNotify={showToast}
       />
+      <IosInstallModal open={pwa.showIosGuide} isIos={pwa.isIos} onClose={pwa.closeGuide} />
     </>
   );
 }

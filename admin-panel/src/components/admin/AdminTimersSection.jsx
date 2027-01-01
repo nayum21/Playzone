@@ -184,7 +184,7 @@ export default function AdminTimersSection({ socketRef, onNotify }) {
         <button
           type="button"
           onClick={loadData}
-          className="inline-flex items-center gap-1.5 rounded-xl border border-[#2A161A] bg-[#150F11] px-3 py-2 text-xs font-bold text-white hover:border-[#FF2E4D]/50"
+          className="btn-subtle inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold"
         >
           <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
           Reload
@@ -206,7 +206,7 @@ export default function AdminTimersSection({ socketRef, onNotify }) {
             return (
               <section
                 key={t.gameKey}
-                className="glass-card space-y-4 rounded-3xl border-[#2A161A] p-4 sm:p-5"
+                className="cmd-card space-y-4 rounded-2xl p-4 sm:p-5"
               >
                 {/* Header row */}
                 <div className="flex flex-wrap items-center justify-between gap-3">
@@ -440,7 +440,7 @@ export default function AdminTimersSection({ socketRef, onNotify }) {
       )}
 
       {/* Admin Audit Logs */}
-      <section className="glass-card rounded-3xl border-[#2A161A] p-4 sm:p-5">
+      <section className="cmd-card rounded-2xl p-4 sm:p-5">
         <div className="mb-3 flex items-center justify-between">
           <h3 className="flex items-center gap-2 text-sm font-bold text-white">
             <History className="h-4 w-4 text-emerald-400" />

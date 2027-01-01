@@ -4,11 +4,15 @@ export default {
   theme: {
     extend: {
       colors: {
-        obsidian: '#0D1017',
-        surface: '#161B24',
+        obsidian: '#0B0E14',
+        surface: '#121721',
+        'surface-elevated': '#171E2B',
         crimson: {
           DEFAULT: '#E11D48',
-          red: '#F43F5E',
+          hover: '#F43F5E',
+        },
+        brand: {
+          blue: '#3B82F6',
         },
       },
       fontFamily: {
