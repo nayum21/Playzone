@@ -2,7 +2,7 @@ const crypto = require('crypto');
 const { query, withTransaction } = require('../config/db');
 const { executeAtomicWalletTransaction, roundMoney } = require('./walletService');
 const { getAppSetting, setAppSetting } = require('./appSettingsService');
-const { getGamePayoutScale } = require('./gameSettings');
+const { applyPayoutScale } = require('./gameSettings');
 const { createShuffledDeck } = require('./deckUtils');
 const { playBaccaratRound } = require('./baccaratUtils');
 const { getRouletteColor } = require('./batch2Configs');
@@ -259,7 +259,6 @@ function evaluateBet(gameKey, selection, stake, resultData) {
   const def = TABLE_DEFINITIONS[gameKey];
   const sel = String(selection || '').toLowerCase();
   const winner = String(resultData?.winner || '').toLowerCase();
-  const scale = getGamePayoutScale(gameKey);
 
   // Tie refunds for Dragon Tiger & Baccarat when player picked a side
   if (
@@ -273,8 +272,7 @@ function evaluateBet(gameKey, selection, stake, resultData) {
   if (sel === winner) {
     const opt = def.options.find((o) => o.id === sel);
     const baseMult = opt ? opt.mult : 2.0;
-    const effective =
-      scale !== 1 ? Math.max(0.1, Math.round(baseMult * scale * 100) / 100) : baseMult;
+    const effective = applyPayoutScale(gameKey, baseMult);
     return { status: 'won', multiplier: effective, payout: roundMoney(stake * effective) };
   }
 

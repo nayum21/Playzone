@@ -18,6 +18,7 @@ const { getJwtSecret } = require('./services/otpService');
 const { createColorGameEngine } = require('./services/colorGameEngine');
 const { createLiveRoundEngine } = require('./services/liveRoundEngine');
 const { loadGameSettingsFromDb, isGamePaused } = require('./services/gameSettings');
+const { getAppSetting, setAppSetting } = require('./services/appSettingsService');
 const { backfillMissingReferralCodes } = require('./services/referralService');
 const authRoutes = require('./routes/auth');
 const walletRoutes = require('./routes/wallet');
@@ -298,6 +299,21 @@ async function bootstrap() {
     console.log(`[DB] Connected to PostgreSQL (${dbInfo.server_time.toISOString()})`);
     await ensureDatabaseSchema();
     await ensureConfiguredAdmins();
+    // One-time heal: restore legacy payout_scale values (< 0.90, e.g. 0.57) that slashed gross payouts
+    const scaleResetDone = await getAppSetting('payout_scale_reset_v1', false);
+    if (!scaleResetDone) {
+      const resetRes = await query(
+        `UPDATE game_settings SET payout_scale = 1.00, updated_at = NOW() WHERE payout_scale < 0.90`
+      );
+      await setAppSetting('payout_scale_reset_v1', {
+        done: true,
+        resetRows: resetRes.rowCount || 0,
+        at: new Date().toISOString(),
+      });
+      if (resetRes.rowCount > 0) {
+        console.log(`[DB] Restored ${resetRes.rowCount} game_settings.payout_scale row(s) to 1.00`);
+      }
+    }
     await loadGameSettingsFromDb();
     await backfillMissingReferralCodes();
   } catch (err) {

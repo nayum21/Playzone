@@ -2,7 +2,7 @@ const crypto = require('crypto');
 const { query, withTransaction } = require('../config/db');
 const { executeAtomicWalletTransaction, roundMoney } = require('./walletService');
 const { assertValidStake, emitUserWallet } = require('./bettingService');
-const { getGamePayoutScale } = require('./gameSettings');
+const { applyPayoutScale } = require('./gameSettings');
 const { createHttpError } = require('../utils/validators');
 
 const DIRECTIONS = ['left', 'center', 'right'];
@@ -12,7 +12,7 @@ const SHOT_MULTIPLIERS = [1, 1.38, 2.0, 2.95, 4.35, 6.4];
 function getShotMultiplier(goals) {
   const idx = Math.min(Math.max(0, goals), MAX_SHOTS);
   if (idx === 0) return 1;
-  return Math.max(1.01, Math.round(SHOT_MULTIPLIERS[idx] * getGamePayoutScale('penalty_shootout') * 100) / 100);
+  return applyPayoutScale('penalty_shootout', SHOT_MULTIPLIERS[idx]);
 }
 
 function toPublicPenaltyState({ round, bet }) {

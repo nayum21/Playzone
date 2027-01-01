@@ -3,7 +3,7 @@ const { query, withTransaction } = require('../config/db');
 const { executeAtomicWalletTransaction, roundMoney } = require('./walletService');
 const { assertValidStake, emitUserWallet } = require('./bettingService');
 const { createShuffledDeck } = require('./deckUtils');
-const { getGamePayoutScale } = require('./gameSettings');
+const { applyPayoutScale } = require('./gameSettings');
 const { createHttpError } = require('../utils/validators');
 
 function evaluateBlackjack(cards) {
@@ -99,7 +99,7 @@ async function settleDealerTurn(client, { userId, roundId, betId, stake, data })
   } else if (dealerTotal > 21 || playerTotal > dealerTotal) {
     outcome = dealerTotal > 21 ? 'dealer_bust' : 'player_win';
     betStatus = 'won';
-    payout = roundMoney(stake * Math.max(1.01, Math.round(2 * getGamePayoutScale('blackjack') * 100) / 100));
+    payout = roundMoney(stake * applyPayoutScale('blackjack', 2));
   } else if (playerTotal === dealerTotal) {
     outcome = 'push';
     betStatus = 'refunded';
@@ -193,7 +193,7 @@ async function startBlackjackGame({ userId, stake, io }) {
       } else if (playerBJ) {
         outcome = 'blackjack';
         betStatus = 'won';
-        payout = roundMoney(safeStake * Math.max(1.01, Math.round(2.5 * getGamePayoutScale('blackjack') * 100) / 100));
+        payout = roundMoney(safeStake * applyPayoutScale('blackjack', 2.5));
       }
 
       const finalData = {

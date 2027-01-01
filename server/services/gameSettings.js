@@ -55,6 +55,22 @@ function getGamePayoutScale(gameId) {
   return Number(gameState.get(gameId)?.payoutScale ?? 1.0);
 }
 
+/**
+ * Shared payout scale helper used by EVERY PlayZone game.
+ * - At scale === 1.0 (default): returns exact baseMultiplier (e.g. 2x = ₹200 on ₹100 stake).
+ * - When admin configures scale < 1.0 (profit fee) or > 1.0: scales ONLY the profit
+ *   portion (baseMultiplier - 1) so the player's returned stake (1x) is never slashed.
+ * - Leaves partial-return multipliers (<= 1x, e.g. Plinko 0.5x) untouched.
+ */
+function applyPayoutScale(gameId, baseMultiplier) {
+  const base = Number(baseMultiplier || 0);
+  if (!Number.isFinite(base) || base <= 0) return 0;
+  const scale = getGamePayoutScale(gameId);
+  if (scale === 1 || base <= 1) return Math.round(base * 100) / 100;
+  const profit = base - 1;
+  return Math.max(1.01, Math.round((1 + profit * scale) * 100) / 100);
+}
+
 async function persistGameRow(gameId, { paused, payoutScale }) {
   const res = await query(
     `INSERT INTO game_settings (game_id, paused, payout_scale, updated_at)
@@ -154,6 +170,7 @@ module.exports = {
   loadGameSettingsFromDb,
   isGamePaused,
   getGamePayoutScale,
+  applyPayoutScale,
   setGamePaused,
   updateGameSettings,
   bulkUpdateGameSettings,

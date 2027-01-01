@@ -2,7 +2,7 @@ const crypto = require('crypto');
 const { query, withTransaction } = require('../config/db');
 const { executeAtomicWalletTransaction, roundMoney } = require('./walletService');
 const { assertValidStake, emitUserWallet } = require('./bettingService');
-const { getGamePayoutScale } = require('./gameSettings');
+const { applyPayoutScale } = require('./gameSettings');
 const { createHttpError } = require('../utils/validators');
 
 const GRID_SIZE = 25;
@@ -24,9 +24,8 @@ function getMinesMultiplier(minesCount, revealedSafeCount) {
   const totalComb = combinations(GRID_SIZE, revealedSafeCount);
   const safeComb = combinations(GRID_SIZE - minesCount, revealedSafeCount);
   if (safeComb <= 0) return 1;
-  const scale = getGamePayoutScale('mines');
-  const raw = (totalComb / safeComb) * HOUSE_EDGE_FACTOR * scale;
-  return Math.max(1.01, Math.floor(raw * 100) / 100);
+  const raw = (totalComb / safeComb) * HOUSE_EDGE_FACTOR;
+  return applyPayoutScale('mines', Math.max(1.01, Math.floor(raw * 100) / 100));
 }
 
 function pickMineIndices(minesCount) {

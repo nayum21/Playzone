@@ -2,7 +2,7 @@ const crypto = require('crypto');
 const { query, withTransaction } = require('../config/db');
 const { executeAtomicWalletTransaction, roundMoney } = require('./walletService');
 const { assertValidStake, emitUserWallet } = require('./bettingService');
-const { getGamePayoutScale } = require('./gameSettings');
+const { applyPayoutScale } = require('./gameSettings');
 const { createHttpError } = require('../utils/validators');
 
 const BALLOON_MULTIPLIERS = [
@@ -13,7 +13,7 @@ const MAX_PUMPS = BALLOON_MULTIPLIERS.length - 1; // 12
 function getBalloonMultiplier(pumps) {
   const idx = Math.min(Math.max(0, pumps), MAX_PUMPS);
   if (idx === 0) return 1;
-  return Math.max(1.01, Math.round(BALLOON_MULTIPLIERS[idx] * getGamePayoutScale('balloon_pop') * 100) / 100);
+  return applyPayoutScale('balloon_pop', BALLOON_MULTIPLIERS[idx]);
 }
 
 function pickPopAtPump() {

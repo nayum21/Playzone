@@ -2,7 +2,7 @@ const crypto = require('crypto');
 const { query, withTransaction } = require('../config/db');
 const { executeAtomicWalletTransaction, roundMoney } = require('./walletService');
 const { assertValidStake, emitUserWallet } = require('./bettingService');
-const { getGamePayoutScale } = require('./gameSettings');
+const { applyPayoutScale } = require('./gameSettings');
 const { createHttpError } = require('../utils/validators');
 
 const FLOORS = 8;
@@ -19,8 +19,8 @@ function getTowerConfig(difficulty = 'easy') {
 function getTowerMultiplier(difficulty, floorCleared) {
   if (floorCleared <= 0) return 1;
   const { safeProb } = getTowerConfig(difficulty);
-  const raw = (HOUSE_EDGE * getGamePayoutScale('tower')) / Math.pow(safeProb, floorCleared);
-  return Math.max(1.01, Math.floor(raw * 100) / 100);
+  const raw = HOUSE_EDGE / Math.pow(safeProb, floorCleared);
+  return applyPayoutScale('tower', Math.max(1.01, Math.floor(raw * 100) / 100));
 }
 
 function generateTowerLayout(difficulty) {

@@ -1,7 +1,7 @@
 const crypto = require('crypto');
 const { query, withTransaction } = require('../config/db');
 const { roundMoney } = require('./walletService');
-const { getGamePayoutScale } = require('./gameSettings');
+const { applyPayoutScale, getGamePayoutScale } = require('./gameSettings');
 const { scheduleReferralCheck } = require('./referralService');
 const { createHttpError } = require('../utils/validators');
 const { VALID_GAME_TYPES } = require('../data/gamesCatalog');
@@ -74,9 +74,9 @@ async function executeInstantGameRound({
   const baseMultiplier = Number(outcome.multiplier || 0);
   const payoutScale = getGamePayoutScale(gameType);
   const applyScale =
-    payoutScale !== 1 && status !== 'refunded' && Number(outcome.payout || 0) > 0;
+    payoutScale !== 1 && status !== 'refunded' && baseMultiplier > 1 && Number(outcome.payout || 0) > 0;
   const effectiveMultiplier = applyScale
-    ? Math.max(0.01, Math.round(baseMultiplier * payoutScale * 100) / 100)
+    ? applyPayoutScale(gameType, baseMultiplier)
     : baseMultiplier;
   const payout = applyScale
     ? roundMoney(safeStake * effectiveMultiplier)

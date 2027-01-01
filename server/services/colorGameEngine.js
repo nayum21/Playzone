@@ -1,7 +1,7 @@
 const crypto = require('crypto');
 const { query, withTransaction } = require('../config/db');
 const { executeAtomicWalletTransaction, roundMoney } = require('./walletService');
-const { getGamePayoutScale } = require('./gameSettings');
+const { applyPayoutScale } = require('./gameSettings');
 const { getAppSetting, setAppSetting } = require('./appSettingsService');
 const { scheduleReferralCheck } = require('./referralService');
 const { createHttpError } = require('../utils/validators');
@@ -37,8 +37,7 @@ function getColorsForNumber(num) {
 function calculatePayout(selection, stake, resultNumber) {
   const colors = getColorsForNumber(resultNumber);
   const sel = String(selection).toLowerCase();
-  const scale = getGamePayoutScale('colour_prediction');
-  const scaled = (base) => Math.max(0.1, Math.round(base * scale * 100) / 100);
+  const scaled = (base) => applyPayoutScale('colour_prediction', base);
 
   if (sel === String(resultNumber)) {
     const m = scaled(8.5);
