@@ -34,19 +34,25 @@ import AdminPaymentsSection from './AdminPaymentsSection';
 import AdminReferralsSection from './AdminReferralsSection';
 import AdminTimersSection from './AdminTimersSection';
 import AdminGameControlSection from './AdminGameControlSection';
+import AdminBonusesSettingsSection from './AdminBonusesSettingsSection';
+import AdminAuditLogsSection from './AdminAuditLogsSection';
 
 const ADMIN_TABS = [
   { id: 'overview', label: 'Overview', icon: LayoutDashboard },
-  { id: 'timers', label: 'Game Timers & Controls', icon: Clock },
-  { id: 'deposits', label: 'Deposits', icon: ArrowDownLeft },
+  { id: 'games', label: 'Game Control (24)', icon: SlidersHorizontal },
+  { id: 'users', label: 'Users & Wallets', icon: Users },
+  { id: 'deposits', label: 'Deposits & Withdrawals', icon: ArrowDownLeft },
+  { id: 'bonuses', label: 'Bonuses & Settings', icon: Gift },
+  { id: 'audit', label: 'Audit Logs', icon: History },
+  { id: 'timers', label: 'Live Timers', icon: Clock },
   { id: 'withdrawals', label: 'Withdrawals', icon: ArrowUpRight },
   { id: 'payment_settings', label: 'UPI / QR Settings', icon: QrCode },
-  { id: 'games', label: 'Game Control', icon: SlidersHorizontal },
-  { id: 'referrals', label: 'Referrals', icon: Gift },
-  { id: 'users', label: 'Users & Wallets', icon: Users },
   { id: 'transactions', label: 'Transactions', icon: Receipt },
   { id: 'bets', label: 'Bet Logs', icon: History },
 ];
+
+const PRIMARY_SIDEBAR_TABS = ADMIN_TABS.slice(0, 6);
+const EXTRA_SIDEBAR_TABS = ADMIN_TABS.slice(6);
 
 export default function AdminPanelView({
   socketRef,
@@ -417,54 +423,25 @@ export default function AdminPanelView({
   const netPnL = Number(overview?.netProfitLoss || 0);
 
   return (
-    <div className="min-h-screen bg-[#0A0708] text-[#F8FAFC]">
-      <div className="pointer-events-none fixed inset-0 bg-grid-pattern opacity-50" />
-
-      {/* Admin Top Header */}
-      <header className="sticky top-0 z-40 border-b border-[#2A161A] bg-[#0A0708]/92 backdrop-blur-xl">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3">
-          <div className="flex items-center gap-3">
-            <button
-              type="button"
-              onClick={onExitAdmin}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-[#2A161A] bg-[#150F11] px-3 py-2 text-xs font-semibold text-[#F8FAFC] transition hover:border-[#FF2E4D]/55"
-            >
-              <ArrowLeft className="h-4 w-4" />
-              <span className="hidden sm:inline">Back to App</span>
-            </button>
-            <div>
-              <div className="flex items-center gap-2">
-                <h1 className="text-base font-extrabold tracking-tight text-white sm:text-lg">
-                  Play<span className="text-[#FF2E4D]">Zone</span> Admin
-                </h1>
-                <span className="live-badge rounded-md border border-[#FF2E4D]/45 bg-[#FF2E4D]/15 px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase text-[#FF2E4D]">
-                  Admin
-                </span>
-              </div>
-            </div>
+    <div className="min-h-screen overflow-x-hidden bg-[#0D1017] text-[#F1F5F9] lg:flex">
+      {/* Desktop Fixed Left Sidebar */}
+      <aside className="hidden lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-64 lg:shrink-0 lg:flex-col lg:border-r lg:border-white/[0.07] lg:bg-[#0A0D13]">
+        <div className="flex items-center justify-between border-b border-white/[0.07] px-5 py-4">
+          <div className="flex items-center gap-2">
+            <h1 className="text-lg font-extrabold tracking-tight text-white">
+              Play<span className="text-[#E11D48]">Zone</span>
+            </h1>
+            <span className="rounded-md border border-[#E11D48]/40 bg-[#E11D48]/15 px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase text-[#FDA4AF]">
+              Admin
+            </span>
           </div>
-
-          <button
-            type="button"
-            onClick={() => {
-              if (tab === 'overview') loadOverview();
-              if (tab === 'games') loadGameControl();
-              if (tab === 'users') loadUsers();
-              if (tab === 'transactions') loadTransactions();
-              if (tab === 'bets') loadBets();
-            }}
-            className="btn-crimson inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold"
-          >
-            <RefreshCw className="h-3.5 w-3.5" />
-            Refresh
-          </button>
         </div>
-      </header>
 
-      <main className="relative z-10 mx-auto max-w-7xl space-y-5 px-4 pb-16 pt-5">
-        {/* Tabs */}
-        <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-1">
-          {ADMIN_TABS.map((t) => {
+        <nav className="flex-1 space-y-1 overflow-y-auto p-3">
+          <div className="px-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+            Command Center
+          </div>
+          {PRIMARY_SIDEBAR_TABS.map((t) => {
             const Icon = t.icon;
             const active = tab === t.id;
             return (
@@ -472,18 +449,125 @@ export default function AdminPanelView({
                 key={t.id}
                 type="button"
                 onClick={() => setTab(t.id)}
-                className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl px-4 py-2.5 text-xs font-bold transition active:scale-95 ${
+                className={`flex w-full items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-left text-xs font-bold transition ${
                   active
-                    ? 'bg-gradient-to-r from-[#FF2E4D]/25 to-[#F97316]/20 text-white ring-1 ring-[#FF2E4D]/50 shadow-crimson-sm'
-                    : 'border border-[#2A161A] bg-[#150F11] text-[#94A3B8] hover:border-[#FF2E4D]/35 hover:text-white'
+                    ? 'bg-[#E11D48]/20 text-white ring-1 ring-[#E11D48]/45'
+                    : 'text-slate-400 hover:bg-white/[0.04] hover:text-white'
                 }`}
               >
-                <Icon className="h-4 w-4" />
+                <Icon className={`h-4 w-4 ${active ? 'text-[#FB7185]' : ''}`} />
                 {t.label}
               </button>
             );
           })}
+
+          <div className="px-3 pb-1 pt-4 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+            Detailed Views
+          </div>
+          {EXTRA_SIDEBAR_TABS.map((t) => {
+            const Icon = t.icon;
+            const active = tab === t.id;
+            return (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setTab(t.id)}
+                className={`flex w-full items-center gap-2.5 rounded-xl px-3.5 py-2 text-left text-xs font-semibold transition ${
+                  active
+                    ? 'bg-white/[0.08] text-white'
+                    : 'text-slate-400 hover:bg-white/[0.04] hover:text-white'
+                }`}
+              >
+                <Icon className="h-3.5 w-3.5" />
+                {t.label}
+              </button>
+            );
+          })}
+        </nav>
+
+        <div className="border-t border-white/[0.07] p-3">
+          <button
+            type="button"
+            onClick={onExitAdmin}
+            className="flex w-full items-center justify-center gap-2 rounded-xl border border-white/10 bg-[#161B24] py-2.5 text-xs font-bold text-slate-200 transition hover:border-white/25 hover:text-white"
+          >
+            <ArrowLeft className="h-4 w-4" />
+            Back to Player App
+          </button>
         </div>
+      </aside>
+
+      {/* Main Content Area */}
+      <div className="min-w-0 flex-1">
+        {/* Top Bar (Mobile primary / Desktop actions) */}
+        <header className="sticky top-0 z-40 border-b border-white/[0.07] bg-[#0D1017]/95">
+          <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-3 py-2.5 sm:px-5 sm:py-3">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <button
+                type="button"
+                onClick={onExitAdmin}
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-white/10 bg-[#161B24] px-2.5 py-2 text-xs font-semibold text-white transition hover:border-white/25 lg:hidden"
+              >
+                <ArrowLeft className="h-4 w-4" />
+              </button>
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <h1 className="truncate text-sm font-extrabold tracking-tight text-white sm:text-base">
+                    {ADMIN_TABS.find((t) => t.id === tab)?.label || 'Admin Panel'}
+                  </h1>
+                  <span className="hidden rounded-md border border-[#E11D48]/40 bg-[#E11D48]/15 px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase text-[#FDA4AF] sm:inline">
+                    Standalone /admin
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                if (tab === 'overview') loadOverview();
+                if (tab === 'games') loadGameControl();
+                if (tab === 'users') loadUsers();
+                if (tab === 'transactions') loadTransactions();
+                if (tab === 'bets') loadBets();
+              }}
+              className="btn-crimson inline-flex shrink-0 items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold"
+            >
+              <RefreshCw className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Refresh</span>
+            </button>
+          </div>
+        </header>
+
+        <main className="relative z-10 mx-auto max-w-7xl space-y-5 px-3 pb-16 pt-4 sm:px-5 sm:pt-5">
+          {/* Mobile Horizontal Pill Tabs (Desktop uses fixed left sidebar) */}
+          <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-1 lg:hidden">
+            {ADMIN_TABS.map((t) => {
+              const Icon = t.icon;
+              const active = tab === t.id;
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => setTab(t.id)}
+                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold transition active:scale-95 ${
+                    active
+                      ? 'bg-[#E11D48] text-white'
+                      : 'border border-white/[0.08] bg-[#161B24] text-slate-400 hover:text-white'
+                  }`}
+                >
+                  <Icon className="h-3.5 w-3.5" />
+                  {t.label}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* ── 1b. BONUSES & SETTINGS TAB (Referrals + APK Download) ───────── */}
+          {tab === 'bonuses' && <AdminBonusesSettingsSection onNotify={onNotify} />}
+
+          {/* ── 1c. DEDICATED AUDIT LOGS TAB ────────────────────────────────── */}
+          {tab === 'audit' && <AdminAuditLogsSection onNotify={onNotify} />}
 
         {/* ── 1. OVERVIEW TAB ─────────────────────────────────────────────── */}
         {tab === 'overview' && (
@@ -1488,6 +1572,7 @@ export default function AdminPanelView({
           </div>,
           document.body
         )}
+      </div>
     </div>
   );
 }

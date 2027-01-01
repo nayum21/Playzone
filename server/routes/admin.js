@@ -9,7 +9,7 @@ const {
   updateGameSettings,
   bulkUpdateGameSettings,
 } = require('../services/gameSettings');
-const { getAllAppSettings, setAppSetting } = require('../services/appSettingsService');
+const { getAppSetting, getAllAppSettings, setAppSetting } = require('../services/appSettingsService');
 const {
   getAllGameConfigs,
   updateGameConfig,
@@ -1183,6 +1183,55 @@ router.patch('/game-configs/:gameId', async (req, res, next) => {
     }
 
     return res.json({ success: true, game: saved, liveTable });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+// ---------------------------------------------------------------------------
+// App Download / APK Settings (PostgreSQL `app_settings` key: app_download_config)
+// ---------------------------------------------------------------------------
+router.get('/app-download', async (_req, res, next) => {
+  try {
+    const cfg = await getAppSetting('app_download_config', {});
+    return res.json({
+      config: {
+        apk_download_enabled: Boolean(cfg?.apk_download_enabled),
+        apk_download_url: String(cfg?.apk_download_url || ''),
+        app_version: String(cfg?.app_version || 'v1.0.0'),
+      },
+    });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+router.patch('/app-download', async (req, res, next) => {
+  try {
+    const enabled = Boolean(req.body?.apk_download_enabled);
+    const url = String(req.body?.apk_download_url || '').trim();
+    const version = String(req.body?.app_version || 'v1.0.0').trim().slice(0, 24) || 'v1.0.0';
+
+    if (url && !/^https?:\/\/\S+$/i.test(url)) {
+      throw createHttpError(400, 'APK download URL must start with http:// or https://');
+    }
+    if (enabled && !url) {
+      throw createHttpError(400, 'Provide a valid APK download URL before enabling direct APK download.');
+    }
+
+    const nextCfg = {
+      apk_download_enabled: enabled,
+      apk_download_url: url,
+      app_version: version,
+    };
+    await setAppSetting('app_download_config', nextCfg, req.user.id);
+    await query(
+      `INSERT INTO admin_audit_logs (game_key, action, details, updated_by)
+       VALUES ('app_download', 'UPDATE_APK_SETTINGS', $1::jsonb, $2::uuid)`,
+      [JSON.stringify(nextCfg), req.user.id]
+    ).catch(() => {});
+
+    return res.json({ success: true, config: nextCfg });
   } catch (err) {
     return next(err);
   }

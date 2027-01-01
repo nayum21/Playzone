@@ -1,13 +1,13 @@
 {
   "name": "PlayZone",
   "short_name": "PlayZone",
-  "description": "PlayZone — Crimson Fury Multi-Game Arena",
+  "description": "PlayZone — Modern Multi-Game Arena",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#0A0708",
-  "theme_color": "#0A0708",
+  "background_color": "#0D1017",
+  "theme_color": "#0D1017",
   "icons": [
     {
       "src": "/icons/icon-192.png",

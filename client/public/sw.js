@@ -1,4 +1,4 @@
-const CACHE_NAME = 'playzone-static-v1';
+const CACHE_NAME = 'playzone-static-v2';
 const APP_SHELL = ['/', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png'];
 
 self.addEventListener('install', (event) => {
@@ -29,11 +29,12 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return;
 
   const url = new URL(request.url);
-  // Never cache cross-origin calls, API endpoints, or Socket.IO
+  // Never cache cross-origin calls, API endpoints, Socket.IO, or /admin routes
   if (
     url.origin !== self.location.origin ||
     url.pathname.startsWith('/api/') ||
-    url.pathname.startsWith('/socket.io/')
+    url.pathname.startsWith('/socket.io/') ||
+    url.pathname.startsWith('/admin')
   ) {
     return;
   }

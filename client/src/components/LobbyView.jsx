@@ -9,6 +9,7 @@ function LobbyView({
   colorGame,
   onSelectGame,
   pwa = null,
+  apkConfig = null,
   showHero = true,
 }) {
   const [search, setSearch] = useState('');
@@ -86,7 +87,7 @@ function LobbyView({
         </section>
       )}
 
-      {showHero && <InstallAppBanner pwa={pwa} />}
+      {showHero && <InstallAppBanner pwa={pwa} apkConfig={apkConfig} />}
 
       {/* Search + Live Toggle + Category Filter Tabs */}
       <section className="space-y-3">

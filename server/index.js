@@ -156,6 +156,29 @@ app.get('/api/health', async (_req, res) => {
   });
 });
 
+// Public read-only App Download / APK config (read live from PostgreSQL `app_settings`)
+app.get('/api/app-config', async (_req, res) => {
+  try {
+    const cfg = await getAppSetting('app_download_config', {});
+    const safeUrl =
+      typeof cfg?.apk_download_url === 'string' &&
+      /^https?:\/\/\S+$/i.test(cfg.apk_download_url.trim())
+        ? cfg.apk_download_url.trim()
+        : '';
+    return res.json({
+      apk_download_enabled: Boolean(cfg?.apk_download_enabled && safeUrl),
+      apk_download_url: safeUrl,
+      app_version: String(cfg?.app_version || 'v1.0.0').slice(0, 24),
+    });
+  } catch {
+    return res.json({
+      apk_download_enabled: false,
+      apk_download_url: '',
+      app_version: 'v1.0.0',
+    });
+  }
+});
+
 // Routes
 app.use('/api/auth', authRoutes);
 app.use('/api/wallet', walletRoutes);

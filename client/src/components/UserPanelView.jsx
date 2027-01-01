@@ -28,6 +28,7 @@ import {
   Calendar,
   AlertCircle,
   CheckCircle2,
+  Download,
   Gift,
 } from 'lucide-react';
 import { formatMoney, userApi, walletApi } from '../api/client';
@@ -74,6 +75,8 @@ export default function UserPanelView({
   onUserUpdated,
   onNotify,
   onAdminClick,
+  pwa = null,
+  apkConfig = null,
   onLogout,
   initialSection = 'profile',
 }) {
@@ -408,6 +411,47 @@ export default function UserPanelView({
       {/* ── 1. PROFILE SECTION ─────────────────────────────────────────── */}
       {section === 'profile' && (
         <div className="space-y-4">
+          {(pwa?.canInstall || (apkConfig?.apk_download_enabled && apkConfig?.apk_download_url)) && (
+            <section className="glass-card flex flex-wrap items-center justify-between gap-3 rounded-2xl border-white/10 p-4">
+              <div className="flex items-center gap-3">
+                <img
+                  src="/icons/icon-192.png"
+                  alt="PlayZone"
+                  className="h-10 w-10 rounded-xl border border-white/10"
+                />
+                <div>
+                  <div className="text-sm font-extrabold text-white">PlayZone Mobile App</div>
+                  <div className="text-[11px] text-slate-400">
+                    Install full-screen on your phone
+                    {apkConfig?.app_version ? ` • ${apkConfig.app_version}` : ''}
+                  </div>
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                {pwa?.canInstall && (
+                  <button
+                    type="button"
+                    onClick={pwa.triggerInstall}
+                    className="btn-crimson inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-extrabold"
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    Install App
+                  </button>
+                )}
+                {apkConfig?.apk_download_enabled && apkConfig?.apk_download_url && (
+                  <a
+                    href={apkConfig.apk_download_url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-400/40 bg-emerald-500/15 px-3.5 py-2 text-xs font-extrabold text-emerald-300 transition hover:bg-emerald-500/25"
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    Download APK
+                  </a>
+                )}
+              </div>
+            </section>
+          )}
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             <div className="glass-card rounded-2xl p-3.5">
               <div className="text-[11px] text-slate-400">Total Bets</div>

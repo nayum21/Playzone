@@ -3,6 +3,7 @@ import { CheckCircle2, AlertTriangle, Loader2 } from 'lucide-react';
 import { useAuth } from './context/AuthContext';
 import {
   api,
+  appConfigApi,
   colourApi,
   createAuthenticatedSocket,
   formatMoney,
@@ -79,13 +80,24 @@ export default function App() {
 
   const [authView, setAuthView] = useState('login');
   const pwa = usePwaInstall();
+  const [apkConfig, setApkConfig] = useState({
+    apk_download_enabled: false,
+    apk_download_url: '',
+    app_version: 'v1.0.0',
+  });
   const [routePath, setRoutePath] = useState(() =>
     typeof window !== 'undefined' ? window.location.pathname : '/'
   );
 
-  // Wake up Render backend before the user taps their first bet
+  // Wake up Render backend & hydrate live APK download config from PostgreSQL
   useEffect(() => {
     api.get('/health', { timeout: 10000 }).catch(() => {});
+    appConfigApi
+      .get()
+      .then((cfg) => {
+        if (cfg && typeof cfg === 'object') setApkConfig(cfg);
+      })
+      .catch(() => {});
   }, []);
 
   // Capture ?ref=CODE from invite link and persist for signup
@@ -614,6 +626,7 @@ export default function App() {
             colorGame={colorGame}
             onSelectGame={handleSelectGame}
             pwa={pwa}
+            apkConfig={apkConfig}
             showHero
           />
         )}
@@ -626,6 +639,7 @@ export default function App() {
             colorGame={colorGame}
             onSelectGame={handleSelectGame}
             pwa={pwa}
+            apkConfig={apkConfig}
             showHero={false}
           />
         )}
@@ -655,6 +669,8 @@ export default function App() {
             onUserUpdated={updateUser}
             onNotify={showToast}
             onAdminClick={() => navigate('/admin')}
+            pwa={pwa}
+            apkConfig={apkConfig}
             onLogout={() => {
               logout();
               setAuthView('login');

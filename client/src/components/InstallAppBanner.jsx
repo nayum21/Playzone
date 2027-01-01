@@ -161,45 +161,61 @@ export function IosInstallModal({ open, isIos, onClose }) {
   );
 }
 
-export default function InstallAppBanner({ pwa }) {
+export default function InstallAppBanner({ pwa, apkConfig = null }) {
   const [dismissed, setDismissed] = useState(false);
-  if (!pwa || !pwa.canInstall || dismissed) return null;
+  const showApk = Boolean(apkConfig?.apk_download_enabled && apkConfig?.apk_download_url);
+  if ((!pwa || !pwa.canInstall) && !showApk) return null;
+  if (dismissed) return null;
 
   return (
-    <section className="glass-card stagger-card relative overflow-hidden rounded-2xl border-[#FF2E4D]/45 bg-gradient-to-r from-[#240B11]/95 via-[#150F11]/95 to-[#24130D]/95 p-3.5 shadow-crimson-sm sm:p-4">
+    <section className="glass-card stagger-card relative overflow-hidden rounded-2xl border-[#E11D48]/35 bg-[#161B24] p-3.5 sm:p-4">
       <div className="relative flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
           <img
             src="/icons/icon-192.png"
             alt="PlayZone"
-            className="h-11 w-11 shrink-0 rounded-xl border border-[#FF2E4D]/50 shadow-crimson-sm"
+            className="h-11 w-11 shrink-0 rounded-xl border border-white/10"
           />
           <div className="min-w-0">
             <div className="flex items-center gap-1.5">
-              <Smartphone className="h-3.5 w-3.5 shrink-0 text-[#FF2E4D]" />
-              <h3 className="truncate text-sm font-extrabold text-[#F8FAFC]">
+              <Smartphone className="h-3.5 w-3.5 shrink-0 text-[#E11D48]" />
+              <h3 className="truncate text-sm font-extrabold text-[#F1F5F9]">
                 Install PlayZone App
               </h3>
             </div>
             <p className="mt-0.5 text-[11px] text-[#94A3B8]">
-              Fast full-screen launch • Works smoothly on Android, iOS &amp; Desktop
+              Fast full-screen launch • Android, iOS &amp; Desktop
+              {showApk && apkConfig?.app_version ? ` • ${apkConfig.app_version}` : ''}
             </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={pwa.triggerInstall}
-            className="btn-crimson cta-pulse-ring inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-extrabold"
-          >
-            <Download className="h-3.5 w-3.5" />
-            Install App
-          </button>
+        <div className="flex flex-wrap items-center gap-2">
+          {pwa?.canInstall && (
+            <button
+              type="button"
+              onClick={pwa.triggerInstall}
+              className="btn-crimson inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-extrabold"
+            >
+              <Download className="h-3.5 w-3.5" />
+              Install App
+            </button>
+          )}
+          {showApk && (
+            <a
+              href={apkConfig.apk_download_url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-400/40 bg-emerald-500/15 px-3.5 py-2 text-xs font-extrabold text-emerald-300 transition hover:bg-emerald-500/25"
+            >
+              <Download className="h-3.5 w-3.5" />
+              Download APK
+            </a>
+          )}
           <button
             type="button"
             onClick={() => setDismissed(true)}
-            className="rounded-lg border border-[#2A161A] p-1.5 text-[#94A3B8] hover:text-white"
+            className="rounded-lg border border-white/10 p-1.5 text-[#94A3B8] hover:text-white"
             aria-label="Dismiss install banner"
           >
             <X className="h-3.5 w-3.5" />

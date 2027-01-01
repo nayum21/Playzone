@@ -175,6 +175,14 @@ export const adminApi = {
     api.patch(`/admin/game-configs/${encodeURIComponent(gameId)}`, payload).then((r) => r.data),
   bulkSaveGameConfigs: (games) =>
     api.put('/admin/game-configs/bulk', { games }).then((r) => r.data),
+  // App Download / APK Config
+  getAppDownload: () => api.get('/admin/app-download').then((r) => r.data),
+  updateAppDownload: (payload) => api.patch('/admin/app-download', payload).then((r) => r.data),
+};
+
+// Public read-only App Download / APK Config
+export const appConfigApi = {
+  get: () => api.get('/app-config').then((r) => r.data),
 };
 
 // Live Synchronized Table Games API helpers
