@@ -1,0 +1,157 @@
+name: Build Android APKs (PlayZone & PZ Admin)
+
+on:
+  workflow_dispatch:
+    inputs:
+      target_app:
+        description: Which APK to build
+        required: true
+        type: choice
+        options:
+          - both
+          - player
+          - admin
+        default: both
+      api_url:
+        description: Backend API URL baked into the APK
+        required: true
+        type: string
+        default: https://playzone-api-91ot.onrender.com
+
+permissions:
+  contents: read
+
+jobs:
+  build-apks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Setup Java 21 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Install Pillow for launcher icon generation
+        run: python3 -m pip install --quiet pillow
+
+      - name: Build PlayZone Player APK
+        if: ${{ inputs.target_app == 'both' || inputs.target_app == 'player' }}
+        env:
+          VITE_API_URL: ${{ inputs.api_url }}
+        run: |
+          set -euo pipefail
+          cd client
+          npm ci
+          npm run build
+          npm install --no-save @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7
+          cat > capacitor.config.json <<'EOF'
+          {
+            "appId": "com.playzone.app",
+            "appName": "PlayZone",
+            "webDir": "dist",
+            "server": {
+              "androidScheme": "https"
+            }
+          }
+          EOF
+          npx cap add android
+          python3 - <<'PY'
+          import os
+          from PIL import Image
+          src = "public/icons/icon-512.png"
+          if os.path.exists(src):
+              img = Image.open(src).convert("RGBA")
+              sizes = {
+                  "mipmap-mdpi": 48,
+                  "mipmap-hdpi": 72,
+                  "mipmap-xhdpi": 96,
+                  "mipmap-xxhdpi": 144,
+                  "mipmap-xxxhdpi": 192,
+              }
+              for folder, px in sizes.items():
+                  out_dir = os.path.join("android/app/src/main/res", folder)
+                  os.makedirs(out_dir, exist_ok=True)
+                  resized = img.resize((px, px), Image.LANCZOS)
+                  resized.save(os.path.join(out_dir, "ic_launcher.png"))
+                  resized.save(os.path.join(out_dir, "ic_launcher_round.png"))
+                  resized.save(os.path.join(out_dir, "ic_launcher_foreground.png"))
+          PY
+          npx cap sync android
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+          cp app/build/outputs/apk/debug/app-debug.apk ../../PlayZone-Player.apk
+
+      - name: Build PZ Admin APK
+        if: ${{ inputs.target_app == 'both' || inputs.target_app == 'admin' }}
+        env:
+          VITE_API_URL: ${{ inputs.api_url }}
+        run: |
+          set -euo pipefail
+          cd admin-panel
+          npm ci
+          npm run build
+          npm install --no-save @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7
+          cat > capacitor.config.json <<'EOF'
+          {
+            "appId": "com.playzone.admin",
+            "appName": "PZ Admin",
+            "webDir": "dist",
+            "server": {
+              "androidScheme": "https"
+            }
+          }
+          EOF
+          npx cap add android
+          python3 - <<'PY'
+          import os
+          from PIL import Image
+          src = "public/icons/icon-512.png"
+          if os.path.exists(src):
+              img = Image.open(src).convert("RGBA")
+              sizes = {
+                  "mipmap-mdpi": 48,
+                  "mipmap-hdpi": 72,
+                  "mipmap-xhdpi": 96,
+                  "mipmap-xxhdpi": 144,
+                  "mipmap-xxxhdpi": 192,
+              }
+              for folder, px in sizes.items():
+                  out_dir = os.path.join("android/app/src/main/res", folder)
+                  os.makedirs(out_dir, exist_ok=True)
+                  resized = img.resize((px, px), Image.LANCZOS)
+                  resized.save(os.path.join(out_dir, "ic_launcher.png"))
+                  resized.save(os.path.join(out_dir, "ic_launcher_round.png"))
+                  resized.save(os.path.join(out_dir, "ic_launcher_foreground.png"))
+          PY
+          npx cap sync android
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+          cp app/build/outputs/apk/debug/app-debug.apk ../../PlayZone-Admin.apk
+
+      - name: Upload PlayZone Player APK
+        if: ${{ inputs.target_app == 'both' || inputs.target_app == 'player' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: PlayZone-Player-APK
+          path: PlayZone-Player.apk
+          retention-days: 90
+
+      - name: Upload PZ Admin APK
+        if: ${{ inputs.target_app == 'both' || inputs.target_app == 'admin' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: PlayZone-Admin-APK
+          path: PlayZone-Admin.apk
+          retention-days: 90

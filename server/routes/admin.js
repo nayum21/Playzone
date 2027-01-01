@@ -30,13 +30,47 @@ const GAME_TITLE_MAP = new Map(GAMES_CATALOG.map((g) => [g.id, g.title]));
 // Strictly protect EVERY /api/admin/* route with JWT + admin role check
 router.use(authenticate, requireRole('admin'));
 
+const STATS_RESET_KEY = 'admin_stats_reset';
+const DEFAULT_STATS_RESETS = {
+  profitResetAt: null,
+  betsResetAt: null,
+  depositsResetAt: null,
+  withdrawalsResetAt: null,
+};
+
+function normalizeStatsResets(raw) {
+  const src = raw && typeof raw === 'object' ? raw : {};
+  const cleanIso = (v) => {
+    if (!v || typeof v !== 'string') return null;
+    const d = new Date(v);
+    return Number.isNaN(d.getTime()) ? null : d.toISOString();
+  };
+  return {
+    profitResetAt: cleanIso(src.profitResetAt),
+    betsResetAt: cleanIso(src.betsResetAt),
+    depositsResetAt: cleanIso(src.depositsResetAt),
+    withdrawalsResetAt: cleanIso(src.withdrawalsResetAt),
+  };
+}
+
 /**
  * GET /api/admin/overview
  * Total Users, Total Bets Today, Total Bet Volume, Total Payouts, Net Profit/Loss
+ * Respects persistent non-destructive reset timestamps stored in app_settings (`admin_stats_reset`).
  */
 router.get('/overview', async (_req, res, next) => {
   try {
-    const [usersRes, betsAllRes, betsTodayRes, pendingTxRes] = await Promise.all([
+    const rawResets = await getAppSetting(STATS_RESET_KEY, DEFAULT_STATS_RESETS);
+    const resets = normalizeStatsResets(rawResets);
+
+    const [
+      usersRes,
+      betsCountRes,
+      profitRes,
+      pendingTxRes,
+      depReqRes,
+      wdReqRes,
+    ] = await Promise.all([
       query(
         `SELECT
            COUNT(*)::int AS total_users,
@@ -47,53 +81,180 @@ router.get('/overview', async (_req, res, next) => {
       query(
         `SELECT
            COUNT(*)::int AS total_bets,
-           COALESCE(SUM(stake), 0)::numeric(14,2) AS total_volume,
-           COALESCE(SUM(payout), 0)::numeric(14,2) AS total_payouts
-         FROM bets`
-      ),
-      query(
-        `SELECT
-           COUNT(*)::int AS bets_today,
-           COALESCE(SUM(stake), 0)::numeric(14,2) AS volume_today,
-           COALESCE(SUM(payout), 0)::numeric(14,2) AS payouts_today
+           COUNT(*) FILTER (
+             WHERE created_at >= GREATEST(
+               date_trunc('day', NOW() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC',
+               COALESCE($1::timestamptz, '-infinity'::timestamptz)
+             )
+           )::int AS bets_today
          FROM bets
-        WHERE created_at >= date_trunc('day', NOW() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC'`
+        WHERE created_at >= COALESCE($1::timestamptz, '-infinity'::timestamptz)`,
+        [resets.betsResetAt]
       ),
       query(
         `SELECT
-           COUNT(*) FILTER (WHERE type = 'deposit' AND status = 'pending')::int AS pending_deposits,
-           COUNT(*) FILTER (WHERE type = 'withdrawal' AND status = 'pending')::int AS pending_withdrawals
-         FROM transactions`
+           COALESCE(SUM(stake), 0)::numeric(14,2) AS total_volume,
+           COALESCE(SUM(payout), 0)::numeric(14,2) AS total_payouts,
+           COALESCE(SUM(stake) FILTER (
+             WHERE created_at >= GREATEST(
+               date_trunc('day', NOW() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC',
+               COALESCE($1::timestamptz, '-infinity'::timestamptz)
+             )
+           ), 0)::numeric(14,2) AS volume_today,
+           COALESCE(SUM(payout) FILTER (
+             WHERE created_at >= GREATEST(
+               date_trunc('day', NOW() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC',
+               COALESCE($1::timestamptz, '-infinity'::timestamptz)
+             )
+           ), 0)::numeric(14,2) AS payouts_today
+         FROM bets
+        WHERE created_at >= COALESCE($1::timestamptz, '-infinity'::timestamptz)`,
+        [resets.profitResetAt]
+      ),
+      query(
+        `SELECT
+           COUNT(*) FILTER (
+             WHERE type = 'deposit'
+               AND status = 'pending'
+               AND created_at >= COALESCE($1::timestamptz, '-infinity'::timestamptz)
+           )::int AS pending_deposits,
+           COUNT(*) FILTER (
+             WHERE type = 'withdrawal'
+               AND status = 'pending'
+               AND created_at >= COALESCE($2::timestamptz, '-infinity'::timestamptz)
+           )::int AS pending_withdrawals
+         FROM transactions`,
+        [resets.depositsResetAt, resets.withdrawalsResetAt]
+      ),
+      query(
+        `SELECT
+           COALESCE(SUM(amount) FILTER (WHERE status = 'approved'), 0)::numeric(14,2) AS total_approved,
+           COALESCE(SUM(amount) FILTER (
+             WHERE status = 'approved'
+               AND created_at >= GREATEST(
+                 date_trunc('day', NOW() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC',
+                 COALESCE($1::timestamptz, '-infinity'::timestamptz)
+               )
+           ), 0)::numeric(14,2) AS approved_today,
+           COUNT(*) FILTER (WHERE status = 'pending')::int AS pending_count
+         FROM deposit_requests
+        WHERE created_at >= COALESCE($1::timestamptz, '-infinity'::timestamptz)`,
+        [resets.depositsResetAt]
+      ),
+      query(
+        `SELECT
+           COALESCE(SUM(amount) FILTER (WHERE status = 'paid'), 0)::numeric(14,2) AS total_paid,
+           COALESCE(SUM(amount) FILTER (
+             WHERE status = 'paid'
+               AND created_at >= GREATEST(
+                 date_trunc('day', NOW() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC',
+                 COALESCE($1::timestamptz, '-infinity'::timestamptz)
+               )
+           ), 0)::numeric(14,2) AS paid_today,
+           COUNT(*) FILTER (WHERE status = 'pending')::int AS pending_count
+         FROM withdrawal_requests
+        WHERE created_at >= COALESCE($1::timestamptz, '-infinity'::timestamptz)`,
+        [resets.withdrawalsResetAt]
       ),
     ]);
 
     const u = usersRes.rows[0] || {};
-    const b = betsAllRes.rows[0] || {};
-    const bt = betsTodayRes.rows[0] || {};
+    const bc = betsCountRes.rows[0] || {};
+    const pf = profitRes.rows[0] || {};
     const p = pendingTxRes.rows[0] || {};
+    const dep = depReqRes.rows[0] || {};
+    const wd = wdReqRes.rows[0] || {};
 
-    const totalVolume = roundMoney(b.total_volume || 0);
-    const totalPayouts = roundMoney(b.total_payouts || 0);
+    const totalVolume = roundMoney(pf.total_volume || 0);
+    const totalPayouts = roundMoney(pf.total_payouts || 0);
     const netProfitLoss = roundMoney(totalVolume - totalPayouts);
 
-    const volumeToday = roundMoney(bt.volume_today || 0);
-    const payoutsToday = roundMoney(bt.payouts_today || 0);
+    const volumeToday = roundMoney(pf.volume_today || 0);
+    const payoutsToday = roundMoney(pf.payouts_today || 0);
 
     return res.json({
       totalUsers: Number(u.total_users || 0),
       bannedUsers: Number(u.banned_users || 0),
       totalUserBalances: roundMoney(u.total_user_balances || 0),
-      totalBets: Number(b.total_bets || 0),
-      totalBetsToday: Number(bt.bets_today || 0),
+      totalBets: Number(bc.total_bets || 0),
+      totalBetsToday: Number(bc.bets_today || 0),
       totalBetVolume: totalVolume,
       totalPayouts,
       netProfitLoss,
       volumeToday,
       payoutsToday,
       netToday: roundMoney(volumeToday - payoutsToday),
-      pendingDeposits: Number(p.pending_deposits || 0),
-      pendingWithdrawals: Number(p.pending_withdrawals || 0),
+      pendingDeposits: Math.max(Number(p.pending_deposits || 0), Number(dep.pending_count || 0)),
+      pendingWithdrawals: Math.max(Number(p.pending_withdrawals || 0), Number(wd.pending_count || 0)),
+      totalApprovedDeposits: roundMoney(dep.total_approved || 0),
+      approvedDepositsToday: roundMoney(dep.approved_today || 0),
+      totalPaidWithdrawals: roundMoney(wd.total_paid || 0),
+      paidWithdrawalsToday: roundMoney(wd.paid_today || 0),
+      resets,
     });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+/**
+ * GET /api/admin/stats-resets
+ * Retrieve current non-destructive dashboard reset baseline timestamps.
+ */
+router.get('/stats-resets', async (_req, res, next) => {
+  try {
+    const raw = await getAppSetting(STATS_RESET_KEY, DEFAULT_STATS_RESETS);
+    return res.json({ resets: normalizeStatsResets(raw) });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+/**
+ * POST /api/admin/stats-resets
+ * Body: { scope: 'profit' | 'bets' | 'deposits' | 'withdrawals' | 'all' | 'restore_all' }
+ * Persists reset timestamps in app_settings without deleting wallets or real ledger rows.
+ */
+router.post('/stats-resets', async (req, res, next) => {
+  try {
+    const scope = String(req.body?.scope || '').trim().toLowerCase();
+    const allowed = ['profit', 'bets', 'deposits', 'withdrawals', 'all', 'restore_all'];
+    if (!allowed.includes(scope)) {
+      throw createHttpError(400, `Invalid reset scope. Allowed: ${allowed.join(', ')}`);
+    }
+
+    const current = normalizeStatsResets(await getAppSetting(STATS_RESET_KEY, DEFAULT_STATS_RESETS));
+    const nowIso = new Date().toISOString();
+    let next = { ...current };
+
+    if (scope === 'profit') next.profitResetAt = nowIso;
+    else if (scope === 'bets') next.betsResetAt = nowIso;
+    else if (scope === 'deposits') next.depositsResetAt = nowIso;
+    else if (scope === 'withdrawals') next.withdrawalsResetAt = nowIso;
+    else if (scope === 'all') {
+      next = {
+        profitResetAt: nowIso,
+        betsResetAt: nowIso,
+        depositsResetAt: nowIso,
+        withdrawalsResetAt: nowIso,
+      };
+    } else if (scope === 'restore_all') {
+      next = { ...DEFAULT_STATS_RESETS };
+    }
+
+    await setAppSetting(STATS_RESET_KEY, next, req.user.id);
+
+    try {
+      await query(
+        `INSERT INTO admin_audit_logs (game_key, action, details, updated_by)
+         VALUES ($1, $2, $3::jsonb, $4::uuid)`,
+        ['global', `stats_reset:${scope}`, JSON.stringify(next), req.user.id]
+      );
+    } catch {
+      // non-fatal if audit table insert fails
+    }
+
+    return res.json({ success: true, scope, resets: next });
   } catch (err) {
     return next(err);
   }

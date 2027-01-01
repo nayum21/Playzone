@@ -135,6 +135,8 @@ export const adminApi = {
     api.put('/admin/game-configs/bulk', { games }).then((r) => r.data),
   getAppDownload: () => api.get('/admin/app-download').then((r) => r.data),
   updateAppDownload: (payload) => api.patch('/admin/app-download', payload).then((r) => r.data),
+  getStatsResets: () => api.get('/admin/stats-resets').then((r) => r.data),
+  resetStats: (scope) => api.post('/admin/stats-resets', { scope }).then((r) => r.data),
 };
 
 export function formatMoney(value) {

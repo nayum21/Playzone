@@ -33,6 +33,8 @@ import {
   Minus,
   AlertCircle,
   Activity,
+  RotateCcw,
+  Undo2,
 } from 'lucide-react';
 import { adminApi, authApi, formatMoney } from '../../api/client';
 import { GAMES } from '../../data/games';
@@ -76,13 +78,8 @@ export default function AdminPanelView({
 
   // Overview
   const [overview, setOverview] = useState(null);
-  const [depositStats, setDepositStats] = useState({
-    totalApproved: 0,
-    approvedToday: 0,
-    pendingCount: 0,
-  });
-  const [pendingWithdrawalCount, setPendingWithdrawalCount] = useState(0);
   const [loadingOverview, setLoadingOverview] = useState(true);
+  const [resetBusy, setResetBusy] = useState(false);
 
   // Colour Prediction Live Panel (inside Games → Colour Live)
   const [colourAdmin, setColourAdmin] = useState(null);
@@ -144,44 +141,31 @@ export default function AdminPanelView({
   const loadOverview = useCallback(async () => {
     setLoadingOverview(true);
     try {
-      const [ovRes, depRes, wRes] = await Promise.allSettled([
-        adminApi.getOverview(),
-        adminApi.getDepositRequests({ status: 'all' }),
-        adminApi.getWithdrawalRequests({ status: 'pending' }),
-      ]);
-
-      if (ovRes.status === 'fulfilled') {
-        setOverview(ovRes.value);
-      } else {
-        onNotify(ovRes.reason?.message || 'Failed to load overview', 'error');
-      }
-
-      if (depRes.status === 'fulfilled') {
-        const list = depRes.value.deposits || [];
-        const todayStart = new Date();
-        todayStart.setUTCHours(0, 0, 0, 0);
-        let totalApproved = 0;
-        let approvedToday = 0;
-        let pendingCount = 0;
-        for (const d of list) {
-          if (d.status === 'approved') {
-            const amt = Number(d.amount) || 0;
-            totalApproved += amt;
-            if (new Date(d.created_at) >= todayStart) approvedToday += amt;
-          } else if (d.status === 'pending') {
-            pendingCount += 1;
-          }
-        }
-        setDepositStats({ totalApproved, approvedToday, pendingCount });
-      }
-
-      if (wRes.status === 'fulfilled') {
-        setPendingWithdrawalCount((wRes.value.withdrawals || []).length);
-      }
+      const data = await adminApi.getOverview();
+      setOverview(data);
+    } catch (err) {
+      onNotify(err.message || 'Failed to load overview', 'error');
     } finally {
       setLoadingOverview(false);
     }
   }, [onNotify]);
+
+  async function executeQuickReset(scope, label) {
+    setConfirmState(null);
+    setResetBusy(true);
+    try {
+      await adminApi.resetStats(scope);
+      onNotify(
+        scope === 'restore_all' ? 'Restored all-time stats' : `Reset ${label}`,
+        scope === 'restore_all' ? 'info' : 'success'
+      );
+      await loadOverview();
+    } catch (err) {
+      onNotify(err.message, 'error');
+    } finally {
+      setResetBusy(false);
+    }
+  }
 
   const loadColourPanel = useCallback(async () => {
     try {
@@ -451,14 +435,10 @@ export default function AdminPanelView({
     0,
     Number(overview?.totalUsers || 0) - Number(overview?.bannedUsers || 0)
   );
-  const totalPendingDeposits = Math.max(
-    depositStats.pendingCount,
-    Number(overview?.pendingDeposits || 0)
-  );
-  const totalPendingWithdrawals = Math.max(
-    pendingWithdrawalCount,
-    Number(overview?.pendingWithdrawals || 0)
-  );
+  const totalPendingDeposits = Number(overview?.pendingDeposits || 0);
+  const totalPendingWithdrawals = Number(overview?.pendingWithdrawals || 0);
+  const activeResets = overview?.resets || {};
+  const hasAnyReset = Object.values(activeResets).some(Boolean);
   const activeNavLabel = NAV_ITEMS.find((n) => n.id === tab)?.label || 'Overview';
 
   const healthDotColor =
@@ -720,10 +700,10 @@ export default function AdminPanelView({
                         <ArrowDownLeft className="h-4 w-4 text-emerald-400" />
                       </div>
                       <div className="tabular-nums mt-2 text-xl font-extrabold tracking-tight text-white sm:text-2xl">
-                        ₹{formatMoney(depositStats.totalApproved)}
+                        ₹{formatMoney(overview?.totalApprovedDeposits)}
                       </div>
                       <div className="tabular-nums mt-1 text-[11px] text-emerald-400/90">
-                        Today: ₹{formatMoney(depositStats.approvedToday)}
+                        Today: ₹{formatMoney(overview?.approvedDepositsToday)}
                       </div>
                     </div>
 
@@ -772,9 +752,74 @@ export default function AdminPanelView({
                   {/* Secondary Metrics + Live Action Alerts */}
                   <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
                     <section className="cmd-card rounded-2xl p-4 sm:p-5 lg:col-span-2">
-                      <div className="mb-3 flex items-center gap-2">
-                        <Activity className="h-4 w-4 text-blue-400" />
-                        <h2 className="text-sm font-bold text-white">Platform Snapshot</h2>
+                      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <Activity className="h-4 w-4 text-blue-400" />
+                          <h2 className="text-sm font-bold text-white">Platform Snapshot</h2>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {hasAnyReset && (
+                            <button
+                              type="button"
+                              disabled={resetBusy}
+                              onClick={() =>
+                                setConfirmState({
+                                  title: 'Restore All-Time Stats?',
+                                  message:
+                                    'Removes all reset baselines so full lifetime Profit, Deposits, Withdrawals, and Bets show again.',
+                                  confirmLabel: 'Restore',
+                                  variant: 'success',
+                                  onConfirm: () =>
+                                    executeQuickReset('restore_all', 'All-Time Stats'),
+                                })
+                              }
+                              className="btn-subtle inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[10px] font-semibold text-emerald-300"
+                            >
+                              <Undo2 className="h-3 w-3" /> Restore
+                            </button>
+                          )}
+                          {[
+                            { scope: 'profit', label: 'Profit' },
+                            { scope: 'withdrawals', label: 'Withdraw' },
+                            { scope: 'deposits', label: 'Deposit' },
+                            { scope: 'bets', label: 'Bets' },
+                          ].map((r) => (
+                            <button
+                              key={r.scope}
+                              type="button"
+                              disabled={resetBusy}
+                              onClick={() =>
+                                setConfirmState({
+                                  title: `Reset ${r.label} Counter?`,
+                                  message: `Resets the ${r.label} counter to 0 from now onward. Real user wallet balances remain completely safe.`,
+                                  confirmLabel: `Reset ${r.label}`,
+                                  variant: 'warning',
+                                  onConfirm: () => executeQuickReset(r.scope, r.label),
+                                })
+                              }
+                              className="rounded-lg border border-white/[0.08] bg-[#0B0E14] px-2 py-1 text-[10px] font-semibold text-slate-300 transition hover:border-amber-500/40 hover:text-amber-300 disabled:opacity-50"
+                            >
+                              Reset {r.label}
+                            </button>
+                          ))}
+                          <button
+                            type="button"
+                            disabled={resetBusy}
+                            onClick={() =>
+                              setConfirmState({
+                                title: 'Reset ALL Counters?',
+                                message:
+                                  'Resets Profit/P&L, Withdrawals, Deposits, and Bets counters to 0 from now onward. User wallets stay 100% safe.',
+                                confirmLabel: 'Reset All',
+                                variant: 'danger',
+                                onConfirm: () => executeQuickReset('all', 'All Stats'),
+                              })
+                            }
+                            className="inline-flex items-center gap-1 rounded-lg border border-rose-500/30 bg-rose-500/15 px-2.5 py-1 text-[10px] font-bold text-rose-300 transition hover:bg-rose-500 hover:text-white disabled:opacity-50"
+                          >
+                            <RotateCcw className="h-3 w-3" /> Reset All
+                          </button>
+                        </div>
                       </div>
                       <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
                         <div className="rounded-xl border border-white/[0.05] bg-[#0B0E14] p-3">
