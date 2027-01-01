@@ -80,6 +80,7 @@ function PlayingCard({
   highlight = 'none', // 'none' | 'win' | 'joker' | 'lose'
   size = 'md', // 'sm' | 'md' | 'lg'
   flip3d = false,
+  anticipate = false,
 }) {
   if (flip3d) {
     const sizeClass =
@@ -90,13 +91,18 @@ function PlayingCard({
           : 'h-24 w-16';
     const showFront = !faceDown && Boolean(card);
     return (
-      <div className={`dt-card-perspective ${sizeClass}`}>
+      <div
+        className={`dt-card-perspective ${sizeClass} ${
+          !showFront && anticipate ? 'pz-card-locked-pulse' : ''
+        }`}
+      >
         <div className={`dt-card-inner h-full w-full ${showFront ? 'is-flipped' : ''}`}>
           <div className="dt-card-face">
             <CardBack size={size} highlight={showFront ? 'none' : highlight} />
           </div>
           <div className="dt-card-face dt-card-front">
-            {card ? (
+            {/* Only mount face rank/suit in DOM once revealed (zero leakage before RESULT) */}
+            {showFront ? (
               <CardFront size={size} card={card} highlight={highlight} />
             ) : (
               <CardBack size={size} highlight="none" />
@@ -108,7 +114,13 @@ function PlayingCard({
   }
 
   if (faceDown || !card) {
-    return <CardBack size={size} highlight={highlight} />;
+    return (
+      <CardBack
+        size={size}
+        highlight={highlight}
+        className={anticipate ? 'pz-card-locked-pulse' : ''}
+      />
+    );
   }
 
   return <CardFront size={size} card={card} highlight={highlight} className="animate-fade-in-up" />;

@@ -23,6 +23,16 @@ export default function AndarBaharGame({
   const [lastOutcome, setLastOutcome] = useState(null);
   const [history, setHistory] = useState([]);
 
+  const revealTimerRef = useRef(null);
+  const clearRevealTimer = useCallback(() => {
+    if (revealTimerRef.current) {
+      clearTimeout(revealTimerRef.current);
+      revealTimerRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => () => clearRevealTimer(), [clearRevealTimer]);
+
   const live = useLiveTable('andar_bahar', {
     socketRef,
     onBalanceChange,
@@ -30,20 +40,54 @@ export default function AndarBaharGame({
     onResult: (payload) => {
       const rd = payload?.resultData || {};
       if (rd.jokerCard) {
+        clearRevealTimer();
+        // Flip Joker first, then reveal Andar/Bahar sequence ~280ms later
+        setJokerCard(rd.jokerCard);
+        setVisibleCards([]);
+        setLastOutcome(null);
+        soundManager.cards.cardFlip();
+        revealTimerRef.current = setTimeout(() => {
+          setVisibleCards(rd.sequence || []);
+          setLastOutcome({
+            jokerCard: rd.jokerCard,
+            winner: rd.winner,
+            cardsDealt: rd.cardsDealt || (rd.sequence || []).length,
+            sequence: rd.sequence || [],
+            won: false,
+            payout: 0,
+          });
+          soundManager.cards.cardDeal();
+          loadHistory();
+          revealTimerRef.current = null;
+        }, 280);
+      }
+    },
+  });
+
+  // Strict lifecycle reset on BETTING / LOCKED / PAUSED (never leak old cards into new round)
+  useEffect(() => {
+    if (!live.timerEnabled) return;
+    if (live.status === 'BETTING' || live.status === 'LOCKED' || live.status === 'PAUSED') {
+      clearRevealTimer();
+      setJokerCard(null);
+      setVisibleCards([]);
+      setLastOutcome(null);
+    } else if (live.status === 'RESULT' && !jokerCard) {
+      const rd = live.state?.lastResult?.resultData;
+      if (rd?.jokerCard) {
         setJokerCard(rd.jokerCard);
         setVisibleCards(rd.sequence || []);
         setLastOutcome({
           jokerCard: rd.jokerCard,
           winner: rd.winner,
+          cardsDealt: rd.cardsDealt || (rd.sequence || []).length,
           sequence: rd.sequence || [],
           won: false,
           payout: 0,
         });
-        soundManager.cards.cardFlip();
-        loadHistory();
       }
-    },
-  });
+    }
+  }, [live.timerEnabled, live.status, live.state?.roundId, live.state?.lastResult, jokerCard, clearRevealTimer]);
 
   const timerRef = useRef(null);
 
@@ -182,9 +226,10 @@ export default function AndarBaharGame({
             <PlayingCard
               size="md"
               flip3d
-              faceDown={!jokerCard}
-              card={jokerCard}
-              highlight={jokerCard ? 'joker' : 'none'}
+              anticipate={live.timerEnabled && live.isLocked}
+              faceDown={live.timerEnabled ? !live.isResult || !jokerCard : !jokerCard}
+              card={(!live.timerEnabled || live.isResult) ? jokerCard : null}
+              highlight={(!live.timerEnabled || live.isResult) && jokerCard ? 'joker' : 'none'}
             />
           </div>
 

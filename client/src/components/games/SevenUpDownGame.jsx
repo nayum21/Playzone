@@ -87,6 +87,14 @@ export default function SevenUpDownGame({
     },
   });
 
+  useEffect(() => {
+    if (!live.timerEnabled) return;
+    if (live.status === 'BETTING' || live.status === 'LOCKED' || live.status === 'PAUSED') {
+      setLastOutcome(null);
+      setRolling(false);
+    }
+  }, [live.timerEnabled, live.status, live.state?.roundId]);
+
   const loadHistory = useCallback(async () => {
     try {
       const data = await playApi.getHistory('seven_up_down', 12);

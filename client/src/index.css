@@ -230,17 +230,31 @@
 }
 
 .dt-card-perspective {
-  perspective: 900px;
+  perspective: 1000px;
 }
 
 .dt-card-inner {
   position: relative;
   transform-style: preserve-3d;
-  transition: transform 0.52s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .dt-card-inner.is-flipped {
   transform: rotateY(180deg);
+}
+
+@keyframes pz-card-lock-anticipation {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(0, -4px, 0) scale(1.02);
+  }
+}
+
+.pz-card-locked-pulse {
+  animation: pz-card-lock-anticipation 0.9s ease-in-out infinite;
 }
 
 .dt-card-face {

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Layers, Loader2 } from 'lucide-react';
 import { formatMoney, playApi } from '../../api/client';
 import { soundManager } from '../../utils/soundManager';
@@ -24,8 +24,19 @@ export default function BaccaratGame({
   const [selection, setSelection] = useState('player');
   const [stake, setStake] = useState('50');
   const [dealing, setDealing] = useState(false);
+  const [revealStep, setRevealStep] = useState(0); // 0=hidden, 1=player up, 2=both up
   const [lastOutcome, setLastOutcome] = useState(null);
   const [history, setHistory] = useState([]);
+  const revealTimerRef = useRef(null);
+
+  const clearRevealTimer = useCallback(() => {
+    if (revealTimerRef.current) {
+      clearTimeout(revealTimerRef.current);
+      revealTimerRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => () => clearRevealTimer(), [clearRevealTimer]);
 
   const live = useLiveTable('baccarat', {
     socketRef,
@@ -34,16 +45,35 @@ export default function BaccaratGame({
     onResult: (payload) => {
       const rd = payload?.resultData || {};
       if (rd.playerCards && rd.bankerCards) {
+        clearRevealTimer();
+        setLastOutcome({ ...rd, won: false, payout: 0 });
+        setRevealStep(1);
         soundManager.cards.cardFlip();
-        setLastOutcome({
-          ...rd,
-          won: false,
-          payout: 0,
-        });
-        loadHistory();
+        revealTimerRef.current = setTimeout(() => {
+          setRevealStep(2);
+          soundManager.cards.cardFlip();
+          loadHistory();
+          revealTimerRef.current = null;
+        }, 300);
       }
     },
   });
+
+  // Strict phase-to-card lifecycle reset on BETTING / LOCKED / PAUSED
+  useEffect(() => {
+    if (!live.timerEnabled) return;
+    if (live.status === 'BETTING' || live.status === 'LOCKED' || live.status === 'PAUSED') {
+      clearRevealTimer();
+      setRevealStep(0);
+      setLastOutcome(null);
+    } else if (live.status === 'RESULT' && !lastOutcome) {
+      const rd = live.state?.lastResult?.resultData;
+      if (rd?.playerCards && rd?.bankerCards) {
+        setLastOutcome({ ...rd, won: false, payout: 0 });
+        setRevealStep(2);
+      }
+    }
+  }, [live.timerEnabled, live.status, live.state?.roundId, live.state?.lastResult, lastOutcome, clearRevealTimer]);
 
   const activeSide = SIDES.find((s) => s.id === selection) || SIDES[0];
 
@@ -87,6 +117,7 @@ export default function BaccaratGame({
       ]);
       soundManager.cards.cardFlip();
       setLastOutcome(res.outcome);
+      setRevealStep(2);
       onBalanceChange(res.balance);
       setHistory((prev) => prependHistory(prev, res.bet));
 
@@ -154,22 +185,26 @@ export default function BaccaratGame({
           <div className="flex flex-col items-center">
             <div className="mb-2 flex items-center gap-2 text-xs font-extrabold uppercase text-sky-300">
               <span>Player</span>
-              {lastOutcome && !dealing && (
+              {lastOutcome && !dealing && revealStep >= 1 && (!live.timerEnabled || live.isResult) && (
                 <span className="rounded bg-sky-500/20 px-2 py-0.5 font-mono text-white">
                   {lastOutcome.playerTotal}
                 </span>
               )}
             </div>
             <div className="flex items-center gap-2">
-              {(dealing || !lastOutcome ? [null, null] : lastOutcome.playerCards).map((c, i) => (
+              {(!lastOutcome || dealing || (live.timerEnabled && !live.isResult) || revealStep < 1
+                ? [null, null]
+                : lastOutcome.playerCards
+              ).map((c, i) => (
                 <PlayingCard
                   key={i}
                   size="md"
                   flip3d
+                  anticipate={live.timerEnabled && live.isLocked}
                   faceDown={dealing || !c}
                   card={c}
                   highlight={
-                    !lastOutcome || dealing
+                    !lastOutcome || dealing || revealStep < 2
                       ? 'none'
                       : lastOutcome.winner === 'player'
                         ? 'win'
@@ -184,22 +219,26 @@ export default function BaccaratGame({
           <div className="flex flex-col items-center">
             <div className="mb-2 flex items-center gap-2 text-xs font-extrabold uppercase text-rose-300">
               <span>Banker</span>
-              {lastOutcome && !dealing && (
+              {lastOutcome && !dealing && revealStep >= 2 && (!live.timerEnabled || live.isResult) && (
                 <span className="rounded bg-rose-500/20 px-2 py-0.5 font-mono text-white">
                   {lastOutcome.bankerTotal}
                 </span>
               )}
             </div>
             <div className="flex items-center gap-2">
-              {(dealing || !lastOutcome ? [null, null] : lastOutcome.bankerCards).map((c, i) => (
+              {(!lastOutcome || dealing || (live.timerEnabled && !live.isResult) || revealStep < 2
+                ? [null, null]
+                : lastOutcome.bankerCards
+              ).map((c, i) => (
                 <PlayingCard
                   key={i}
                   size="md"
                   flip3d
+                  anticipate={live.timerEnabled && live.isLocked}
                   faceDown={dealing || !c}
                   card={c}
                   highlight={
-                    !lastOutcome || dealing
+                    !lastOutcome || dealing || revealStep < 2
                       ? 'none'
                       : lastOutcome.winner === 'banker'
                         ? 'win'

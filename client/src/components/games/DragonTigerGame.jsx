@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Flame, Loader2 } from 'lucide-react';
 import { formatMoney, playApi } from '../../api/client';
 import { soundManager } from '../../utils/soundManager';
@@ -41,9 +41,47 @@ export default function DragonTigerGame({
   const [selection, setSelection] = useState('dragon');
   const [stake, setStake] = useState('50');
   const [phase, setPhase] = useState('idle'); // 'idle' | 'dealing' | 'revealed'
+  const [revealStep, setRevealStep] = useState(0); // 0=hidden, 1=dragon up, 2=both up
   const [lastOutcome, setLastOutcome] = useState(null);
   const [clashTick, setClashTick] = useState(0);
   const [history, setHistory] = useState([]);
+  const revealTimerRef = useRef(null);
+
+  const clearRevealTimer = useCallback(() => {
+    if (revealTimerRef.current) {
+      clearTimeout(revealTimerRef.current);
+      revealTimerRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => () => clearRevealTimer(), [clearRevealTimer]);
+
+  const startStaggeredReveal = useCallback(
+    (outcomeData, { playEffects = true } = {}) => {
+      clearRevealTimer();
+      setLastOutcome(outcomeData);
+      setPhase('revealed');
+      setClashTick((n) => n + 1);
+      // Step 1: flip Dragon card first
+      setRevealStep(1);
+      if (playEffects) soundManager.cards.cardFlip();
+      // Step 2: flip Tiger card ~300ms later with clash & winner roar
+      revealTimerRef.current = setTimeout(() => {
+        setRevealStep(2);
+        if (playEffects) {
+          soundManager.cards.cardFlip();
+          soundManager.cards.dtClash();
+          soundManager.cards.dtRoar(outcomeData.winner);
+          triggerHaptic(HAPTICS.clash);
+          triggerScreenShake(3, 150);
+          const c = getArenaCenter();
+          spawnBurst('embers', { x: c.x, y: c.y, count: 24 });
+        }
+        revealTimerRef.current = null;
+      }, 300);
+    },
+    [clearRevealTimer]
+  );
 
   const live = useLiveTable('dragon_tiger', {
     socketRef,
@@ -52,7 +90,31 @@ export default function DragonTigerGame({
     onResult: (payload) => {
       const rd = payload?.resultData || {};
       if (rd.dragonCard && rd.tigerCard) {
-        setClashTick((n) => n + 1);
+        startStaggeredReveal({
+          winner: rd.winner,
+          dragonCard: rd.dragonCard,
+          tigerCard: rd.tigerCard,
+          won: false,
+          payout: 0,
+        });
+        loadHistory();
+      }
+    },
+  });
+
+  // Strict phase-to-card lifecycle sync across rounds:
+  // BETTING / LOCKED / PAUSED -> ALWAYS reset strictly face-down & clear highlights/banners
+  useEffect(() => {
+    if (!live.timerEnabled) return;
+    if (live.status === 'BETTING' || live.status === 'LOCKED' || live.status === 'PAUSED') {
+      clearRevealTimer();
+      setRevealStep(0);
+      setLastOutcome(null);
+      setPhase('idle');
+    } else if (live.status === 'RESULT' && !lastOutcome) {
+      // Late join mid-RESULT phase: show current settled round immediately
+      const rd = live.state?.lastResult?.resultData;
+      if (rd?.dragonCard && rd?.tigerCard) {
         setLastOutcome({
           winner: rd.winner,
           dragonCard: rd.dragonCard,
@@ -61,19 +123,13 @@ export default function DragonTigerGame({
           payout: 0,
         });
         setPhase('revealed');
-        soundManager.cards.dtClash();
-        soundManager.cards.cardFlip();
-        soundManager.cards.dtRoar(rd.winner);
-        triggerHaptic(HAPTICS.clash);
-        triggerScreenShake(3, 150);
-        const c = getArenaCenter();
-        spawnBurst('embers', { x: c.x, y: c.y, count: 24 });
-        loadHistory();
+        setRevealStep(2);
       }
-    },
-  });
+    }
+  }, [live.timerEnabled, live.status, live.state?.roundId, live.state?.lastResult, lastOutcome, clearRevealTimer]);
 
-  const dealing = phase === 'dealing' || (live.timerEnabled && live.isLocked);
+  const isTimedLocked = live.timerEnabled && live.isLocked;
+  const dealing = phase === 'dealing' || isTimedLocked;
   const activeSide = SIDES.find((s) => s.id === selection) || SIDES[0];
 
   const loadHistory = useCallback(async () => {
@@ -126,23 +182,22 @@ export default function DragonTigerGame({
     try {
       const [data] = await Promise.all([
         playApi.dragonTiger({ selection, stake: amount }),
-        sleep(380),
+        sleep(320),
       ]);
-      setLastOutcome(data.outcome);
-      setPhase('revealed');
-      soundManager.cards.cardFlip();
-      soundManager.cards.dtRoar(data.outcome.winner);
+      startStaggeredReveal(data.outcome, { playEffects: true });
       onBalanceChange(data.balance);
       setHistory((prev) => prependHistory(prev, data.bet));
       if (data.outcome.won) {
-        soundManager.cards.winPot();
-        feedbackWin(data.outcome.winner === 'tie');
+        setTimeout(() => {
+          soundManager.cards.winPot();
+          feedbackWin(data.outcome.winner === 'tie');
+        }, 310);
         onNotify(
           `${data.outcome.winner.toUpperCase()} wins! +${formatMoney(data.outcome.payout)}`,
           'success'
         );
       } else {
-        soundManager.ui.lose();
+        setTimeout(() => soundManager.ui.lose(), 310);
         onNotify(`${data.outcome.winner.toUpperCase()} wins this deal.`, 'info');
       }
     } catch (err) {
@@ -152,7 +207,12 @@ export default function DragonTigerGame({
     }
   }
 
-  const winner = phase === 'revealed' ? lastOutcome?.winner : null;
+  const dragonRevealed =
+    (!live.timerEnabled || live.isResult) && phase === 'revealed' && revealStep >= 1 && Boolean(lastOutcome?.dragonCard);
+  const tigerRevealed =
+    (!live.timerEnabled || live.isResult) && phase === 'revealed' && revealStep >= 2 && Boolean(lastOutcome?.tigerCard);
+  const bothRevealed = dragonRevealed && tigerRevealed;
+  const winner = bothRevealed ? lastOutcome?.winner : null;
   const isTie = winner === 'tie';
   const dragonWins = winner === 'dragon' || isTie;
   const tigerWins = winner === 'tiger' || isTie;
@@ -292,10 +352,11 @@ export default function DragonTigerGame({
                   <PlayingCard
                     size="lg"
                     flip3d
-                    faceDown={dealing || !lastOutcome}
-                    card={lastOutcome?.dragonCard}
+                    anticipate={isTimedLocked}
+                    faceDown={!dragonRevealed}
+                    card={dragonRevealed ? lastOutcome?.dragonCard : null}
                     highlight={
-                      !lastOutcome || dealing
+                      !bothRevealed
                         ? 'none'
                         : dragonWins
                           ? 'win'
@@ -368,10 +429,11 @@ export default function DragonTigerGame({
                   <PlayingCard
                     size="lg"
                     flip3d
-                    faceDown={dealing || !lastOutcome}
-                    card={lastOutcome?.tigerCard}
+                    anticipate={isTimedLocked}
+                    faceDown={!tigerRevealed}
+                    card={tigerRevealed ? lastOutcome?.tigerCard : null}
                     highlight={
-                      !lastOutcome || dealing
+                      !bothRevealed
                         ? 'none'
                         : tigerWins
                           ? 'win'
@@ -384,12 +446,17 @@ export default function DragonTigerGame({
 
             {/* Result Banner */}
             <div className="relative z-10 mt-4 flex min-h-[28px] items-center justify-center">
-              {dealing ? (
+              {isTimedLocked ? (
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-rose-400/40 bg-[#0D1017]/90 px-3.5 py-1 text-[11px] font-bold uppercase tracking-wider text-rose-200">
+                  <Loader2 className="h-3 w-3 animate-spin" />
+                  Betting Closed — Revealing Soon
+                </span>
+              ) : dealing ? (
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/35 bg-[#0D1017]/85 px-3.5 py-1 text-[11px] font-bold uppercase tracking-wider text-amber-200">
                   <Loader2 className="h-3 w-3 animate-spin" />
                   Clash in progress...
                 </span>
-              ) : lastOutcome ? (
+              ) : bothRevealed && lastOutcome ? (
                 <span
                   className={`rounded-xl px-4 py-1 text-xs font-extrabold uppercase ${
                     lastOutcome.won
@@ -405,7 +472,7 @@ export default function DragonTigerGame({
                 </span>
               ) : (
                 <span className="text-[11px] font-medium text-emerald-200/65">
-                  Pick Dragon, Tie, or Tiger to begin
+                  {live.timerEnabled ? 'Place your bet before timer locks' : 'Pick Dragon, Tie, or Tiger to begin'}
                 </span>
               )}
             </div>

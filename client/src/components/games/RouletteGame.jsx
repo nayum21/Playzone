@@ -60,6 +60,14 @@ export default function RouletteGame({
     },
   });
 
+  useEffect(() => {
+    if (!live.timerEnabled) return;
+    if (live.status === 'BETTING' || live.status === 'LOCKED' || live.status === 'PAUSED') {
+      setLastOutcome(null);
+      setSpinning(false);
+    }
+  }, [live.timerEnabled, live.status, live.state?.roundId]);
+
   const loadHistory = useCallback(async () => {
     try {
       const res = await playApi.getHistory('roulette', 12);

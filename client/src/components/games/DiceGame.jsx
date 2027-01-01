@@ -42,6 +42,14 @@ export default function DiceGame({
     },
   });
 
+  useEffect(() => {
+    if (!live.timerEnabled) return;
+    if (live.status === 'BETTING' || live.status === 'LOCKED' || live.status === 'PAUSED') {
+      setLastOutcome(null);
+      setRolling(false);
+    }
+  }, [live.timerEnabled, live.status, live.state?.roundId]);
+
   const winChance = condition === 'over' ? 100 - target : target;
   const multiplier = Math.floor((90 / winChance) * 100) / 100;
 
