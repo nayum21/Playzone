@@ -5,9 +5,11 @@ import { soundManager } from '../../utils/soundManager';
 import { feedbackWin, getArenaCenter, HAPTICS, spawnBurst, triggerHaptic } from '../../utils/gameMotion';
 import { prependHistory, roundCoins } from '../../utils/optimistic';
 import GameShell, { StakeControl } from './GameShell';
+import LiveRoundBanner, { useLiveTable } from './LiveRoundBanner';
 
 export default function DiceGame({
   balance,
+  socketRef,
   onBack,
   onBalanceChange,
   onNotify,
@@ -18,6 +20,27 @@ export default function DiceGame({
   const [rolling, setRolling] = useState(false);
   const [lastOutcome, setLastOutcome] = useState(null);
   const [history, setHistory] = useState([]);
+
+  const live = useLiveTable('dice', {
+    socketRef,
+    onBalanceChange,
+    onNotify,
+    onResult: (payload) => {
+      const rd = payload?.resultData || {};
+      if (rd.roll !== undefined) {
+        soundManager.dice.roll();
+        setLastOutcome({
+          roll: Number(rd.roll),
+          condition: rd.winner,
+          target: 50,
+          won: false,
+          payout: 0,
+          multiplier: 0,
+        });
+        loadHistory();
+      }
+    },
+  });
 
   const winChance = condition === 'over' ? 100 - target : target;
   const multiplier = Math.floor((90 / winChance) * 100) / 100;
@@ -43,6 +66,15 @@ export default function DiceGame({
     }
     if (amount > balance) {
       onNotify('Insufficient wallet balance.', 'error');
+      return;
+    }
+
+    if (live.timerEnabled) {
+      if (!live.isBettingOpen) {
+        onNotify('Betting is closed for this round.', 'error');
+        return;
+      }
+      await live.placeLiveBet({ selection: condition, stake: amount });
       return;
     }
 
@@ -106,6 +138,7 @@ export default function DiceGame({
       )}
     >
       <section className="glass-card space-y-5 rounded-3xl border-white/[0.08] p-4 sm:p-6">
+        <LiveRoundBanner live={live} />
         {/* Big Roll Display */}
         <div className="pz-slate-tray rounded-2xl border border-white/10 py-6 text-center">
           <div
@@ -209,16 +242,26 @@ export default function DiceGame({
 
         <button
           type="button"
-          disabled={rolling}
+          disabled={live.timerEnabled ? !live.isBettingOpen || live.placing : rolling}
           onClick={handleRoll}
           className="inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-400 py-3.5 text-sm font-extrabold text-[#06120D] shadow-emerald transition hover:brightness-110 active:scale-[0.99] disabled:opacity-60"
         >
-          {rolling ? (
+          {(rolling || live.placing) ? (
             <Loader2 className="h-4 w-4 animate-spin" />
           ) : (
             <SlidersHorizontal className="h-4 w-4" />
           )}
-          {rolling ? 'Rolling...' : `Roll ${condition.toUpperCase()} ${target}`}
+          {live.timerEnabled
+            ? live.isBettingOpen
+              ? `Bet ${condition.toUpperCase()} 50 • ₹${formatMoney(Number(stake) || 0)}`
+              : live.isLocked
+                ? 'Betting Closed'
+                : live.isResult
+                  ? 'Rolling Result...'
+                  : 'Table Paused'
+            : rolling
+              ? 'Rolling...'
+              : `Roll ${condition.toUpperCase()} ${target}`}
         </button>
       </section>
     </GameShell>

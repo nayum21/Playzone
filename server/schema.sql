@@ -239,3 +239,37 @@ CREATE TABLE IF NOT EXISTS app_settings (
   updated_by  UUID         REFERENCES users(id) ON DELETE SET NULL,
   updated_at  TIMESTAMPTZ  NOT NULL DEFAULT NOW()
 );
+
+-- ---------------------------------------------------------------------------
+-- 12. live_table_rounds (synchronized server-side timer rounds across users)
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS live_table_rounds (
+  id           UUID          PRIMARY KEY DEFAULT gen_random_uuid(),
+  game_key     VARCHAR(40)   NOT NULL,
+  round_code   VARCHAR(40)   NOT NULL,
+  status       VARCHAR(20)   NOT NULL DEFAULT 'BETTING'
+                             CHECK (status IN ('BETTING', 'LOCKED', 'RESULT', 'SETTLED')),
+  mode_used    VARCHAR(20)   NOT NULL DEFAULT 'AUTO_RNG',
+  result_data  JSONB         NOT NULL DEFAULT '{}'::jsonb,
+  ends_at      TIMESTAMPTZ   NOT NULL,
+  settled      BOOLEAN       NOT NULL DEFAULT false,
+  created_at   TIMESTAMPTZ   NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_live_table_rounds_key_created
+  ON live_table_rounds (game_key, created_at DESC);
+
+-- ---------------------------------------------------------------------------
+-- 13. admin_audit_logs (tracks every admin timer/mode/override action)
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS admin_audit_logs (
+  id          UUID         PRIMARY KEY DEFAULT gen_random_uuid(),
+  game_key    VARCHAR(40),
+  action      VARCHAR(60)  NOT NULL,
+  details     JSONB        NOT NULL DEFAULT '{}'::jsonb,
+  updated_by  UUID         REFERENCES users(id) ON DELETE SET NULL,
+  created_at  TIMESTAMPTZ  NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_admin_audit_logs_created
+  ON admin_audit_logs (created_at DESC);

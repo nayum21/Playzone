@@ -6,9 +6,11 @@ import { feedbackWin, HAPTICS, triggerHaptic } from '../../utils/gameMotion';
 import { prependHistory, roundCoins } from '../../utils/optimistic';
 import GameShell, { StakeControl } from './GameShell';
 import PlayingCard from './PlayingCard';
+import LiveRoundBanner, { useLiveTable } from './LiveRoundBanner';
 
 export default function AndarBaharGame({
   balance,
+  socketRef,
   onBack,
   onBalanceChange,
   onNotify,
@@ -20,6 +22,28 @@ export default function AndarBaharGame({
   const [visibleCards, setVisibleCards] = useState([]);
   const [lastOutcome, setLastOutcome] = useState(null);
   const [history, setHistory] = useState([]);
+
+  const live = useLiveTable('andar_bahar', {
+    socketRef,
+    onBalanceChange,
+    onNotify,
+    onResult: (payload) => {
+      const rd = payload?.resultData || {};
+      if (rd.jokerCard) {
+        setJokerCard(rd.jokerCard);
+        setVisibleCards(rd.sequence || []);
+        setLastOutcome({
+          jokerCard: rd.jokerCard,
+          winner: rd.winner,
+          sequence: rd.sequence || [],
+          won: false,
+          payout: 0,
+        });
+        soundManager.cards.cardFlip();
+        loadHistory();
+      }
+    },
+  });
 
   const timerRef = useRef(null);
 
@@ -50,6 +74,15 @@ export default function AndarBaharGame({
     }
     if (amount > balance) {
       onNotify('Insufficient wallet balance.', 'error');
+      return;
+    }
+
+    if (live.timerEnabled) {
+      if (!live.isBettingOpen) {
+        onNotify('Betting is closed for this round.', 'error');
+        return;
+      }
+      await live.placeLiveBet({ selection, stake: amount });
       return;
     }
 
@@ -139,6 +172,7 @@ export default function AndarBaharGame({
       )}
     >
       <section className="glass-card space-y-5 rounded-3xl border-white/[0.08] p-4 sm:p-6">
+        <LiveRoundBanner live={live} />
         {/* Joker Center */}
         <div className="pz-felt-emerald rounded-2xl border border-amber-300/20 p-4">
           <div className="flex flex-col items-center">
@@ -243,14 +277,22 @@ export default function AndarBaharGame({
 
         <button
           type="button"
-          disabled={dealing}
+          disabled={live.timerEnabled ? !live.isBettingOpen || live.placing : dealing}
           onClick={handleDeal}
           className="inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-400 py-3.5 text-sm font-extrabold text-[#06120D] shadow-emerald transition hover:brightness-110 active:scale-[0.99] disabled:opacity-60"
         >
-          {dealing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Spade className="h-4 w-4" />}
-          {dealing
-            ? 'Dealing...'
-            : `Deal ${selection.toUpperCase()} • Win ${formatMoney((Number(stake) || 0) * mult)}`}
+          {(dealing || live.placing) ? <Loader2 className="h-4 w-4 animate-spin" /> : <Spade className="h-4 w-4" />}
+          {live.timerEnabled
+            ? live.isBettingOpen
+              ? `Bet ${selection.toUpperCase()} • ₹${formatMoney(Number(stake) || 0)}`
+              : live.isLocked
+                ? 'Betting Closed'
+                : live.isResult
+                  ? 'Revealing Result...'
+                  : 'Table Paused'
+            : dealing
+              ? 'Dealing...'
+              : `Deal ${selection.toUpperCase()} • Win ${formatMoney((Number(stake) || 0) * mult)}`}
         </button>
       </section>
     </GameShell>

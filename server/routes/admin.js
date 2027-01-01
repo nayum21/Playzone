@@ -1002,6 +1002,76 @@ router.patch('/referrals/settings', async (req, res, next) => {
 });
 
 // ---------------------------------------------------------------------------
+// Synchronized Live Table Timers, Modes & Manual Result Overrides
+// ---------------------------------------------------------------------------
+router.get('/live-tables', async (req, res, next) => {
+  try {
+    const engine = req.app.get('liveRoundEngine');
+    const tables = engine ? engine.getAllAdminSnapshots() : [];
+    const auditLogs = engine ? await engine.getRecentAuditLogs(40) : [];
+    return res.json({ tables, auditLogs });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+router.patch('/live-tables/:gameKey/config', async (req, res, next) => {
+  try {
+    const engine = req.app.get('liveRoundEngine');
+    const snapshot = await engine.updateConfig(
+      req.params.gameKey,
+      {
+        timerEnabled: req.body?.timerEnabled,
+        bettingDuration: req.body?.bettingDuration,
+        lockDuration: req.body?.lockDuration,
+        resultDuration: req.body?.resultDuration,
+        mode: req.body?.mode,
+        targetRtp: req.body?.targetRtp,
+        paused: req.body?.paused,
+      },
+      req.user.id
+    );
+    return res.json({ success: true, table: snapshot });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+router.post('/live-tables/:gameKey/override', async (req, res, next) => {
+  try {
+    const engine = req.app.get('liveRoundEngine');
+    const snapshot = await engine.setManualOverride(req.params.gameKey, {
+      selection: req.body?.selection,
+      adminId: req.user.id,
+      adminUsername: req.user.username,
+    });
+    return res.json({ success: true, table: snapshot });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+router.post('/live-tables/:gameKey/next-round', async (req, res, next) => {
+  try {
+    const engine = req.app.get('liveRoundEngine');
+    const snapshot = await engine.forceNextRound(req.params.gameKey, req.user.id);
+    return res.json({ success: true, table: snapshot });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+router.get('/audit-logs', async (req, res, next) => {
+  try {
+    const engine = req.app.get('liveRoundEngine');
+    const logs = engine ? await engine.getRecentAuditLogs(req.query.limit || 50) : [];
+    return res.json({ logs });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+// ---------------------------------------------------------------------------
 // Generic Persistent App Settings (PostgreSQL `app_settings` table)
 // ---------------------------------------------------------------------------
 router.get('/app-settings', async (_req, res, next) => {

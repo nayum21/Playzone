@@ -387,6 +387,7 @@ export default function App() {
     };
     const sharedProps = {
       balance,
+      socketRef,
       onBack: backToLobby,
       onBalanceChange: safeBalanceChange,
       onNotify: showToast,

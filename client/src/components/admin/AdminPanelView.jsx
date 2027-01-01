@@ -32,9 +32,11 @@ import { adminApi, formatMoney } from '../../api/client';
 import { GAMES } from '../../data/games';
 import AdminPaymentsSection from './AdminPaymentsSection';
 import AdminReferralsSection from './AdminReferralsSection';
+import AdminTimersSection from './AdminTimersSection';
 
 const ADMIN_TABS = [
   { id: 'overview', label: 'Overview', icon: LayoutDashboard },
+  { id: 'timers', label: 'Game Timers & Controls', icon: Clock },
   { id: 'deposits', label: 'Deposits', icon: ArrowDownLeft },
   { id: 'withdrawals', label: 'Withdrawals', icon: ArrowUpRight },
   { id: 'payment_settings', label: 'UPI / QR Settings', icon: QrCode },
@@ -589,6 +591,11 @@ export default function AdminPanelView({
               </>
             )}
           </div>
+        )}
+
+        {/* ── 1b. LIVE GAME TIMERS & CONTROLS TAB ─────────────────────────── */}
+        {tab === 'timers' && (
+          <AdminTimersSection socketRef={socketRef} onNotify={onNotify} />
         )}
 
         {/* ── 2. GAME CONTROL TAB ─────────────────────────────────────────── */}

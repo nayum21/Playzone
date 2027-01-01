@@ -159,6 +159,26 @@ export const adminApi = {
   getAppSettings: () => api.get('/admin/app-settings').then((r) => r.data),
   updateAppSetting: (key, value) =>
     api.patch(`/admin/app-settings/${encodeURIComponent(key)}`, { value }).then((r) => r.data),
+  // Live Synchronized Table Timers & Modes
+  getLiveTables: () => api.get('/admin/live-tables').then((r) => r.data),
+  updateLiveTableConfig: (gameKey, payload) =>
+    api.patch(`/admin/live-tables/${encodeURIComponent(gameKey)}/config`, payload).then((r) => r.data),
+  overrideLiveTableResult: (gameKey, selection) =>
+    api.post(`/admin/live-tables/${encodeURIComponent(gameKey)}/override`, { selection }).then((r) => r.data),
+  forceLiveTableNextRound: (gameKey) =>
+    api.post(`/admin/live-tables/${encodeURIComponent(gameKey)}/next-round`).then((r) => r.data),
+  getAuditLogs: (limit = 50) =>
+    api.get('/admin/audit-logs', { params: { limit } }).then((r) => r.data),
+};
+
+// Live Synchronized Table Games API helpers
+export const liveApi = {
+  getGames: () => api.get('/live/games').then((r) => r.data),
+  getState: (gameKey) => api.get(`/live/${encodeURIComponent(gameKey)}/state`).then((r) => r.data),
+  getMyBets: (gameKey) =>
+    api.get(`/live/${encodeURIComponent(gameKey)}/my-bets`).then((r) => r.data),
+  placeBet: (gameKey, payload) =>
+    api.post(`/live/${encodeURIComponent(gameKey)}/bet`, payload).then((r) => r.data),
 };
 
 // User UPI / QR Payments API helpers

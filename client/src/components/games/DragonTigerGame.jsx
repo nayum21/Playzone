@@ -6,6 +6,7 @@ import { feedbackWin, getArenaCenter, HAPTICS, spawnBurst, triggerHaptic, trigge
 import { prependHistory, roundCoins, sleep } from '../../utils/optimistic';
 import GameShell, { StakeControl } from './GameShell';
 import PlayingCard from './PlayingCard';
+import LiveRoundBanner, { useLiveTable } from './LiveRoundBanner';
 
 const SIDES = [
   {
@@ -32,6 +33,7 @@ const SIDES = [
 
 export default function DragonTigerGame({
   balance,
+  socketRef,
   onBack,
   onBalanceChange,
   onNotify,
@@ -43,7 +45,35 @@ export default function DragonTigerGame({
   const [clashTick, setClashTick] = useState(0);
   const [history, setHistory] = useState([]);
 
-  const dealing = phase === 'dealing';
+  const live = useLiveTable('dragon_tiger', {
+    socketRef,
+    onBalanceChange,
+    onNotify,
+    onResult: (payload) => {
+      const rd = payload?.resultData || {};
+      if (rd.dragonCard && rd.tigerCard) {
+        setClashTick((n) => n + 1);
+        setLastOutcome({
+          winner: rd.winner,
+          dragonCard: rd.dragonCard,
+          tigerCard: rd.tigerCard,
+          won: false,
+          payout: 0,
+        });
+        setPhase('revealed');
+        soundManager.cards.dtClash();
+        soundManager.cards.cardFlip();
+        soundManager.cards.dtRoar(rd.winner);
+        triggerHaptic(HAPTICS.clash);
+        triggerScreenShake(3, 150);
+        const c = getArenaCenter();
+        spawnBurst('embers', { x: c.x, y: c.y, count: 24 });
+        loadHistory();
+      }
+    },
+  });
+
+  const dealing = phase === 'dealing' || (live.timerEnabled && live.isLocked);
   const activeSide = SIDES.find((s) => s.id === selection) || SIDES[0];
 
   const loadHistory = useCallback(async () => {
@@ -67,6 +97,15 @@ export default function DragonTigerGame({
     }
     if (amount > balance) {
       onNotify('Insufficient wallet balance.', 'error');
+      return;
+    }
+
+    if (live.timerEnabled) {
+      if (!live.isBettingOpen) {
+        onNotify('Betting is closed for this round.', 'error');
+        return;
+      }
+      await live.placeLiveBet({ selection, stake: amount });
       return;
     }
 
@@ -170,6 +209,7 @@ export default function DragonTigerGame({
         )}
       >
         <section className="glass-card space-y-4 rounded-3xl border-white/[0.08] p-4 sm:space-y-5 sm:p-6">
+          <LiveRoundBanner live={live} />
           {/* Animated Emerald/Obsidian Casino Felt Arena */}
           <div className="dt-felt-surface relative overflow-hidden rounded-2xl border border-amber-300/20 px-2 pb-5 pt-4 sm:px-5 sm:pb-6 sm:pt-5">
             {/* Subtle gold felt inner arch line */}
@@ -400,14 +440,26 @@ export default function DragonTigerGame({
 
           <button
             type="button"
-            disabled={dealing}
+            disabled={live.timerEnabled ? !live.isBettingOpen || live.placing : dealing}
             onClick={handleDeal}
             className="inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-400 py-3.5 text-sm font-extrabold text-[#06120D] shadow-emerald transition hover:brightness-110 active:scale-[0.98] disabled:opacity-60"
           >
-            {dealing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Flame className="h-4 w-4" />}
-            {dealing
-              ? 'Dealing Cards...'
-              : `Deal ${activeSide.label.toUpperCase()} • Win ${formatMoney((Number(stake) || 0) * activeSide.mult)}`}
+            {(dealing || live.placing) ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <Flame className="h-4 w-4" />
+            )}
+            {live.timerEnabled
+              ? live.isBettingOpen
+                ? `Place Bet ${activeSide.label.toUpperCase()} • ₹${formatMoney(Number(stake) || 0)}`
+                : live.isLocked
+                  ? 'Betting Closed'
+                  : live.isResult
+                    ? 'Revealing Result...'
+                    : 'Table Paused'
+              : dealing
+                ? 'Dealing Cards...'
+                : `Deal ${activeSide.label.toUpperCase()} • Win ${formatMoney((Number(stake) || 0) * activeSide.mult)}`}
           </button>
         </section>
       </GameShell>

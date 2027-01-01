@@ -6,6 +6,7 @@ import { feedbackWin, HAPTICS, triggerHaptic } from '../../utils/gameMotion';
 import { prependHistory, roundCoins, sleep } from '../../utils/optimistic';
 import GameShell, { StakeControl } from './GameShell';
 import PlayingCard from './PlayingCard';
+import LiveRoundBanner, { useLiveTable } from './LiveRoundBanner';
 
 const SIDES = [
   { id: 'player', label: 'Player', mult: 2, active: 'bg-sky-500 text-white ring-2 ring-sky-200' },
@@ -15,6 +16,7 @@ const SIDES = [
 
 export default function BaccaratGame({
   balance,
+  socketRef,
   onBack,
   onBalanceChange,
   onNotify,
@@ -24,6 +26,24 @@ export default function BaccaratGame({
   const [dealing, setDealing] = useState(false);
   const [lastOutcome, setLastOutcome] = useState(null);
   const [history, setHistory] = useState([]);
+
+  const live = useLiveTable('baccarat', {
+    socketRef,
+    onBalanceChange,
+    onNotify,
+    onResult: (payload) => {
+      const rd = payload?.resultData || {};
+      if (rd.playerCards && rd.bankerCards) {
+        soundManager.cards.cardFlip();
+        setLastOutcome({
+          ...rd,
+          won: false,
+          payout: 0,
+        });
+        loadHistory();
+      }
+    },
+  });
 
   const activeSide = SIDES.find((s) => s.id === selection) || SIDES[0];
 
@@ -44,6 +64,15 @@ export default function BaccaratGame({
     const amount = Number(stake);
     if (!amount || amount <= 0) return onNotify('Enter a valid stake.', 'error');
     if (amount > balance) return onNotify('Insufficient wallet balance.', 'error');
+
+    if (live.timerEnabled) {
+      if (!live.isBettingOpen) {
+        onNotify('Betting is closed for this round.', 'error');
+        return;
+      }
+      await live.placeLiveBet({ selection, stake: amount });
+      return;
+    }
 
     const prevBalance = balance;
     soundManager.cards.chipBet();
@@ -119,6 +148,7 @@ export default function BaccaratGame({
       )}
     >
       <section className="glass-card space-y-5 rounded-3xl border-white/[0.08] p-4 sm:p-6">
+        <LiveRoundBanner live={live} />
         <div className="pz-felt-royal grid grid-cols-1 gap-4 rounded-2xl border border-amber-300/20 p-4 sm:grid-cols-2">
           {/* Player */}
           <div className="flex flex-col items-center">
@@ -204,14 +234,22 @@ export default function BaccaratGame({
 
         <button
           type="button"
-          disabled={dealing}
+          disabled={live.timerEnabled ? !live.isBettingOpen || live.placing : dealing}
           onClick={handleDeal}
           className="inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-400 py-3.5 text-sm font-extrabold text-[#06120D] shadow-emerald disabled:opacity-60"
         >
-          {dealing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Layers className="h-4 w-4" />}
-          {dealing
-            ? 'Dealing...'
-            : `Bet ${activeSide.label.toUpperCase()} • Win ${formatMoney((Number(stake) || 0) * activeSide.mult)}`}
+          {(dealing || live.placing) ? <Loader2 className="h-4 w-4 animate-spin" /> : <Layers className="h-4 w-4" />}
+          {live.timerEnabled
+            ? live.isBettingOpen
+              ? `Bet ${activeSide.label.toUpperCase()} • ₹${formatMoney(Number(stake) || 0)}`
+              : live.isLocked
+                ? 'Betting Closed'
+                : live.isResult
+                  ? 'Revealing Result...'
+                  : 'Table Paused'
+            : dealing
+              ? 'Dealing...'
+              : `Bet ${activeSide.label.toUpperCase()} • Win ${formatMoney((Number(stake) || 0) * activeSide.mult)}`}
         </button>
       </section>
     </GameShell>

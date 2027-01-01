@@ -5,6 +5,7 @@ import { soundManager } from '../../utils/soundManager';
 import { feedbackWin, HAPTICS, triggerHaptic } from '../../utils/gameMotion';
 import { prependHistory, roundCoins, sleep } from '../../utils/optimistic';
 import GameShell, { StakeControl } from './GameShell';
+import LiveRoundBanner, { useLiveTable } from './LiveRoundBanner';
 
 const RED_NUMS = new Set([
   1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36,
@@ -28,6 +29,7 @@ const OUTSIDE_BETS = [
 
 export default function RouletteGame({
   balance,
+  socketRef,
   onBack,
   onBalanceChange,
   onNotify,
@@ -38,6 +40,25 @@ export default function RouletteGame({
   const [spinning, setSpinning] = useState(false);
   const [lastOutcome, setLastOutcome] = useState(null);
   const [history, setHistory] = useState([]);
+
+  const live = useLiveTable('roulette', {
+    socketRef,
+    onBalanceChange,
+    onNotify,
+    onResult: (payload) => {
+      const rd = payload?.resultData || {};
+      if (rd.winningNumber !== undefined) {
+        soundManager.wheel.ballDrop();
+        setLastOutcome({
+          winningNumber: rd.winningNumber,
+          winningColor: rd.winningColor,
+          won: false,
+          payout: 0,
+        });
+        loadHistory();
+      }
+    },
+  });
 
   const loadHistory = useCallback(async () => {
     try {
@@ -63,6 +84,21 @@ export default function RouletteGame({
     }
     if (amount > balance) {
       onNotify('Insufficient wallet balance.', 'error');
+      return;
+    }
+
+    const liveSide =
+      betType === 'red' || betType === 'black'
+        ? betType
+        : betType === 'number' && selectedNumber === 0
+          ? 'green'
+          : null;
+    if (live.timerEnabled && liveSide) {
+      if (!live.isBettingOpen) {
+        onNotify('Betting is closed for this round.', 'error');
+        return;
+      }
+      await live.placeLiveBet({ selection: liveSide, stake: amount });
       return;
     }
 
@@ -144,6 +180,7 @@ export default function RouletteGame({
       }}
     >
       <section className="pz-felt-emerald space-y-4 rounded-3xl border border-amber-300/20 p-4 sm:p-6">
+        <LiveRoundBanner live={live} />
         {/* Wheel Spotlight */}
         <div className="flex flex-col items-center justify-center rounded-2xl border border-white/[0.07] bg-[#0B0E14]/75 py-5">
           <div
@@ -235,14 +272,26 @@ export default function RouletteGame({
 
         <button
           type="button"
-          disabled={spinning}
+          disabled={
+            live.timerEnabled && (betType === 'red' || betType === 'black' || (betType === 'number' && selectedNumber === 0))
+              ? !live.isBettingOpen || live.placing
+              : spinning
+          }
           onClick={handleSpin}
           className="inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-400 py-3.5 text-sm font-extrabold text-[#06120D] shadow-emerald transition hover:brightness-110 active:scale-[0.99] disabled:opacity-60"
         >
-          {spinning ? <Loader2 className="h-4 w-4 animate-spin" /> : <Disc3 className="h-4 w-4" />}
-          {spinning
-            ? 'Spinning Wheel...'
-            : `Spin on ${selectionLabel} • Win ${formatMoney((Number(stake) || 0) * multiplier)}`}
+          {(spinning || live.placing) ? <Loader2 className="h-4 w-4 animate-spin" /> : <Disc3 className="h-4 w-4" />}
+          {live.timerEnabled && (betType === 'red' || betType === 'black' || (betType === 'number' && selectedNumber === 0))
+            ? live.isBettingOpen
+              ? `Bet ${selectionLabel} • ₹${formatMoney(Number(stake) || 0)}`
+              : live.isLocked
+                ? 'Betting Closed'
+                : live.isResult
+                  ? 'Revealing Result...'
+                  : 'Table Paused'
+            : spinning
+              ? 'Spinning Wheel...'
+              : `Spin on ${selectionLabel} • Win ${formatMoney((Number(stake) || 0) * multiplier)}`}
         </button>
       </section>
     </GameShell>

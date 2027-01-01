@@ -16,12 +16,14 @@ const compression = require('./middleware/compression');
 const { apiLimiter } = require('./middleware/rateLimiter');
 const { getJwtSecret } = require('./services/otpService');
 const { createColorGameEngine } = require('./services/colorGameEngine');
+const { createLiveRoundEngine } = require('./services/liveRoundEngine');
 const { loadGameSettingsFromDb, isGamePaused } = require('./services/gameSettings');
 const { backfillMissingReferralCodes } = require('./services/referralService');
 const authRoutes = require('./routes/auth');
 const walletRoutes = require('./routes/wallet');
 const gameRoutes = require('./routes/games');
 const colourRoutes = require('./routes/colour');
+const liveTableRoutes = require('./routes/liveTables');
 const arcadeGameRoutes = require('./routes/arcadeGames');
 const userRoutes = require('./routes/user');
 const adminRoutes = require('./routes/admin');
@@ -109,8 +111,10 @@ const io = new Server(server, {
 });
 
 const colorGameEngine = createColorGameEngine(io);
+const liveRoundEngine = createLiveRoundEngine(io);
 app.set('io', io);
 app.set('colorGameEngine', colorGameEngine);
+app.set('liveRoundEngine', liveRoundEngine);
 
 // Baseline security & parsing middleware
 app.disable('x-powered-by');
@@ -155,6 +159,7 @@ app.use('/api/auth', authRoutes);
 app.use('/api/wallet', walletRoutes);
 app.use('/api/payments', paymentRoutes);
 app.use('/api/colour', colourRoutes);
+app.use('/api/live', liveTableRoutes);
 app.use('/api/play', arcadeGameRoutes);
 app.use('/api/user', userRoutes);
 app.use('/api/admin', adminRoutes);
@@ -236,8 +241,23 @@ io.on('connection', (socket) => {
         .getAdminSnapshot()
         .then((adminSnap) => socket.emit('admin:colour_update', adminSnap))
         .catch(() => {});
+      socket.emit('admin:live_tables_init', liveRoundEngine.getAllAdminSnapshots());
     }
   }
+
+  socket.on('live:join', (gameKey) => {
+    const clean = String(gameKey || '').trim().toLowerCase();
+    if (!liveRoundEngine.GAME_KEYS.includes(clean)) return;
+    socket.join(`live:${clean}`);
+    const snap = liveRoundEngine.getPublicSnapshot(clean);
+    if (snap) socket.emit('live_table:state', snap);
+  });
+
+  socket.on('live:leave', (gameKey) => {
+    const clean = String(gameKey || '').trim().toLowerCase();
+    if (!liveRoundEngine.GAME_KEYS.includes(clean)) return;
+    socket.leave(`live:${clean}`);
+  });
 
   socket.on('disconnect', () => {
     // Automatic room cleanup handled by Socket.io
@@ -287,6 +307,7 @@ async function bootstrap() {
   }
 
   await colorGameEngine.start();
+  await liveRoundEngine.start();
   if (isGamePaused('colour_prediction') && !colorGameEngine.getPublicSnapshot().paused) {
     colorGameEngine.updateSettings({ paused: true }).catch(() => {});
   }
@@ -299,6 +320,7 @@ async function bootstrap() {
 function shutdown(signal) {
   console.log(`\nReceived ${signal}. Shutting down gracefully...`);
   colorGameEngine.stop();
+  liveRoundEngine.stop();
   server.close(async () => {
     try {
       await pool.end();

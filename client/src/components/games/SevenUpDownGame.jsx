@@ -5,6 +5,7 @@ import { soundManager } from '../../utils/soundManager';
 import { feedbackWin, getArenaCenter, HAPTICS, spawnBurst, triggerHaptic } from '../../utils/gameMotion';
 import { prependHistory, roundCoins, sleep } from '../../utils/optimistic';
 import GameShell, { StakeControl } from './GameShell';
+import LiveRoundBanner, { useLiveTable } from './LiveRoundBanner';
 
 const PIP_MAP = {
   1: [[50, 50]],
@@ -50,6 +51,7 @@ const PICK_OPTIONS = [
 
 export default function SevenUpDownGame({
   balance,
+  socketRef,
   onBack,
   onBalanceChange,
   onNotify,
@@ -59,6 +61,31 @@ export default function SevenUpDownGame({
   const [rolling, setRolling] = useState(false);
   const [lastOutcome, setLastOutcome] = useState(null);
   const [history, setHistory] = useState([]);
+
+  const live = useLiveTable('seven_up_down', {
+    socketRef,
+    onBalanceChange,
+    onNotify,
+    onResult: (payload) => {
+      const rd = payload?.resultData || {};
+      if (rd.die1 && rd.die2) {
+        setRolling(true);
+        soundManager.dice.roll();
+        setTimeout(() => {
+          setRolling(false);
+          setLastOutcome({
+            die1: rd.die1,
+            die2: rd.die2,
+            total: rd.total,
+            bucket: rd.bucket || rd.winner,
+            won: false,
+            payout: 0,
+          });
+          loadHistory();
+        }, 380);
+      }
+    },
+  });
 
   const loadHistory = useCallback(async () => {
     try {
@@ -83,6 +110,15 @@ export default function SevenUpDownGame({
     }
     if (amount > balance) {
       onNotify('Insufficient wallet balance.', 'error');
+      return;
+    }
+
+    if (live.timerEnabled) {
+      if (!live.isBettingOpen) {
+        onNotify('Betting is closed for this round.', 'error');
+        return;
+      }
+      await live.placeLiveBet({ selection, stake: amount });
       return;
     }
 
@@ -149,6 +185,9 @@ export default function SevenUpDownGame({
       )}
     >
       <section className="glass-card rounded-3xl border-white/[0.08] p-4 sm:p-6">
+        <div className="mb-3">
+          <LiveRoundBanner live={live} />
+        </div>
         {/* Twin 3D Pipped Dice Display */}
         <div className="pz-slate-tray flex flex-col items-center justify-center rounded-2xl border border-amber-300/15 py-6">
           <div className="flex items-center gap-4">
@@ -208,14 +247,22 @@ export default function SevenUpDownGame({
 
         <button
           type="button"
-          disabled={rolling}
+          disabled={live.timerEnabled ? !live.isBettingOpen || live.placing : rolling}
           onClick={handleRoll}
           className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-400 py-3.5 text-sm font-extrabold text-[#06120D] shadow-emerald transition hover:brightness-110 active:scale-[0.99] disabled:opacity-60"
         >
-          {rolling ? <Loader2 className="h-4 w-4 animate-spin" /> : <Dices className="h-4 w-4" />}
-          {rolling
-            ? 'Rolling...'
-            : `Roll Dice • Win ${formatMoney((Number(stake) || 0) * activePick.mult)}`}
+          {(rolling || live.placing) ? <Loader2 className="h-4 w-4 animate-spin" /> : <Dices className="h-4 w-4" />}
+          {live.timerEnabled
+            ? live.isBettingOpen
+              ? `Bet ${activePick.label.toUpperCase()} • ₹${formatMoney(Number(stake) || 0)}`
+              : live.isLocked
+                ? 'Betting Closed'
+                : live.isResult
+                  ? 'Rolling Result...'
+                  : 'Table Paused'
+            : rolling
+              ? 'Rolling...'
+              : `Roll Dice • Win ${formatMoney((Number(stake) || 0) * activePick.mult)}`}
         </button>
       </section>
     </GameShell>
