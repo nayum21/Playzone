@@ -1399,6 +1399,59 @@ router.patch('/app-download', async (req, res, next) => {
 });
 
 // ---------------------------------------------------------------------------
+// Customer Support Contact Settings (PostgreSQL `app_settings` key: support_config)
+// ---------------------------------------------------------------------------
+const DEFAULT_SUPPORT_CONFIG = {
+  email: 'king0921y@gmail.com',
+  phone: '7372980921',
+  timings: '10:00 AM – 10:00 PM IST',
+};
+
+router.get('/support-settings', async (_req, res, next) => {
+  try {
+    const cfg = await getAppSetting('support_config', {});
+    return res.json({
+      config: {
+        email: String(cfg?.email || DEFAULT_SUPPORT_CONFIG.email),
+        phone: String(cfg?.phone || DEFAULT_SUPPORT_CONFIG.phone),
+        timings: String(cfg?.timings || DEFAULT_SUPPORT_CONFIG.timings),
+      },
+    });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+router.patch('/support-settings', async (req, res, next) => {
+  try {
+    const email = String(req.body?.email || '').trim();
+    const digits = String(req.body?.phone || '').replace(/\D/g, '').slice(-10);
+    const timings =
+      String(req.body?.timings || DEFAULT_SUPPORT_CONFIG.timings).trim().slice(0, 60) ||
+      DEFAULT_SUPPORT_CONFIG.timings;
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      throw createHttpError(400, 'Enter a valid support email address.');
+    }
+    if (digits.length !== 10) {
+      throw createHttpError(400, 'Enter a valid 10-digit support phone/WhatsApp number.');
+    }
+
+    const nextCfg = { email, phone: digits, timings };
+    await setAppSetting('support_config', nextCfg, req.user.id);
+    await query(
+      `INSERT INTO admin_audit_logs (game_key, action, details, updated_by)
+       VALUES ('support', 'UPDATE_SUPPORT_SETTINGS', $1::jsonb, $2::uuid)`,
+      [JSON.stringify(nextCfg), req.user.id]
+    ).catch(() => {});
+
+    return res.json({ success: true, config: nextCfg });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+// ---------------------------------------------------------------------------
 // Generic Persistent App Settings (PostgreSQL `app_settings` table)
 // ---------------------------------------------------------------------------
 router.get('/app-settings', async (_req, res, next) => {

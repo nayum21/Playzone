@@ -29,6 +29,7 @@ import {
   CheckCircle2,
   Download,
   Gift,
+  MessageCircle,
 } from 'lucide-react';
 import { formatMoney, userApi, walletApi } from '../api/client';
 import { GAMES } from '../data/games';
@@ -75,6 +76,8 @@ export default function UserPanelView({
   onNotify,
   pwa = null,
   apkConfig = null,
+  supportConfig = null,
+  onOpenSupport,
   onLogout,
   initialSection = 'profile',
 }) {
@@ -448,6 +451,27 @@ export default function UserPanelView({
               </div>
             </section>
           )}
+          <section className="glass-card flex flex-wrap items-center justify-between gap-3 rounded-2xl border-emerald-500/20 p-4">
+            <div className="flex items-center gap-3">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-emerald-500/30 bg-emerald-500/15 text-emerald-400">
+                <MessageCircle className="h-5 w-5" />
+              </div>
+              <div>
+                <div className="text-sm font-extrabold text-white">Customer Support</div>
+                <div className="text-[11px] text-slate-400">
+                  WhatsApp, Call &amp; Email • {supportConfig?.timings || '10:00 AM – 10:00 PM IST'}
+                </div>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => onOpenSupport?.()}
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-emerald-500 px-4 py-2 text-xs font-extrabold text-[#042416] transition hover:bg-emerald-400 active:scale-95"
+            >
+              Get Help
+            </button>
+          </section>
+
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             <div className="glass-card rounded-2xl p-3.5">
               <div className="text-[11px] text-slate-400">Total Bets</div>

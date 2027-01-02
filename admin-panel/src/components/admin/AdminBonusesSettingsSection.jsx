@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import {
   CheckCircle2,
   Download,
+  Headphones,
   Loader2,
   RotateCcw,
   Save,
@@ -56,12 +57,18 @@ export default function AdminBonusesSettingsSection({ pwa, onNotify }) {
   const [resetBusy, setResetBusy] = useState(false);
   const [confirmState, setConfirmState] = useState(null);
 
+  const [supportEmail, setSupportEmail] = useState('king0921y@gmail.com');
+  const [supportPhone, setSupportPhone] = useState('7372980921');
+  const [supportTimings, setSupportTimings] = useState('10:00 AM – 10:00 PM IST');
+  const [savingSupport, setSavingSupport] = useState(false);
+
   const loadAll = useCallback(async () => {
     setLoading(true);
     try {
-      const [apkData, resetData] = await Promise.allSettled([
+      const [apkData, resetData, supportData] = await Promise.allSettled([
         adminApi.getAppDownload(),
         adminApi.getStatsResets(),
+        adminApi.getSupportSettings(),
       ]);
       if (apkData.status === 'fulfilled') {
         const c = apkData.value.config || {};
@@ -73,6 +80,12 @@ export default function AdminBonusesSettingsSection({ pwa, onNotify }) {
       }
       if (resetData.status === 'fulfilled' && resetData.value?.resets) {
         setResets(resetData.value.resets);
+      }
+      if (supportData.status === 'fulfilled' && supportData.value?.config) {
+        const s = supportData.value.config;
+        setSupportEmail(String(s.email || 'king0921y@gmail.com'));
+        setSupportPhone(String(s.phone || '7372980921'));
+        setSupportTimings(String(s.timings || '10:00 AM – 10:00 PM IST'));
       }
     } finally {
       setLoading(false);
@@ -100,6 +113,28 @@ export default function AdminBonusesSettingsSection({ pwa, onNotify }) {
       onNotify(err.message, 'error');
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function handleSaveSupport(e) {
+    e.preventDefault();
+    setSavingSupport(true);
+    try {
+      const res = await adminApi.updateSupportSettings({
+        email: supportEmail.trim(),
+        phone: supportPhone.trim(),
+        timings: supportTimings.trim(),
+      });
+      if (res.config) {
+        setSupportEmail(res.config.email);
+        setSupportPhone(res.config.phone);
+        setSupportTimings(res.config.timings);
+      }
+      onNotify('Saved support settings', 'success');
+    } catch (err) {
+      onNotify(err.message, 'error');
+    } finally {
+      setSavingSupport(false);
     }
   }
 
@@ -385,6 +420,69 @@ export default function AdminBonusesSettingsSection({ pwa, onNotify }) {
             </div>
           </form>
         )}
+      </section>
+
+      {/* Customer Support Contact Settings */}
+      <section className="cmd-card rounded-2xl p-4 sm:p-5">
+        <div className="mb-4 flex items-center gap-3">
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-emerald-500/25 bg-emerald-500/10 text-emerald-400">
+            <Headphones className="h-5 w-5" />
+          </div>
+          <div>
+            <h2 className="text-sm font-bold text-white">Customer Support Contact Settings</h2>
+            <p className="text-xs text-slate-400">
+              Updates Email, Phone / WhatsApp &amp; Timings live in PlayZone Player App (PostgreSQL <code className="font-mono text-emerald-400">support_config</code>).
+            </p>
+          </div>
+        </div>
+
+        <form onSubmit={handleSaveSupport} className="space-y-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <label className="rounded-xl border border-white/[0.07] bg-[#0B0E14] px-3.5 py-2.5 text-[10px] font-semibold uppercase text-slate-400">
+              Support Email
+              <input
+                type="email"
+                value={supportEmail}
+                onChange={(e) => setSupportEmail(e.target.value)}
+                placeholder="king0921y@gmail.com"
+                className="mt-1 w-full bg-transparent font-mono text-xs font-medium text-white outline-none"
+              />
+            </label>
+            <label className="rounded-xl border border-white/[0.07] bg-[#0B0E14] px-3.5 py-2.5 text-[10px] font-semibold uppercase text-slate-400">
+              Phone / WhatsApp (10 digits)
+              <input
+                type="tel"
+                value={supportPhone}
+                onChange={(e) => setSupportPhone(e.target.value)}
+                placeholder="7372980921"
+                className="tabular-nums mt-1 w-full bg-transparent font-mono text-xs font-medium text-emerald-400 outline-none"
+              />
+            </label>
+            <label className="rounded-xl border border-white/[0.07] bg-[#0B0E14] px-3.5 py-2.5 text-[10px] font-semibold uppercase text-slate-400">
+              Support Timings
+              <input
+                type="text"
+                value={supportTimings}
+                onChange={(e) => setSupportTimings(e.target.value)}
+                placeholder="10:00 AM – 10:00 PM IST"
+                className="mt-1 w-full bg-transparent text-xs font-medium text-white outline-none"
+              />
+            </label>
+          </div>
+
+          <button
+            type="submit"
+            disabled={savingSupport}
+            className="inline-flex items-center gap-2 rounded-xl bg-emerald-500 px-4 py-2.5 text-xs font-bold text-[#05150E] transition hover:bg-emerald-400 disabled:opacity-60"
+          >
+            {savingSupport ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <Save className="h-4 w-4" />
+            )}
+            Save Support Settings
+          </button>
+        </form>
       </section>
 
       {/* Referral Bonus Program Settings */}

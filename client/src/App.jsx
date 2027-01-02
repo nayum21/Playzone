@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { CheckCircle2, AlertTriangle, Loader2 } from 'lucide-react';
+import { CheckCircle2, AlertTriangle, Loader2, Headphones } from 'lucide-react';
 import { useAuth } from './context/AuthContext';
 import {
   api,
@@ -14,6 +14,7 @@ import { GAMES } from './data/games';
 import Header from './components/Header';
 import BottomNav from './components/BottomNav';
 import DesktopSidebar from './components/DesktopSidebar';
+import SupportModal, { DEFAULT_SUPPORT, normalizeSupportConfig } from './components/SupportModal';
 import ParticleCanvas from './components/games/ParticleCanvas';
 import { IosInstallModal, usePwaInstall } from './components/InstallAppBanner';
 import soundManager from './utils/soundManager';
@@ -85,14 +86,21 @@ export default function App() {
     apk_download_url: '',
     app_version: 'v1.0.0',
   });
+  const [supportConfig, setSupportConfig] = useState(DEFAULT_SUPPORT);
+  const [supportOpen, setSupportOpen] = useState(false);
 
-  // Wake up Render backend & hydrate live APK download config from PostgreSQL
+  // Wake up Render backend & hydrate live APK download + support config from PostgreSQL
   useEffect(() => {
     api.get('/health', { timeout: 10000 }).catch(() => {});
     appConfigApi
       .get()
       .then((cfg) => {
-        if (cfg && typeof cfg === 'object') setApkConfig(cfg);
+        if (cfg && typeof cfg === 'object') {
+          setApkConfig(cfg);
+          if (cfg.support && typeof cfg.support === 'object') {
+            setSupportConfig(cfg.support);
+          }
+        }
       })
       .catch(() => {});
   }, []);
@@ -505,6 +513,8 @@ export default function App() {
   }
 
   const canUseDemoTopup = Boolean(features?.demoTopupEnabled && user?.role === 'admin');
+  const isPlayingGame = activeTab === 'games' && Boolean(activeGameId);
+  const normalizedSupport = normalizeSupportConfig(supportConfig);
   const currentGameMeta = activeGameId ? GAMES.find((g) => g.id === activeGameId) : null;
   const pageTitle =
     activeTab === 'games' && currentGameMeta
@@ -534,6 +544,7 @@ export default function App() {
         onToggleSound={handleToggleSound}
         onChangeTab={handleNavChange}
         onSelectGame={handleSelectGame}
+        onOpenSupport={() => setSupportOpen(true)}
         onLogout={handleLogoutAction}
         pwa={pwa}
         apkConfig={apkConfig}
@@ -629,14 +640,76 @@ export default function App() {
               onNotify={showToast}
               pwa={pwa}
               apkConfig={apkConfig}
+              supportConfig={supportConfig}
+              onOpenSupport={() => setSupportOpen(true)}
               onLogout={handleLogoutAction}
             />
+          )}
+
+          {/* Compact Footer Support Strip (hidden during active gameplay) */}
+          {!isPlayingGame && (
+            <footer className="mt-8 border-t border-white/[0.06] pt-5 text-xs text-[#64748B]">
+              <div className="flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-center">
+                <div>
+                  <span className="font-bold text-[#94A3B8]">Need help?</span>{' '}
+                  <span>Support Timings: {normalizedSupport.timings}</span>
+                </div>
+                <div className="flex flex-wrap items-center gap-3">
+                  <a
+                    href={normalizedSupport.whatsappHref}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="font-semibold text-emerald-400 hover:text-emerald-300"
+                  >
+                    WhatsApp
+                  </a>
+                  <a
+                    href={normalizedSupport.telHref}
+                    className="tabular-nums font-semibold text-[#94A3B8] hover:text-white"
+                  >
+                    {normalizedSupport.displayPhone}
+                  </a>
+                  <a
+                    href={normalizedSupport.mailtoHref}
+                    className="font-semibold text-[#94A3B8] hover:text-white"
+                  >
+                    {normalizedSupport.email}
+                  </a>
+                  <button
+                    type="button"
+                    onClick={() => setSupportOpen(true)}
+                    className="rounded-lg border border-white/10 bg-[#161B24] px-2.5 py-1 font-semibold text-[#F1F5F9] hover:border-white/25"
+                  >
+                    Support
+                  </button>
+                </div>
+              </div>
+            </footer>
           )}
         </main>
       </div>
 
+      {/* Subtle Floating Help Button (hidden inside active games) */}
+      {!isPlayingGame && (
+        <button
+          type="button"
+          onClick={() => setSupportOpen(true)}
+          aria-label="Open Customer Support"
+          title="Customer Support"
+          className="fixed bottom-[82px] right-3 z-30 inline-flex h-11 w-11 items-center justify-center rounded-full border border-emerald-400/35 bg-[#121721]/95 text-emerald-400 shadow-lg transition hover:scale-105 hover:bg-emerald-500 hover:text-[#042416] active:scale-95 lg:bottom-6 lg:right-6"
+        >
+          <Headphones className="h-5 w-5" />
+        </button>
+      )}
+
       <BottomNav activeTab={activeTab} onChange={handleNavChange} />
       <ParticleCanvas />
+      <SupportModal
+        open={supportOpen}
+        supportConfig={supportConfig}
+        onClose={() => setSupportOpen(false)}
+        onNotify={showToast}
+      />
       <IosInstallModal
         open={pwa.iosGuideOpen}
         isIos={pwa.isIos}

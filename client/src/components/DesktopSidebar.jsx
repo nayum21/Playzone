@@ -11,6 +11,7 @@ import {
   VolumeX,
   Download,
   PlusSquare,
+  Headphones,
 } from 'lucide-react';
 import { GAMES, LIVE_GAMES_COUNT } from '../data/games';
 
@@ -31,6 +32,7 @@ function DesktopSidebar({
   onToggleSound,
   onChangeTab,
   onSelectGame,
+  onOpenSupport,
   onLogout,
   pwa,
   apkConfig,
@@ -159,6 +161,14 @@ function DesktopSidebar({
 
       {/* Footer Actions */}
       <div className="space-y-1.5 border-t border-white/[0.07] p-3">
+        <button
+          type="button"
+          onClick={onOpenSupport}
+          className="flex min-h-[38px] w-full items-center gap-2.5 rounded-xl px-3 text-xs font-semibold text-[#94A3B8] transition hover:bg-emerald-500/10 hover:text-emerald-300"
+        >
+          <Headphones className="h-4 w-4 text-[#10B981]" />
+          Customer Support
+        </button>
         <button
           type="button"
           onClick={onToggleSound}

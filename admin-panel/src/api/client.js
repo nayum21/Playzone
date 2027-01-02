@@ -137,6 +137,8 @@ export const adminApi = {
   updateAppDownload: (payload) => api.patch('/admin/app-download', payload).then((r) => r.data),
   getStatsResets: () => api.get('/admin/stats-resets').then((r) => r.data),
   resetStats: (scope) => api.post('/admin/stats-resets', { scope }).then((r) => r.data),
+  getSupportSettings: () => api.get('/admin/support-settings').then((r) => r.data),
+  updateSupportSettings: (payload) => api.patch('/admin/support-settings', payload).then((r) => r.data),
 };
 
 export function formatMoney(value) {

@@ -165,25 +165,43 @@ app.get('/api/health', async (_req, res) => {
   });
 });
 
-// Public read-only App Download / APK config (read live from PostgreSQL `app_settings`)
+// Public read-only App Download / APK & Customer Support config (read live from PostgreSQL `app_settings`)
 app.get('/api/app-config', async (_req, res) => {
+  const DEFAULT_SUPPORT = {
+    email: 'king0921y@gmail.com',
+    phone: '7372980921',
+    timings: '10:00 AM – 10:00 PM IST',
+  };
   try {
-    const cfg = await getAppSetting('app_download_config', {});
+    const [cfg, sup] = await Promise.all([
+      getAppSetting('app_download_config', {}),
+      getAppSetting('support_config', {}),
+    ]);
     const safeUrl =
       typeof cfg?.apk_download_url === 'string' &&
       /^https?:\/\/\S+$/i.test(cfg.apk_download_url.trim())
         ? cfg.apk_download_url.trim()
         : '';
+    const rawEmail = typeof sup?.email === 'string' ? sup.email.trim() : '';
+    const rawPhoneDigits = String(sup?.phone || '').replace(/\D/g, '').slice(-10);
+    const rawTimings = typeof sup?.timings === 'string' ? sup.timings.trim() : '';
+
     return res.json({
       apk_download_enabled: Boolean(cfg?.apk_download_enabled && safeUrl),
       apk_download_url: safeUrl,
       app_version: String(cfg?.app_version || 'v1.0.0').slice(0, 24),
+      support: {
+        email: /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(rawEmail) ? rawEmail : DEFAULT_SUPPORT.email,
+        phone: rawPhoneDigits.length === 10 ? rawPhoneDigits : DEFAULT_SUPPORT.phone,
+        timings: rawTimings ? rawTimings.slice(0, 60) : DEFAULT_SUPPORT.timings,
+      },
     });
   } catch {
     return res.json({
       apk_download_enabled: false,
       apk_download_url: '',
       app_version: 'v1.0.0',
+      support: DEFAULT_SUPPORT,
     });
   }
 });
