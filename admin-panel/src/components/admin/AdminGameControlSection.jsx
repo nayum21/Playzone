@@ -357,7 +357,7 @@ export default function AdminGameControlSection({ socketRef, onNotify }) {
   return (
     <div className="animate-fade-in-up space-y-4">
       {/* Sticky Search & Category Filter Toolbar */}
-      <div className="sticky top-[53px] z-20 -mx-3 border-b border-white/[0.06] bg-[#0B0E14]/95 px-3 py-3 backdrop-blur-md sm:-mx-5 sm:px-5 lg:top-[61px]">
+      <div className="sticky top-[calc(53px+env(safe-area-inset-top,0px))] z-20 -mx-3 border-b border-white/[0.06] bg-[#0B0E14]/95 px-3 py-3 backdrop-blur-md sm:-mx-5 sm:px-5 lg:top-[61px]">
         <div className="space-y-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">

@@ -798,7 +798,7 @@ export default function App() {
           onClick={() => setSupportOpen(true)}
           aria-label="Open Customer Support"
           title="Customer Support"
-          className="fixed bottom-[82px] right-3 z-30 inline-flex h-11 w-11 items-center justify-center rounded-full border border-emerald-400/35 bg-[#121721]/95 text-emerald-400 shadow-lg transition hover:scale-105 hover:bg-emerald-500 hover:text-[#042416] active:scale-95 lg:bottom-6 lg:right-6"
+          className="fixed bottom-[calc(82px+env(safe-area-inset-bottom,0px))] right-3 z-30 inline-flex h-10 w-10 items-center justify-center rounded-full border border-emerald-400/35 bg-[#121721]/95 text-emerald-400 shadow-lg transition hover:scale-105 hover:bg-emerald-500 hover:text-[#042416] active:scale-95 lg:bottom-6 lg:right-6 lg:h-11 lg:w-11"
         >
           <Headphones className="h-5 w-5" />
         </button>

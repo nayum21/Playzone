@@ -19,16 +19,16 @@ function Header({
   onNotificationsClick,
 }) {
   return (
-    <header className="sticky top-0 z-40 overflow-x-hidden border-b border-white/[0.07] bg-[#0D1017]/95 backdrop-blur-md">
+    <header className="sticky top-0 z-40 overflow-x-hidden border-b border-white/[0.07] bg-[#0D1017]/95 pt-[env(safe-area-inset-top,0px)] backdrop-blur-md">
       <div className="mx-auto flex h-[56px] w-full max-w-[1440px] items-center justify-between gap-2 px-3 sm:h-[60px] sm:px-6 lg:h-[64px] lg:px-8">
         {/* Mobile & Tablet Brand Logo */}
         <button
           type="button"
           onClick={onLogoClick}
-          className="group flex shrink-0 items-center text-left focus:outline-none active:scale-95 transition-transform lg:hidden"
+          className="group flex shrink-0 items-center text-left transition-transform focus:outline-none active:scale-95 lg:hidden"
         >
           <span className="relative inline-flex">
-            <PlayZoneLogo size={32} />
+            <PlayZoneLogo size={32} wordmarkClassName="hidden min-[430px]:flex" />
             <span
               className={`absolute -bottom-0.5 left-[23px] h-2 w-2 rounded-full border-2 border-[#0D1017] ${
                 isConnected ? 'bg-[#10B981]' : 'bg-amber-400'
@@ -54,11 +54,11 @@ function Header({
         </div>
 
         {/* Compact Wallet Pill + Clean Action Icons */}
-        <div className="flex min-w-0 items-center gap-1.5 sm:gap-2.5">
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2.5">
           <button
             type="button"
             onClick={onWalletClick}
-            className={`flex min-h-[36px] min-w-0 items-center gap-1.5 rounded-full border border-white/[0.08] bg-[#161B24] py-0.5 pl-2.5 pr-1 transition-colors duration-150 ease-out hover:border-white/[0.16] active:scale-95 sm:min-h-[40px] sm:gap-2 sm:py-1 sm:pl-3.5 sm:pr-1.5 ${
+            className={`flex min-h-[34px] shrink-0 items-center gap-1.5 rounded-full border border-white/[0.08] bg-[#161B24] py-0.5 pl-2.5 pr-1 transition-colors duration-150 ease-out hover:border-white/[0.16] active:scale-95 sm:min-h-[40px] sm:gap-2 sm:py-1 sm:pl-3.5 sm:pr-1.5 ${
               balanceBump ? 'border-[#10B981]/50' : ''
             }`}
             title="Wallet & Deposit"
@@ -66,8 +66,8 @@ function Header({
             <Wallet className="h-3.5 w-3.5 shrink-0 text-[#10B981]" />
             <AnimatedBalance
               value={balance}
-              prefix="₹ "
-              className="tabular-nums truncate whitespace-nowrap font-mono text-xs font-semibold text-[#F1F5F9] sm:text-[13px]"
+              prefix="₹"
+              className="tabular-nums whitespace-nowrap font-mono text-xs font-semibold text-[#F1F5F9] sm:text-[13px]"
             />
             <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#10B981] text-[#052E1E] transition-transform duration-150 ease-out hover:scale-105">
               <Plus className="h-3.5 w-3.5 stroke-[2.8]" />
@@ -79,7 +79,7 @@ function Header({
             onClick={onNotificationsClick}
             title="Notifications"
             aria-label="Open notifications"
-            className="relative inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/[0.08] bg-[#161B24] text-[#F1F5F9] transition-colors duration-150 ease-out hover:border-white/[0.16] active:scale-95 sm:h-10 sm:w-10"
+            className="relative inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-white/[0.08] bg-[#161B24] text-[#F1F5F9] transition-colors duration-150 ease-out hover:border-white/[0.16] active:scale-95 sm:h-10 sm:w-10"
           >
             <Bell className="h-4 w-4" />
             {unreadCount > 0 && (
@@ -97,7 +97,7 @@ function Header({
             }}
             title={soundEnabled ? 'Mute sound' : 'Unmute sound'}
             aria-label={soundEnabled ? 'Mute sound' : 'Unmute sound'}
-            className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border transition-colors duration-150 ease-out active:scale-95 sm:h-10 sm:w-10 ${
+            className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border transition-colors duration-150 ease-out active:scale-95 sm:h-10 sm:w-10 ${
               soundEnabled
                 ? 'border-white/[0.08] bg-[#161B24] text-[#F1F5F9] hover:border-white/[0.16]'
                 : 'border-white/[0.06] bg-[#161B24]/60 text-[#64748B] hover:text-[#94A3B8]'

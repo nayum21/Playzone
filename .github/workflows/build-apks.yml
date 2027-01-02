@@ -26,7 +26,7 @@ on:
         description: GitHub Release tag (used if publish_release is true)
         required: false
         type: string
-        default: v1.0.0
+        default: v1.0.1
 
 permissions:
   contents: write
@@ -129,6 +129,24 @@ jobs:
           PY
           npx cap sync android
           cd android
+          python3 - <<'PY'
+          import os, re
+          styles_path = "app/src/main/res/values/styles.xml"
+          if os.path.exists(styles_path):
+              with open(styles_path, "r", encoding="utf-8") as f:
+                  xml = f.read()
+              extra = """
+                  <item name="android:fitsSystemWindows">true</item>
+                  <item name="android:statusBarColor">#0B0E14</item>
+                  <item name="android:navigationBarColor">#0B0E14</item>
+                  <item name="android:windowLightStatusBar">false</item>
+                  <item name="android:windowOptOutEdgeToEdgeEnforcement">true</item>
+              """
+              xml = re.sub(r'(name="AppTheme\.NoActionBar"[^>]*>)', r'\1' + extra, xml, count=1)
+              with open(styles_path, "w", encoding="utf-8") as f:
+                  f.write(xml)
+              print("Patched styles.xml with status bar safe-area items")
+          PY
           cat >> app/build.gradle <<EOF
 
           android {
@@ -196,6 +214,24 @@ jobs:
           PY
           npx cap sync android
           cd android
+          python3 - <<'PY'
+          import os, re
+          styles_path = "app/src/main/res/values/styles.xml"
+          if os.path.exists(styles_path):
+              with open(styles_path, "r", encoding="utf-8") as f:
+                  xml = f.read()
+              extra = """
+                  <item name="android:fitsSystemWindows">true</item>
+                  <item name="android:statusBarColor">#0B0E14</item>
+                  <item name="android:navigationBarColor">#0B0E14</item>
+                  <item name="android:windowLightStatusBar">false</item>
+                  <item name="android:windowOptOutEdgeToEdgeEnforcement">true</item>
+              """
+              xml = re.sub(r'(name="AppTheme\.NoActionBar"[^>]*>)', r'\1' + extra, xml, count=1)
+              with open(styles_path, "w", encoding="utf-8") as f:
+                  f.write(xml)
+              print("Patched styles.xml with status bar safe-area items")
+          PY
           cat >> app/build.gradle <<EOF
 
           android {

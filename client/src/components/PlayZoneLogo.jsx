@@ -11,6 +11,7 @@ import React, { memo } from 'react';
  */
 function PlayZoneLogo({
   iconOnly = false,
+  wordmarkClassName = '',
   size = 32,
   showSubtitle = false,
   subtitle = 'Live Arena',
@@ -52,7 +53,7 @@ function PlayZoneLogo({
       </svg>
 
       {!iconOnly && (
-        <span className="flex flex-col leading-none">
+        <span className={`flex flex-col leading-none ${wordmarkClassName}`}>
           <span className="text-[17px] font-extrabold tracking-[-0.03em] text-[#F8FAFC]">
             Play<span className="text-[#10B981]">Zone</span>
           </span>

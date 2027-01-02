@@ -581,7 +581,7 @@ export default function AdminPanelView({
       {/* Main Column */}
       <div className="min-w-0 flex-1">
         {/* Sticky Top Bar (Desktop + Mobile) */}
-        <header className="sticky top-0 z-30 border-b border-white/[0.06] bg-[#0B0E14]/95 backdrop-blur-md">
+        <header className="sticky top-0 z-30 border-b border-white/[0.06] bg-[#0B0E14]/95 pt-[env(safe-area-inset-top,0px)] backdrop-blur-md">
           <div className="mx-auto flex h-[53px] max-w-[1440px] items-center justify-between gap-2 px-3 sm:px-6 lg:h-[61px] lg:px-8">
             {/* Left: Brand icon (mobile) + Active title + Admin badge */}
             <div className="flex min-w-0 items-center gap-2.5">
@@ -1836,7 +1836,7 @@ export default function AdminPanelView({
       {/* Mobile Fixed Bottom Navigation Bar (6 Clean Tabs, Zero Overflow) */}
       <nav
         aria-label="Admin navigation"
-        className="fixed inset-x-0 bottom-0 z-40 border-t border-white/[0.08] bg-[#0B0E14]/95 pb-[env(safe-area-inset-bottom,0px)] backdrop-blur-md lg:hidden"
+        className="fixed inset-x-0 bottom-0 z-40 border-t border-white/[0.08] bg-[#0B0E14]/95 pb-[max(0.4rem,env(safe-area-inset-bottom,0px))] backdrop-blur-md lg:hidden"
       >
         <div className="grid grid-cols-7">
           {NAV_ITEMS.map((item) => {
@@ -1862,7 +1862,7 @@ export default function AdminPanelView({
                     <span className="absolute -right-1 -top-1 h-2 w-2 rounded-full bg-amber-400" />
                   )}
                 </div>
-                <span className="truncate">{item.shortLabel}</span>
+                <span className="truncate text-[9.5px] leading-tight sm:text-[10px]">{item.shortLabel}</span>
               </button>
             );
           })}
