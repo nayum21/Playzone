@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
+  BellRing,
   CheckCircle2,
   Download,
   Headphones,
@@ -63,13 +64,23 @@ export default function AdminBonusesSettingsSection({ pwa, onNotify }) {
   const [supportTimings, setSupportTimings] = useState('10:00 AM – 10:00 PM IST');
   const [savingSupport, setSavingSupport] = useState(false);
 
+  const [alertEnabled, setAlertEnabled] = useState(true);
+  const [alertEmailEnabled, setAlertEmailEnabled] = useState(true);
+  const [alertSoundEnabled, setAlertSoundEnabled] = useState(true);
+  const [alertEmail, setAlertEmail] = useState('king0921y@gmail.com');
+  const [savingAlerts, setSavingAlerts] = useState(false);
+  const [notifPerm, setNotifPerm] = useState(() =>
+    typeof window !== 'undefined' && 'Notification' in window ? Notification.permission : 'unsupported'
+  );
+
   const loadAll = useCallback(async () => {
     setLoading(true);
     try {
-      const [apkData, resetData, supportData] = await Promise.allSettled([
+      const [apkData, resetData, supportData, alertData] = await Promise.allSettled([
         adminApi.getAppDownload(),
         adminApi.getStatsResets(),
         adminApi.getSupportSettings(),
+        adminApi.getAlertSettings(),
       ]);
       if (apkData.status === 'fulfilled') {
         const c = apkData.value.config || {};
@@ -87,6 +98,13 @@ export default function AdminBonusesSettingsSection({ pwa, onNotify }) {
         setSupportEmail(String(s.email || 'king0921y@gmail.com'));
         setSupportPhone(String(s.phone || '7372980921'));
         setSupportTimings(String(s.timings || '10:00 AM – 10:00 PM IST'));
+      }
+      if (alertData.status === 'fulfilled' && alertData.value?.config) {
+        const a = alertData.value.config;
+        setAlertEnabled(Boolean(a.enabled));
+        setAlertEmailEnabled(Boolean(a.email_enabled));
+        setAlertSoundEnabled(Boolean(a.sound_enabled));
+        setAlertEmail(String(a.admin_email || 'king0921y@gmail.com'));
       }
     } finally {
       setLoading(false);
@@ -114,6 +132,47 @@ export default function AdminBonusesSettingsSection({ pwa, onNotify }) {
       onNotify(err.message, 'error');
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function handleSaveAlerts(e) {
+    e.preventDefault();
+    setSavingAlerts(true);
+    try {
+      const res = await adminApi.updateAlertSettings({
+        enabled: alertEnabled,
+        email_enabled: alertEmailEnabled,
+        sound_enabled: alertSoundEnabled,
+        admin_email: alertEmail.trim(),
+      });
+      if (res.config) {
+        setAlertEnabled(Boolean(res.config.enabled));
+        setAlertEmailEnabled(Boolean(res.config.email_enabled));
+        setAlertSoundEnabled(Boolean(res.config.sound_enabled));
+        setAlertEmail(String(res.config.admin_email || 'king0921y@gmail.com'));
+      }
+      onNotify('Saved instant alert settings', 'success');
+    } catch (err) {
+      onNotify(err.message, 'error');
+    } finally {
+      setSavingAlerts(false);
+    }
+  }
+
+  async function handleEnableBrowserNotif() {
+    if (typeof window === 'undefined' || !('Notification' in window)) {
+      onNotify('Browser notifications not supported on this device.', 'warning');
+      return;
+    }
+    try {
+      const p = await Notification.requestPermission();
+      setNotifPerm(p);
+      onNotify(
+        p === 'granted' ? 'Browser popup alerts enabled!' : 'Notification permission denied.',
+        p === 'granted' ? 'success' : 'warning'
+      );
+    } catch {
+      onNotify('Could not request notification permission.', 'error');
     }
   }
 
@@ -417,6 +476,111 @@ export default function AdminBonusesSettingsSection({ pwa, onNotify }) {
             </div>
           </form>
         )}
+      </section>
+
+      {/* Instant Admin Alerts (Deposit & Withdrawal) */}
+      <section className="cmd-card rounded-2xl p-4 sm:p-5">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-amber-500/25 bg-amber-500/10 text-amber-400">
+              <BellRing className="h-5 w-5" />
+            </div>
+            <div>
+              <h2 className="text-sm font-bold text-white">
+                Instant Admin Alerts (Deposits &amp; Withdrawals)
+              </h2>
+              <p className="text-xs text-slate-400">
+                Get live chime, browser popup &amp; Brevo email the instant a player submits a payment request.
+              </p>
+            </div>
+          </div>
+
+          {notifPerm !== 'granted' && notifPerm !== 'unsupported' && (
+            <button
+              type="button"
+              onClick={handleEnableBrowserNotif}
+              className="btn-subtle rounded-xl px-3 py-2 text-xs font-semibold text-amber-300 hover:border-amber-500/40"
+            >
+              Enable Browser Popups
+            </button>
+          )}
+          {notifPerm === 'granted' && (
+            <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/15 px-2.5 py-0.5 text-[10px] font-bold text-emerald-400">
+              <CheckCircle2 className="h-3 w-3" /> Popups ON
+            </span>
+          )}
+        </div>
+
+        <form onSubmit={handleSaveAlerts} className="space-y-3">
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+            {[
+              {
+                label: 'Live Alerts',
+                checked: alertEnabled,
+                onChange: () => setAlertEnabled((v) => !v),
+              },
+              {
+                label: 'Sound Chime',
+                checked: alertSoundEnabled,
+                onChange: () => setAlertSoundEnabled((v) => !v),
+              },
+              {
+                label: 'Email Alert (Brevo)',
+                checked: alertEmailEnabled,
+                onChange: () => setAlertEmailEnabled((v) => !v),
+              },
+            ].map((item) => (
+              <div
+                key={item.label}
+                className="flex items-center justify-between rounded-xl border border-white/[0.06] bg-[#0B0E14] px-3.5 py-2.5 text-xs font-semibold text-white"
+              >
+                <span>{item.label}</span>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={item.checked}
+                  onClick={item.onChange}
+                  className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors ${
+                    item.checked
+                      ? 'border-emerald-400/50 bg-emerald-500/85'
+                      : 'border-white/10 bg-[#1E2534]'
+                  }`}
+                >
+                  <span
+                    className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform ${
+                      item.checked ? 'translate-x-6' : 'translate-x-1'
+                    }`}
+                  />
+                </button>
+              </div>
+            ))}
+          </div>
+
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+            <label className="flex-1 rounded-xl border border-white/[0.07] bg-[#0B0E14] px-3.5 py-2.5 text-[10px] font-semibold uppercase text-slate-400">
+              Admin Alert Email
+              <input
+                type="email"
+                value={alertEmail}
+                onChange={(e) => setAlertEmail(e.target.value)}
+                placeholder="king0921y@gmail.com"
+                className="mt-1 w-full bg-transparent font-mono text-xs font-medium text-white outline-none"
+              />
+            </label>
+            <button
+              type="submit"
+              disabled={savingAlerts}
+              className="inline-flex min-h-[42px] items-center justify-center gap-2 rounded-xl bg-emerald-500 px-5 py-2.5 text-xs font-bold text-[#05150E] transition hover:bg-emerald-400 disabled:opacity-60"
+            >
+              {savingAlerts ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Save className="h-4 w-4" />
+              )}
+              Save Alert Settings
+            </button>
+          </div>
+        </form>
       </section>
 
       {/* Customer Support Contact Settings */}

@@ -141,6 +141,8 @@ export const adminApi = {
   updateSupportSettings: (payload) => api.patch('/admin/support-settings', payload).then((r) => r.data),
   getReminders: (limit = 50) => api.get('/admin/reminders', { params: { limit } }).then((r) => r.data),
   sendReminder: (payload) => api.post('/admin/reminders', payload).then((r) => r.data),
+  getAlertSettings: () => api.get('/admin/alert-settings').then((r) => r.data),
+  updateAlertSettings: (payload) => api.patch('/admin/alert-settings', payload).then((r) => r.data),
 };
 
 export function formatMoney(value) {

@@ -5,6 +5,7 @@ const { authenticate } = require('../middleware/auth');
 const { executeAtomicWalletTransaction, roundMoney } = require('../services/walletService');
 const { getPaymentSettings, isSafeImageSource } = require('../services/paymentService');
 const { createHttpError } = require('../utils/validators');
+const { notifyAdminsOfPayment } = require('../services/adminAlertService');
 
 const router = express.Router();
 
@@ -72,6 +73,14 @@ router.post('/deposits', async (req, res, next) => {
     );
 
     const row = insertRes.rows[0];
+    notifyAdminsOfPayment(req.app.get('io'), {
+      kind: 'deposit',
+      id: row.id,
+      username: req.user.username,
+      amount: Number(row.amount),
+      detail: `UTR: ${row.utr}`,
+      createdAt: row.created_at,
+    });
     return res.status(201).json({
       success: true,
       message: 'Deposit request submitted! Awaiting admin approval.',
@@ -197,6 +206,17 @@ router.post('/withdrawals', async (req, res, next) => {
         transaction: result.transaction,
       });
     }
+    notifyAdminsOfPayment(io, {
+      kind: 'withdrawal',
+      id: result.withdrawal.id,
+      username: req.user.username,
+      amount: result.withdrawal.amount,
+      detail:
+        result.withdrawal.payout_method === 'upi'
+          ? `UPI: ${result.withdrawal.upi_id}`
+          : `Bank: ${result.withdrawal.account_number}`,
+      createdAt: result.withdrawal.created_at,
+    });
 
     return res.status(201).json({
       success: true,

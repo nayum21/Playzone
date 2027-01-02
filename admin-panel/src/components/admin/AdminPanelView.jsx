@@ -275,13 +275,67 @@ export default function AdminPanelView({
           : prev
       );
     };
+    const handlePaymentAlert = (alert) => {
+      if (!alert) return;
+      const kindLabel = alert.kind === 'withdrawal' ? 'Withdrawal' : 'Deposit';
+      const amtStr = `₹${formatMoney(alert.amount)}`;
+      const msg = `New ${kindLabel} ${amtStr} from ${alert.username || 'Player'}${alert.detail ? ` (${alert.detail})` : ''}`;
+      onNotify(msg, alert.kind === 'withdrawal' ? 'warning' : 'success');
+
+      // Subtle two-tone notification chime (zero external file dependency)
+      if (alert.soundEnabled !== false && typeof window !== 'undefined') {
+        try {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) {
+            const ctx = new AudioCtx();
+            const now = ctx.currentTime;
+            [660, 880].forEach((freq, idx) => {
+              const osc = ctx.createOscillator();
+              const gain = ctx.createGain();
+              osc.type = 'sine';
+              osc.frequency.setValueAtTime(freq, now + idx * 0.11);
+              gain.gain.setValueAtTime(0.0001, now + idx * 0.11);
+              gain.gain.exponentialRampToValueAtTime(0.14, now + idx * 0.11 + 0.02);
+              gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.11 + 0.22);
+              osc.connect(gain).connect(ctx.destination);
+              osc.start(now + idx * 0.11);
+              osc.stop(now + idx * 0.11 + 0.24);
+            });
+          }
+        } catch {
+          // ignore audio autoplay restrictions
+        }
+      }
+
+      // Optional native browser popup if permission granted
+      if (
+        typeof window !== 'undefined' &&
+        'Notification' in window &&
+        Notification.permission === 'granted'
+      ) {
+        try {
+          new Notification(`PZ Admin — New ${kindLabel}`, {
+            body: msg,
+            icon: '/pwa-192x192.png',
+          });
+        } catch {
+          // ignore notification error
+        }
+      }
+
+      // Refresh live badge counts
+      loadOverview();
+    };
+
     socket.on('admin:colour_update', handleAdminColour);
     socket.on('timer', handleTimer);
+    socket.on('admin:payment_alert', handlePaymentAlert);
     return () => {
       socket.off('admin:colour_update', handleAdminColour);
       socket.off('timer', handleTimer);
+      socket.off('admin:payment_alert', handlePaymentAlert);
     };
-  }, [socketRef]);
+  }, [socketRef, loadOverview, onNotify]);
 
   async function handleTopRefresh() {
     setIsRefreshing(true);

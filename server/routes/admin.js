@@ -23,6 +23,10 @@ const {
 } = require('../services/referralService');
 const { GAMES_CATALOG } = require('../data/gamesCatalog');
 const { sendReminderEmail, sendReminderSms } = require('../services/smsService');
+const {
+  getAdminAlertConfig,
+  updateAdminAlertConfig,
+} = require('../services/adminAlertService');
 const { assertUuid, createHttpError } = require('../utils/validators');
 
 const router = express.Router();
@@ -1447,6 +1451,44 @@ router.patch('/support-settings', async (req, res, next) => {
     ).catch(() => {});
 
     return res.json({ success: true, config: nextCfg });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+// ---------------------------------------------------------------------------
+// Admin Instant Alert Settings (PostgreSQL `app_settings` key: admin_alert_config)
+// ---------------------------------------------------------------------------
+router.get('/alert-settings', async (_req, res, next) => {
+  try {
+    const config = await getAdminAlertConfig();
+    return res.json({ config });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+router.patch('/alert-settings', async (req, res, next) => {
+  try {
+    const rawEmail = req.body?.admin_email;
+    if (rawEmail !== undefined && rawEmail !== '' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(rawEmail).trim())) {
+      throw createHttpError(400, 'Enter a valid admin alert email address.');
+    }
+    const config = await updateAdminAlertConfig(
+      {
+        enabled: req.body?.enabled,
+        email_enabled: req.body?.email_enabled,
+        admin_email: rawEmail,
+        sound_enabled: req.body?.sound_enabled,
+      },
+      req.user.id
+    );
+    await query(
+      `INSERT INTO admin_audit_logs (game_key, action, details, updated_by)
+       VALUES ('admin_alerts', 'UPDATE_ALERT_SETTINGS', $1::jsonb, $2::uuid)`,
+      [JSON.stringify(config), req.user.id]
+    ).catch(() => {});
+    return res.json({ success: true, config });
   } catch (err) {
     return next(err);
   }
