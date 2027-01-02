@@ -107,7 +107,12 @@ async function sendEmailViaBrevo(email, otp, options = {}) {
   const apiKey = cleanEnv(process.env.BREVO_API_KEY);
   const fromEmail = cleanEnv(process.env.EMAIL_FROM);
   const fromName = cleanEnv(process.env.EMAIL_FROM_NAME) || 'PlayZone';
+  const purpose = options.purpose || 'login';
+
   if (!apiKey || !fromEmail) {
+    console.error(
+      `[Brevo OTP] Missing configuration: BREVO_API_KEY=${apiKey ? 'set' : 'MISSING'} EMAIL_FROM=${fromEmail ? `"${fromEmail}"` : 'MISSING'}`
+    );
     throw createSmsError(
       503,
       'Email OTP is not configured (BREVO_API_KEY and EMAIL_FROM are required).'
@@ -115,33 +120,52 @@ async function sendEmailViaBrevo(email, otp, options = {}) {
   }
   const { subject, text, html } = buildOtpEmailContent({
     otp,
-    purpose: options.purpose,
+    purpose,
     expiresInMinutes: options.expiresInMinutes,
   });
 
-  const res = await fetch('https://api.brevo.com/v3/smtp/email', {
-    method: 'POST',
-    headers: {
-      'api-key': apiKey,
-      'Content-Type': 'application/json',
-      Accept: 'application/json',
-    },
-    body: JSON.stringify({
-      sender: { name: fromName, email: fromEmail },
-      to: [{ email }],
-      subject,
-      htmlContent: html,
-      textContent: text,
-    }),
-  });
+  console.log(
+    `[Brevo OTP] Sending email OTP | sender.email=${fromEmail} | to=${email} | purpose=${purpose}`
+  );
+
+  let res;
+  try {
+    res = await fetch('https://api.brevo.com/v3/smtp/email', {
+      method: 'POST',
+      headers: {
+        'api-key': apiKey,
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+      },
+      body: JSON.stringify({
+        sender: { name: fromName, email: fromEmail },
+        to: [{ email }],
+        subject,
+        htmlContent: html,
+        textContent: text,
+      }),
+    });
+  } catch (networkErr) {
+    console.error(
+      `[Brevo OTP] Network error | sender.email=${fromEmail} | to=${email} | error=${networkErr.message}`
+    );
+    throw createSmsError(502, `Brevo email request failed: ${networkErr.message}`);
+  }
 
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
+    console.error(
+      `[Brevo OTP] FAILED | status=${res.status} ${res.statusText} | sender.email=${fromEmail} | to=${email} | code=${data.code || 'unknown'} | message=${data.message || 'none'}`
+    );
     throw createSmsError(
       502,
       `Brevo email delivery failed: ${data.message || data.code || res.statusText}`
     );
   }
+
+  console.log(
+    `[Brevo OTP] SUCCESS | status=${res.status} | sender.email=${fromEmail} | to=${email} | messageId=${data.messageId || 'n/a'}`
+  );
   return { delivered: true, provider: 'brevo', response: data };
 }
 
