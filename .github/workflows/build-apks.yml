@@ -17,6 +17,11 @@ on:
         required: true
         type: string
         default: https://playzone-api-91ot.onrender.com
+      turnstile_site_key:
+        description: Cloudflare Turnstile Site Key (optional if saved in GitHub Variables/Secrets as VITE_TURNSTILE_SITE_KEY)
+        required: false
+        type: string
+        default: ''
       publish_release:
         description: Also publish APKs to a GitHub Release with direct download URLs
         required: false
@@ -89,8 +94,14 @@ jobs:
         if: ${{ inputs.target_app == 'both' || inputs.target_app == 'player' }}
         env:
           VITE_API_URL: ${{ inputs.api_url }}
+          VITE_TURNSTILE_SITE_KEY: ${{ inputs.turnstile_site_key || vars.VITE_TURNSTILE_SITE_KEY || secrets.VITE_TURNSTILE_SITE_KEY }}
         run: |
           set -euo pipefail
+          if [ -n "${VITE_TURNSTILE_SITE_KEY:-}" ]; then
+            echo "Baking VITE_TURNSTILE_SITE_KEY into PlayZone Player APK."
+          else
+            echo "::warning::VITE_TURNSTILE_SITE_KEY is empty — login/signup in the APK will fail if Turnstile is active on the backend."
+          fi
           cd client
           npm ci
           npm run build
@@ -174,8 +185,14 @@ jobs:
         if: ${{ inputs.target_app == 'both' || inputs.target_app == 'admin' }}
         env:
           VITE_API_URL: ${{ inputs.api_url }}
+          VITE_TURNSTILE_SITE_KEY: ${{ inputs.turnstile_site_key || vars.VITE_TURNSTILE_SITE_KEY || secrets.VITE_TURNSTILE_SITE_KEY }}
         run: |
           set -euo pipefail
+          if [ -n "${VITE_TURNSTILE_SITE_KEY:-}" ]; then
+            echo "Baking VITE_TURNSTILE_SITE_KEY into PZ Admin APK."
+          else
+            echo "::warning::VITE_TURNSTILE_SITE_KEY is empty — admin login in the APK will fail if Turnstile is active on the backend."
+          fi
           cd admin-panel
           npm ci
           npm run build

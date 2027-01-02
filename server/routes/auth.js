@@ -373,9 +373,9 @@ router.post('/login', authLimiter, verifyTurnstile, async (req, res, next) => {
 
 /**
  * POST /api/auth/reset-password
- * Body: { identifier, otp, newPassword }
+ * Body: { identifier, otp, newPassword, turnstileToken }
  */
-router.post('/reset-password', authLimiter, async (req, res, next) => {
+router.post('/reset-password', authLimiter, verifyTurnstile, async (req, res, next) => {
   try {
     const identifier = normalizeIdentifier(req.body?.identifier);
     const otp = req.body?.otp;

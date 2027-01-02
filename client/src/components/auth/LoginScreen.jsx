@@ -139,12 +139,17 @@ export default function LoginScreen({ onSuccess, onSwitchToRegister }) {
         setError('New password must be at least 6 characters.');
         return;
       }
+      if (turnstileRequired && !turnstileToken) {
+        setError('Please wait a moment for the security check to complete.');
+        return;
+      }
       setLoading(true);
       try {
         const res = await authApi.resetPassword({
           identifier: identifier.trim(),
           otp: otp.trim(),
           newPassword,
+          turnstileToken,
         });
         setMode('password');
         setPassword('');
@@ -157,6 +162,7 @@ export default function LoginScreen({ onSuccess, onSwitchToRegister }) {
         setError(err.message);
       } finally {
         setLoading(false);
+        resetCaptcha();
       }
       return;
     }
