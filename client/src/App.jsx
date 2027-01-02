@@ -661,13 +661,7 @@ export default function App() {
                     rel="noopener noreferrer"
                     className="font-semibold text-emerald-400 hover:text-emerald-300"
                   >
-                    WhatsApp
-                  </a>
-                  <a
-                    href={normalizedSupport.telHref}
-                    className="tabular-nums font-semibold text-[#94A3B8] hover:text-white"
-                  >
-                    {normalizedSupport.displayPhone}
+                    WhatsApp Chat
                   </a>
                   <a
                     href={normalizedSupport.mailtoHref}

@@ -7,7 +7,6 @@ import {
   Headphones,
   Mail,
   MessageCircle,
-  Phone,
   X,
 } from 'lucide-react';
 
@@ -118,13 +117,8 @@ export default function SupportModal({ open, supportConfig, onClose, onNotify })
 
         {/* Action Cards */}
         <div className="space-y-3">
-          {/* WhatsApp Support */}
-          <a
-            href={cfg.whatsappHref}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="flex items-center justify-between gap-3 rounded-2xl border border-emerald-500/35 bg-emerald-500/10 p-4 transition hover:bg-emerald-500/20 active:scale-[0.99]"
-          >
+          {/* WhatsApp Chat Support */}
+          <div className="flex items-center justify-between gap-2 rounded-2xl border border-emerald-500/35 bg-emerald-500/10 p-4">
             <div className="flex min-w-0 items-center gap-3">
               <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-500 text-[#042416]">
                 <MessageCircle className="h-5 w-5" />
@@ -136,31 +130,13 @@ export default function SupportModal({ open, supportConfig, onClose, onNotify })
                 </div>
               </div>
             </div>
-            <span className="shrink-0 rounded-xl bg-emerald-500 px-3 py-1.5 text-xs font-extrabold text-[#042416]">
-              Chat
-            </span>
-          </a>
-
-          {/* Call Support */}
-          <div className="flex items-center justify-between gap-2 rounded-2xl border border-blue-500/30 bg-blue-500/10 p-4">
-            <div className="flex min-w-0 items-center gap-3">
-              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-blue-500 text-white">
-                <Phone className="h-5 w-5" />
-              </div>
-              <div className="min-w-0">
-                <div className="text-sm font-extrabold text-white">Call Support</div>
-                <div className="tabular-nums truncate font-mono text-xs text-blue-200">
-                  {cfg.displayPhone}
-                </div>
-              </div>
-            </div>
             <div className="flex shrink-0 items-center gap-1.5">
               <button
                 type="button"
-                onClick={() => handleCopy(cfg.displayPhone, 'phone', 'Phone number')}
+                onClick={() => handleCopy(cfg.displayPhone, 'phone', 'WhatsApp number')}
                 className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-white/15 bg-[#0D1017]/80 text-slate-200 transition hover:text-white active:scale-95"
-                title="Copy phone number"
-                aria-label="Copy phone number"
+                title="Copy WhatsApp number"
+                aria-label="Copy WhatsApp number"
               >
                 {copiedField === 'phone' ? (
                   <Check className="h-4 w-4 text-emerald-400" />
@@ -169,10 +145,12 @@ export default function SupportModal({ open, supportConfig, onClose, onNotify })
                 )}
               </button>
               <a
-                href={cfg.telHref}
-                className="rounded-xl bg-blue-500 px-3 py-2 text-xs font-extrabold text-white transition hover:bg-blue-400 active:scale-95"
+                href={cfg.whatsappHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="rounded-xl bg-emerald-500 px-3 py-2 text-xs font-extrabold text-[#042416] transition hover:bg-emerald-400 active:scale-95"
               >
-                Call
+                Chat
               </a>
             </div>
           </div>
