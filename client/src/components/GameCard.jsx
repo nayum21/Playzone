@@ -34,35 +34,35 @@ function GameCard({ game, onSelect, index = 0 }) {
       )}
 
       {/* Clean neutral bottom gradient so artwork stays vibrant and titles stay crisp */}
-      <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0D1017]/90 via-[#0D1017]/30 to-transparent" />
+      <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0B0E14]/95 via-[#0B0E14]/40 to-transparent" />
 
       {/* Top Row: At most ONE minimal subtle pill badge */}
       <div className="relative z-10 flex w-full items-start justify-start p-2.5">
         {isLive ? (
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-[#0D1017]/75 px-2 py-0.5 text-[10px] font-semibold tracking-wide text-[#F1F5F9]">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.08] bg-[#0B0E14]/80 px-2 py-0.5 text-[10px] font-semibold tracking-wide text-[#F1F5F9]">
             <span className="h-1.5 w-1.5 rounded-full bg-[#10B981]" />
             LIVE
           </span>
         ) : (
-          <span className="inline-flex items-center gap-1 rounded-full bg-[#0D1017]/75 px-2 py-0.5 text-[10px] font-medium text-[#94A3B8]">
+          <span className="inline-flex items-center gap-1 rounded-full border border-white/[0.08] bg-[#0B0E14]/80 px-2 py-0.5 text-[10px] font-medium text-[#94A3B8]">
             <Lock className="h-2.5 w-2.5" />
             Soon
           </span>
         )}
       </div>
 
-      {/* Bottom Row: Clean Title, Category & subtle tabular multiplier */}
-      <div className="relative z-10 flex w-full items-end justify-between gap-2 p-3">
-        <div className="min-w-0">
-          <h3 className="truncate text-[13px] font-semibold leading-tight text-[#F1F5F9] sm:text-[15px]">
+      {/* Bottom Row: Clean Title, Category & crisp tabular multiplier pill */}
+      <div className="relative z-10 flex w-full items-end justify-between gap-2 px-3 pb-3 pt-1">
+        <div className="min-w-0 flex-1">
+          <h3 className="truncate text-[13px] font-bold leading-snug text-[#F1F5F9] sm:text-[15px]">
             {game.title}
           </h3>
-          <div className="mt-0.5 truncate text-[10px] font-medium text-[#94A3B8] sm:text-[11px]">
+          <div className="truncate text-[10px] font-medium leading-snug text-[#94A3B8] sm:text-[11px]">
             {game.categoryLabel}
           </div>
         </div>
 
-        <span className="tabular-nums shrink-0 font-mono text-[10px] font-semibold text-[#10B981] sm:text-[11px]">
+        <span className="tabular-nums shrink-0 rounded-md border border-[#10B981]/25 bg-[#0B0E14]/80 px-1.5 py-0.5 font-mono text-[10px] font-bold leading-none text-[#34D399] sm:text-[11px]">
           {game.maxMultiplier}
         </span>
       </div>

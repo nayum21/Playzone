@@ -432,7 +432,7 @@ export default function AdminBonusesSettingsSection({ pwa, onNotify }) {
                   type="url"
                   value={apkUrl}
                   onChange={(e) => setApkUrl(e.target.value)}
-                  placeholder="https://example.com/PlayZone-Player.apk"
+                  placeholder="https://github.com/nayum21/Playzone/releases/download/v1.0.1/PlayZone-Player.apk"
                   className="mt-1 w-full bg-transparent font-mono text-xs font-medium text-white outline-none placeholder:text-slate-600"
                 />
               </label>

@@ -686,6 +686,9 @@ export default function App() {
               username={user?.username}
               colorGame={colorGame}
               onSelectGame={handleSelectGame}
+              onOpenWallet={() => handleNavChange('wallet')}
+              onOpenProfile={() => handleNavChange('profile')}
+              onOpenSupport={() => setSupportOpen(true)}
               pwa={pwa}
               apkConfig={apkConfig}
               showHero
@@ -802,14 +805,14 @@ export default function App() {
         </main>
       </div>
 
-      {/* Subtle Floating Help Button (hidden inside active games) */}
+      {/* Floating Help Button (desktop only — mobile uses Hero quick pill, Profile & Footer so zero cards are covered) */}
       {!isPlayingGame && (
         <button
           type="button"
           onClick={() => setSupportOpen(true)}
           aria-label="Open Customer Support"
           title="Customer Support"
-          className="fixed bottom-[calc(82px+env(safe-area-inset-bottom,0px))] right-3 z-30 inline-flex h-10 w-10 items-center justify-center rounded-full border border-emerald-400/35 bg-[#121721]/95 text-emerald-400 shadow-lg transition hover:scale-105 hover:bg-emerald-500 hover:text-[#042416] active:scale-95 lg:bottom-6 lg:right-6 lg:h-11 lg:w-11"
+          className="fixed bottom-6 right-6 z-30 hidden h-11 w-11 items-center justify-center rounded-full border border-emerald-400/35 bg-[#121721]/95 text-emerald-400 shadow-lg transition hover:scale-105 hover:bg-emerald-500 hover:text-[#042416] active:scale-95 lg:inline-flex"
         >
           <Headphones className="h-5 w-5" />
         </button>
