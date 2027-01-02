@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { adminApi } from '../../api/client';
 import ConfirmDialog from '../ConfirmDialog';
+import PlayZoneLogo from '../PlayZoneLogo';
 import AdminReferralsSection from './AdminReferralsSection';
 
 const RESET_ITEMS = [
@@ -163,11 +164,7 @@ export default function AdminBonusesSettingsSection({ pwa, onNotify }) {
       <section className="cmd-card rounded-2xl p-4 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <img
-              src="/icons/icon-192.png"
-              alt="PZ Admin"
-              className="h-11 w-11 rounded-xl border border-white/10"
-            />
+            <PlayZoneLogo iconOnly size={44} />
             <div>
               <h2 className="flex items-center gap-2 text-sm font-bold text-white">
                 PZ Admin App

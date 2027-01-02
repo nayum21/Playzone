@@ -1,6 +1,7 @@
 import React, { memo } from 'react';
-import { Wallet, Plus, User, Volume2, VolumeX, Zap } from 'lucide-react';
+import { Wallet, Plus, User, Volume2, VolumeX } from 'lucide-react';
 import AnimatedBalance from './AnimatedBalance';
+import PlayZoneLogo from './PlayZoneLogo';
 import { soundManager } from '../utils/soundManager';
 
 function Header({
@@ -22,19 +23,16 @@ function Header({
         <button
           type="button"
           onClick={onLogoClick}
-          className="group flex shrink-0 items-center gap-1.5 text-left focus:outline-none sm:gap-2 lg:hidden"
+          className="group flex shrink-0 items-center text-left focus:outline-none active:scale-95 transition-transform lg:hidden"
         >
-          <div className="relative flex h-8 w-8 items-center justify-center rounded-lg bg-[#E11D48] transition-transform duration-150 ease-out group-active:scale-95">
-            <Zap className="h-4 w-4 fill-white text-white" strokeWidth={2.4} />
+          <span className="relative inline-flex">
+            <PlayZoneLogo size={32} />
             <span
-              className={`absolute -bottom-0.5 -right-0.5 h-2 w-2 rounded-full border-2 border-[#0D1017] ${
+              className={`absolute -bottom-0.5 left-[23px] h-2 w-2 rounded-full border-2 border-[#0D1017] ${
                 isConnected ? 'bg-[#10B981]' : 'bg-amber-400'
               }`}
               title={isConnected ? 'Connected' : 'Connecting...'}
             />
-          </div>
-          <span className="text-[15px] font-bold tracking-tight text-[#F1F5F9] sm:text-[17px]">
-            Play<span className="text-[#E11D48]">Zone</span>
           </span>
         </button>
 

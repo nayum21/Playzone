@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Download, Smartphone, Share, PlusSquare, X, CheckCircle2 } from 'lucide-react';
+import PlayZoneLogo from './PlayZoneLogo';
 
 function isStandaloneMode() {
   if (typeof window === 'undefined') return false;
@@ -88,11 +89,7 @@ export function IosInstallModal({ open, isIos, onClose }) {
       >
         <div className="flex items-start justify-between gap-2">
           <div className="flex items-center gap-2.5">
-            <img
-              src="/icons/icon-192.png"
-              alt="PlayZone"
-              className="h-10 w-10 rounded-xl border border-[#FF2E4D]/40 shadow-crimson-sm"
-            />
+            <PlayZoneLogo iconOnly size={42} />
             <div>
               <h3 className="text-base font-extrabold text-[#F8FAFC]">Add to Home Screen</h3>
               <p className="text-[11px] text-[#94A3B8]">
@@ -172,11 +169,7 @@ export default function InstallAppBanner({ pwa, apkConfig = null }) {
     <section className="glass-card stagger-card relative overflow-hidden rounded-2xl border-[#E11D48]/35 bg-[#161B24] p-3.5 sm:p-4">
       <div className="relative flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
-          <img
-            src="/icons/icon-192.png"
-            alt="PlayZone"
-            className="h-11 w-11 shrink-0 rounded-xl border border-white/10"
-          />
+          <PlayZoneLogo iconOnly size={44} />
           <div className="min-w-0">
             <div className="flex items-center gap-1.5">
               <Smartphone className="h-3.5 w-3.5 shrink-0 text-[#E11D48]" />

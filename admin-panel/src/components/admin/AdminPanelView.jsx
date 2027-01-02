@@ -45,6 +45,7 @@ import AdminTimersSection from './AdminTimersSection';
 import AdminGameControlSection from './AdminGameControlSection';
 import AdminBonusesSettingsSection from './AdminBonusesSettingsSection';
 import AdminAuditLogsSection from './AdminAuditLogsSection';
+import PlayZoneLogo from '../PlayZoneLogo';
 
 const NAV_ITEMS = [
   { id: 'overview', label: 'Overview', shortLabel: 'Overview', icon: LayoutDashboard },
@@ -475,21 +476,12 @@ export default function AdminPanelView({
           }`}
         >
           <div className="flex items-center gap-2.5 overflow-hidden">
-            <img
-              src="/icons/icon-192.png"
-              alt="PZ Admin"
-              className="h-8 w-8 shrink-0 rounded-lg border border-white/10"
+            <PlayZoneLogo
+              size={32}
+              iconOnly={sidebarCollapsed}
+              showSubtitle={!sidebarCollapsed}
+              subtitle="Command Center"
             />
-            {!sidebarCollapsed && (
-              <div className="min-w-0">
-                <div className="truncate text-sm font-extrabold tracking-tight text-white">
-                  PZ <span className="text-[#E11D48]">Admin</span>
-                </div>
-                <div className="truncate text-[10px] font-medium text-slate-500">
-                  Command Center
-                </div>
-              </div>
-            )}
           </div>
           {!sidebarCollapsed && (
             <button
@@ -590,11 +582,7 @@ export default function AdminPanelView({
           <div className="mx-auto flex h-[53px] max-w-[1440px] items-center justify-between gap-2 px-3 sm:px-6 lg:h-[61px] lg:px-8">
             {/* Left: Brand icon (mobile) + Active title + Admin badge */}
             <div className="flex min-w-0 items-center gap-2.5">
-              <img
-                src="/icons/icon-192.png"
-                alt="PZ"
-                className="h-7 w-7 shrink-0 rounded-lg border border-white/10 lg:hidden"
-              />
+              <PlayZoneLogo iconOnly size={28} className="lg:hidden" />
               <h1 className="truncate text-sm font-bold tracking-tight text-white sm:text-base">
                 {activeNavLabel}
               </h1>

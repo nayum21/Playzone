@@ -32,6 +32,7 @@ import {
   MessageCircle,
 } from 'lucide-react';
 import { formatMoney, userApi, walletApi } from '../api/client';
+import PlayZoneLogo from './PlayZoneLogo';
 import { GAMES } from '../data/games';
 import DepositWithdrawPanel from './wallet/DepositWithdrawPanel';
 
@@ -405,11 +406,7 @@ export default function UserPanelView({
             (apkConfig?.apk_download_enabled && String(apkConfig?.apk_download_url || '').trim())) && (
             <section className="glass-card flex flex-wrap items-center justify-between gap-3 rounded-2xl border-white/10 p-4">
               <div className="flex items-center gap-3">
-                <img
-                  src="/icons/icon-192.png"
-                  alt="PlayZone"
-                  className="h-10 w-10 rounded-xl border border-white/10"
-                />
+                <PlayZoneLogo iconOnly size={40} />
                 <div>
                   <div className="text-sm font-extrabold text-white">PlayZone Mobile App</div>
                   <div className="text-[11px] text-slate-400">

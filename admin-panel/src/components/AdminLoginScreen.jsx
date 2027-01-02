@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { AlertCircle, Download, Eye, EyeOff, Loader2, Shield } from 'lucide-react';
 import { authApi } from '../api/client';
+import PlayZoneLogo from './PlayZoneLogo';
 
 export default function AdminLoginScreen({ onLogin, pwa }) {
   const [identifier, setIdentifier] = useState('');
@@ -35,16 +36,12 @@ export default function AdminLoginScreen({ onLogin, pwa }) {
     <div className="flex min-h-[100dvh] flex-col items-center justify-center bg-[#0B0E14] px-4 py-10 text-[#F1F5F9]">
       <div className="cmd-card w-full max-w-md space-y-6 rounded-2xl p-6 shadow-2xl sm:p-8">
         <div className="flex flex-col items-center text-center">
-          <img
-            src="/icons/icon-192.png"
-            alt="PlayZone Admin"
-            className="h-14 w-14 rounded-2xl border border-white/10"
-          />
+          <PlayZoneLogo iconOnly size={64} />
           <div className="mt-4 inline-flex items-center gap-1.5 rounded-full border border-[#E11D48]/30 bg-[#E11D48]/10 px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-[#FB7185]">
             <Shield className="h-3 w-3" />
             Standalone Command Center
           </div>
-          <h1 className="mt-3 text-2xl font-extrabold tracking-tight text-white">
+          <h1 className="mt-3 text-2xl font-extrabold tracking-[-0.03em] text-white">
             PZ <span className="text-[#E11D48]">Admin</span>
           </h1>
           <p className="mt-1 text-xs text-slate-400">

@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <!-- Deep Slate Background -->
+  <rect width="512" height="512" rx="112" fill="#0B0E14"/>
+  <rect x="4" y="4" width="504" height="504" rx="108" stroke="#3B1522" stroke-width="4"/>
+
+  <!-- Smooth Minimal Shield Frame -->
+  <path d="M256 68L406 120V248C406 344 342 414 256 446C170 414 106 344 106 248V120L256 68Z" fill="#121721" stroke="#E11D48" stroke-width="14" stroke-linejoin="round"/>
+
+  <!-- Minimal Geometric P (Crisp White) -->
+  <path d="M144 184H234C268 184 292 208 292 242C292 276 268 300 234 300H188V346H144V184ZM188 222V260H228C241 260 248 252 248 242C248 230 241 222 228 222H188Z" fill="#F8FAFC"/>
+
+  <!-- Rose Play Wedge inside P -->
+  <polygon points="204,229 233,241 204,253" fill="#E11D48"/>
+
+  <!-- Geometric Z (Crimson Rose) with clean separation cut -->
+  <polygon points="274,184 374,184 374,222 300,308 374,308 374,346 240,346 240,308 314,222 256,222" fill="#E11D48" stroke="#121721" stroke-width="10" stroke-linejoin="miter"/>
+
+  <!-- Sleek Minimal Crown Accent (top center inside shield) -->
+  <path d="M214 148L226 124L256 140L286 124L298 148H214Z" fill="#E11D48"/>
+</svg>

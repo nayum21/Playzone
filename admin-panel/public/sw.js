@@ -1,5 +1,5 @@
-const CACHE_NAME = 'pz-admin-shell-v2';
-const SHELL = ['/', '/manifest.json', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/apple-touch-icon.png'];
+const CACHE_NAME = 'pz-admin-shell-v3';
+const SHELL = ['/', '/manifest.json', '/favicon.svg', '/pwa-192x192.png', '/pwa-512x512.png', '/icons/apple-touch-icon.png'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(

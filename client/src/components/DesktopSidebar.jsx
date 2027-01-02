@@ -4,7 +4,6 @@ import {
   Gamepad2,
   Wallet,
   User,
-  Zap,
   Flame,
   LogOut,
   Volume2,
@@ -14,6 +13,7 @@ import {
   Headphones,
 } from 'lucide-react';
 import { GAMES, LIVE_GAMES_COUNT } from '../data/games';
+import PlayZoneLogo from './PlayZoneLogo';
 
 const PRIMARY_NAV = [
   { id: 'home', label: 'Home', icon: Home },
@@ -51,24 +51,20 @@ function DesktopSidebar({
         <button
           type="button"
           onClick={() => onChangeTab('home')}
-          className="group flex items-center gap-2.5 text-left focus:outline-none"
+          className="group flex items-center text-left focus:outline-none transition-transform active:scale-95"
         >
-          <div className="relative flex h-9 w-9 items-center justify-center rounded-xl bg-[#E11D48] transition-transform duration-150 group-active:scale-95">
-            <Zap className="h-4 w-4 fill-white text-white" strokeWidth={2.4} />
+          <span className="relative inline-flex">
+            <PlayZoneLogo
+              size={34}
+              showSubtitle
+              subtitle={isConnected ? 'Live Arena' : 'Connecting...'}
+            />
             <span
-              className={`absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-[#0A0D13] ${
+              className={`absolute bottom-0 left-[25px] h-2.5 w-2.5 rounded-full border-2 border-[#0A0D13] ${
                 isConnected ? 'bg-[#10B981]' : 'bg-amber-400'
               }`}
             />
-          </div>
-          <div>
-            <div className="text-[17px] font-extrabold leading-tight tracking-tight text-[#F1F5F9]">
-              Play<span className="text-[#E11D48]">Zone</span>
-            </div>
-            <div className="text-[10px] font-medium text-[#64748B]">
-              {isConnected ? 'Live Arena' : 'Connecting...'}
-            </div>
-          </div>
+          </span>
         </button>
       </div>
 

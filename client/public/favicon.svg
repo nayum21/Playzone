@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <!-- Deep Obsidian Background -->
+  <rect width="512" height="512" rx="112" fill="#0B0E14"/>
+  <rect x="4" y="4" width="504" height="504" rx="108" stroke="#1E2636" stroke-width="4"/>
+
+  <!-- Minimal Geometric P (Crisp White) -->
+  <path d="M96 144H224C272 144 304 176 304 222C304 268 272 300 224 300H156V368H96V144ZM156 196V248H216C234 248 244 238 244 222C244 206 234 196 216 196H156Z" fill="#F8FAFC"/>
+
+  <!-- Clean Play Wedge Accent inside P counter -->
+  <polygon points="180,206 222,222 180,238" fill="#10B981"/>
+
+  <!-- Diagonal Obsidian Separation Cut + Geometric Z (Electric Emerald) -->
+  <polygon points="274,144 416,144 416,196 312,316 416,316 416,368 228,368 228,316 332,196 250,196" fill="#10B981" stroke="#0B0E14" stroke-width="14" stroke-linejoin="miter"/>
+</svg>

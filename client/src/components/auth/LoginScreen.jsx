@@ -13,6 +13,7 @@ import {
   KeyRound,
 } from 'lucide-react';
 import { authApi } from '../../api/client';
+import PlayZoneLogo from '../PlayZoneLogo';
 import OtpInput from './OtpInput';
 import TurnstileWidget, { getTurnstileSiteKey } from './TurnstileWidget';
 
@@ -163,11 +164,9 @@ export default function LoginScreen({ onSuccess, onSwitchToRegister }) {
       <div className="relative z-10 w-full max-w-md modal-bounce-in">
         {/* Brand */}
         <div className="mb-6 flex flex-col items-center text-center">
-          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-[#FF2E4D] to-[#F97316] shadow-crimson">
-            <Zap className="h-6 w-6 fill-white text-white" strokeWidth={2.4} />
-          </div>
-          <h1 className="mt-3 text-2xl font-extrabold tracking-tight">
-            Play<span className="text-[#FF2E4D]">Zone</span>
+          <PlayZoneLogo iconOnly size={56} />
+          <h1 className="mt-3 text-2xl font-extrabold tracking-[-0.03em] text-[#F8FAFC]">
+            Play<span className="text-[#10B981]">Zone</span>
           </h1>
           <p className="mt-1 text-xs text-[#94A3B8]">
             Sign in securely to access your wallet and live arenas
