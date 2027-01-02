@@ -150,3 +150,42 @@
   background-size: 200% 100%;
   animation: skeletonShimmer 1.4s ease-in-out infinite;
 }
+
+/* Native-feel Splash Screen keyframes (GPU-only) */
+@keyframes pzSplashPop {
+  from {
+    opacity: 0;
+    transform: scale(0.88) translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+@keyframes pzSplashRing {
+  0%, 100% {
+    opacity: 0.25;
+    transform: scale(0.96);
+  }
+  50% {
+    opacity: 0.65;
+    transform: scale(1.06);
+  }
+}
+@keyframes pzSplashBar {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(220%);
+  }
+}
+.pz-splash-emblem {
+  animation: pzSplashPop 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.pz-splash-ring {
+  animation: pzSplashRing 1.6s ease-in-out infinite;
+}
+.pz-splash-bar {
+  animation: pzSplashBar 1.15s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}

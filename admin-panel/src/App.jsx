@@ -10,13 +10,29 @@ import {
 import { usePwaInstall } from './hooks/usePwaInstall';
 import AdminLoginScreen from './components/AdminLoginScreen';
 import IosInstallModal from './components/IosInstallModal';
+import SplashScreen from './components/SplashScreen';
 import AdminPanelView from './components/admin/AdminPanelView';
 
 export default function App() {
   const [token, setToken] = useState(() => getStoredToken());
   const [user, setUser] = useState(null);
   const [initializing, setInitializing] = useState(true);
+  const [minSplashDone, setMinSplashDone] = useState(false);
+  const [showSplash, setShowSplash] = useState(true);
   const [toast, setToast] = useState(null);
+
+  useEffect(() => {
+    const t = setTimeout(() => setMinSplashDone(true), 600);
+    return () => clearTimeout(t);
+  }, []);
+
+  useEffect(() => {
+    if (!initializing && minSplashDone) {
+      const t = setTimeout(() => setShowSplash(false), 320);
+      return () => clearTimeout(t);
+    }
+    return undefined;
+  }, [initializing, minSplashDone]);
   const socketRef = useRef(null);
   const toastTimerRef = useRef(null);
   const pwa = usePwaInstall();
@@ -119,12 +135,7 @@ export default function App() {
   ) : null;
 
   if (initializing) {
-    return (
-      <div className="flex min-h-[100dvh] flex-col items-center justify-center bg-[#0B0E14] text-slate-300">
-        <Loader2 className="h-6 w-6 animate-spin text-[#E11D48]" />
-        <span className="mt-3 text-xs font-medium text-slate-400">Loading PZ Admin...</span>
-      </div>
-    );
+    return <SplashScreen fading={false} />;
   }
 
   if (!token || user?.role !== 'admin') {
@@ -158,6 +169,7 @@ export default function App() {
         onNotify={showToast}
       />
       <IosInstallModal open={pwa.showIosGuide} isIos={pwa.isIos} onClose={pwa.closeGuide} />
+      {showSplash && <SplashScreen fading={minSplashDone && !initializing} />}
     </>
   );
 }

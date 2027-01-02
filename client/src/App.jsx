@@ -17,6 +17,7 @@ import BottomNav from './components/BottomNav';
 import DesktopSidebar from './components/DesktopSidebar';
 import NotificationsDrawer from './components/NotificationsDrawer';
 import LegalModal from './components/LegalModal';
+import SplashScreen from './components/SplashScreen';
 import SupportModal, { DEFAULT_SUPPORT, normalizeSupportConfig } from './components/SupportModal';
 import ParticleCanvas from './components/games/ParticleCanvas';
 import { IosInstallModal, usePwaInstall } from './components/InstallAppBanner';
@@ -92,6 +93,21 @@ export default function App() {
   const [supportConfig, setSupportConfig] = useState(DEFAULT_SUPPORT);
   const [supportOpen, setSupportOpen] = useState(false);
   const [legalState, setLegalState] = useState({ open: false, tab: 'terms' });
+  const [minSplashDone, setMinSplashDone] = useState(false);
+  const [showSplash, setShowSplash] = useState(true);
+
+  useEffect(() => {
+    const t = setTimeout(() => setMinSplashDone(true), 650);
+    return () => clearTimeout(t);
+  }, []);
+
+  useEffect(() => {
+    if (!initializing && minSplashDone) {
+      const t = setTimeout(() => setShowSplash(false), 320);
+      return () => clearTimeout(t);
+    }
+    return undefined;
+  }, [initializing, minSplashDone]);
 
   // In-app Notifications & Reminders
   const [notificationsOpen, setNotificationsOpen] = useState(false);
@@ -562,12 +578,7 @@ export default function App() {
   }
 
   if (initializing) {
-    return (
-      <div className="flex min-h-[100dvh] flex-col items-center justify-center bg-[#0B0E14] text-slate-300">
-        <Loader2 className="h-7 w-7 animate-spin text-emerald-400" />
-        <span className="mt-3 text-xs font-medium">Loading PlayZone...</span>
-      </div>
-    );
+    return <SplashScreen fading={false} />;
   }
 
   if (!isAuthenticated) {
@@ -832,6 +843,7 @@ export default function App() {
         isIos={pwa.isIos}
         onClose={() => pwa.setIosGuideOpen(false)}
       />
+      {showSplash && <SplashScreen fading={minSplashDone && !initializing} />}
     </div>
   );
 }
