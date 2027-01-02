@@ -68,7 +68,8 @@ api.interceptors.response.use(
       reqUrl.includes('/auth/login') ||
       reqUrl.includes('/auth/register') ||
       reqUrl.includes('/auth/verify-otp') ||
-      reqUrl.includes('/auth/send-otp');
+      reqUrl.includes('/auth/send-otp') ||
+      reqUrl.includes('/auth/reset-password');
 
     if (status === 401 && !isAuthAttempt) {
       setStoredToken(null);
@@ -107,6 +108,7 @@ export const authApi = {
   verifyOtp: (payload) => api.post('/auth/verify-otp', payload).then((r) => r.data),
   register: (payload) => api.post('/auth/register', payload).then((r) => r.data),
   login: (payload) => api.post('/auth/login', payload).then((r) => r.data),
+  resetPassword: (payload) => api.post('/auth/reset-password', payload).then((r) => r.data),
   me: () => api.get('/auth/me').then((r) => r.data),
 };
 

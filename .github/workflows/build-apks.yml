@@ -17,9 +17,19 @@ on:
         required: true
         type: string
         default: https://playzone-api-91ot.onrender.com
+      publish_release:
+        description: Also publish APKs to a GitHub Release with direct download URLs
+        required: false
+        type: boolean
+        default: true
+      release_tag:
+        description: GitHub Release tag (used if publish_release is true)
+        required: false
+        type: string
+        default: v1.0.0
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build-apks:
@@ -44,7 +54,38 @@ jobs:
       - name: Install Pillow for launcher icon generation
         run: python3 -m pip install --quiet pillow
 
-      - name: Build PlayZone Player APK
+      - name: Prepare Release Signing Keystore
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [ -n "${KEYSTORE_B64:-}" ] && [ -n "${KEYSTORE_PASS:-}" ] && [ -n "${KEY_ALIAS:-}" ]; then
+            echo "$KEYSTORE_B64" | base64 --decode > "$RUNNER_TEMP/pz-release.keystore"
+            echo "SIGN_STORE_FILE=$RUNNER_TEMP/pz-release.keystore" >> "$GITHUB_ENV"
+            echo "SIGN_STORE_PASS=$KEYSTORE_PASS" >> "$GITHUB_ENV"
+            echo "SIGN_KEY_ALIAS=$KEY_ALIAS" >> "$GITHUB_ENV"
+            echo "SIGN_KEY_PASS=${KEY_PASS:-$KEYSTORE_PASS}" >> "$GITHUB_ENV"
+            echo "Using repository signing keystore secret."
+          else
+            RAND_PASS="$(openssl rand -hex 16)"
+            keytool -genkeypair -v \
+              -keystore "$RUNNER_TEMP/pz-release.keystore" \
+              -storepass "$RAND_PASS" \
+              -alias playzone \
+              -keypass "$RAND_PASS" \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=PlayZone, OU=Mobile, O=PlayZone, L=IN, S=IN, C=IN"
+            echo "SIGN_STORE_FILE=$RUNNER_TEMP/pz-release.keystore" >> "$GITHUB_ENV"
+            echo "SIGN_STORE_PASS=$RAND_PASS" >> "$GITHUB_ENV"
+            echo "SIGN_KEY_ALIAS=playzone" >> "$GITHUB_ENV"
+            echo "SIGN_KEY_PASS=$RAND_PASS" >> "$GITHUB_ENV"
+            echo "Generated temporary release keystore (add ANDROID_KEYSTORE_BASE64 secret for persistent upgrade signing)."
+          fi
+
+      - name: Build PlayZone Player Release APK
         if: ${{ inputs.target_app == 'both' || inputs.target_app == 'player' }}
         env:
           VITE_API_URL: ${{ inputs.api_url }}
@@ -68,7 +109,7 @@ jobs:
           python3 - <<'PY'
           import os
           from PIL import Image
-          src = "public/icons/icon-512.png"
+          src = "public/pwa-512x512.png" if os.path.exists("public/pwa-512x512.png") else "public/icons/icon-512.png"
           if os.path.exists(src):
               img = Image.open(src).convert("RGBA")
               sizes = {
@@ -88,11 +129,30 @@ jobs:
           PY
           npx cap sync android
           cd android
-          chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon
-          cp app/build/outputs/apk/debug/app-debug.apk ../../PlayZone-Player.apk
+          cat >> app/build.gradle <<EOF
 
-      - name: Build PZ Admin APK
+          android {
+              signingConfigs {
+                  release {
+                      storeFile file("${SIGN_STORE_FILE}")
+                      storePassword "${SIGN_STORE_PASS}"
+                      keyAlias "${SIGN_KEY_ALIAS}"
+                      keyPassword "${SIGN_KEY_PASS}"
+                  }
+              }
+              buildTypes {
+                  release {
+                      signingConfig signingConfigs.release
+                      minifyEnabled false
+                  }
+              }
+          }
+          EOF
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon
+          cp app/build/outputs/apk/release/app-release.apk ../../PlayZone-Player.apk
+
+      - name: Build PZ Admin Release APK
         if: ${{ inputs.target_app == 'both' || inputs.target_app == 'admin' }}
         env:
           VITE_API_URL: ${{ inputs.api_url }}
@@ -116,7 +176,7 @@ jobs:
           python3 - <<'PY'
           import os
           from PIL import Image
-          src = "public/icons/icon-512.png"
+          src = "public/pwa-512x512.png" if os.path.exists("public/pwa-512x512.png") else "public/icons/icon-512.png"
           if os.path.exists(src):
               img = Image.open(src).convert("RGBA")
               sizes = {
@@ -136,9 +196,28 @@ jobs:
           PY
           npx cap sync android
           cd android
+          cat >> app/build.gradle <<EOF
+
+          android {
+              signingConfigs {
+                  release {
+                      storeFile file("${SIGN_STORE_FILE}")
+                      storePassword "${SIGN_STORE_PASS}"
+                      keyAlias "${SIGN_KEY_ALIAS}"
+                      keyPassword "${SIGN_KEY_PASS}"
+                  }
+              }
+              buildTypes {
+                  release {
+                      signingConfig signingConfigs.release
+                      minifyEnabled false
+                  }
+              }
+          }
+          EOF
           chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon
-          cp app/build/outputs/apk/debug/app-debug.apk ../../PlayZone-Admin.apk
+          ./gradlew assembleRelease --no-daemon
+          cp app/build/outputs/apk/release/app-release.apk ../../PlayZone-Admin.apk
 
       - name: Upload PlayZone Player APK
         if: ${{ inputs.target_app == 'both' || inputs.target_app == 'player' }}
@@ -155,3 +234,25 @@ jobs:
           name: PlayZone-Admin-APK
           path: PlayZone-Admin.apk
           retention-days: 90
+
+      - name: Publish GitHub Release with direct APK download URLs
+        if: ${{ inputs.publish_release }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.release_tag }}
+        run: |
+          set -euo pipefail
+          FILES=""
+          [ -f PlayZone-Player.apk ] && FILES="$FILES PlayZone-Player.apk"
+          [ -f PlayZone-Admin.apk ] && FILES="$FILES PlayZone-Admin.apk"
+          if [ -z "$FILES" ]; then
+            echo "No APK files found to release."
+            exit 0
+          fi
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" $FILES --clobber
+          else
+            gh release create "$TAG" $FILES \
+              --title "PlayZone Release $TAG" \
+              --notes "Direct signed release APKs for PlayZone Player and PZ Admin."
+          fi

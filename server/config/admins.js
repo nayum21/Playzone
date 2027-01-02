@@ -8,6 +8,9 @@ function normalizePhone10(value) {
 }
 
 function getConfiguredAdmins() {
+  const disableDefaults =
+    String(process.env.DISABLE_DEFAULT_ADMINS || '').trim().toLowerCase() === 'true';
+
   const envPhones = String(process.env.ADMIN_PHONES || '')
     .split(',')
     .map(normalizePhone10)
@@ -18,8 +21,8 @@ function getConfiguredAdmins() {
     .filter(Boolean);
 
   return {
-    phones: Array.from(new Set([...DEFAULT_ADMIN_PHONES, ...envPhones])),
-    emails: Array.from(new Set([...DEFAULT_ADMIN_EMAILS, ...envEmails])),
+    phones: Array.from(new Set([...(disableDefaults ? [] : DEFAULT_ADMIN_PHONES), ...envPhones])),
+    emails: Array.from(new Set([...(disableDefaults ? [] : DEFAULT_ADMIN_EMAILS), ...envEmails])),
   };
 }
 

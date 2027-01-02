@@ -372,6 +372,47 @@ router.post('/login', authLimiter, verifyTurnstile, async (req, res, next) => {
 });
 
 /**
+ * POST /api/auth/reset-password
+ * Body: { identifier, otp, newPassword }
+ */
+router.post('/reset-password', authLimiter, async (req, res, next) => {
+  try {
+    const identifier = normalizeIdentifier(req.body?.identifier);
+    const otp = req.body?.otp;
+    const newPassword = String(req.body?.newPassword || '');
+
+    if (!identifier || (!isEmail(identifier) && !isValidPhone(identifier))) {
+      throw createHttpError(400, 'Enter a valid email address or phone number.');
+    }
+    if (newPassword.length < 6 || newPassword.length > 128) {
+      throw createHttpError(400, 'New password must be between 6 and 128 characters.');
+    }
+
+    const userRow = await findUserByIdentifier(identifier);
+    if (!userRow) {
+      throw createHttpError(404, 'No account found for that email or phone number.');
+    }
+    if (userRow.is_banned) {
+      throw createHttpError(403, 'Your account has been suspended.');
+    }
+
+    await verifyAndConsumeOtp({ identifier, otp, purpose: 'reset_password' });
+    const passwordHash = await bcrypt.hash(newPassword, BCRYPT_ROUNDS);
+    await query(
+      `UPDATE users SET password_hash = $1 WHERE id = $2`,
+      [passwordHash, userRow.id]
+    );
+
+    return res.json({
+      success: true,
+      message: 'Password updated successfully. You can now sign in.',
+    });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+/**
  * GET /api/auth/me
  * Requires Bearer JWT
  */

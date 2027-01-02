@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { CheckCircle2, AlertTriangle, Loader2, Headphones } from 'lucide-react';
 import { useAuth } from './context/AuthContext';
 import {
@@ -16,41 +16,42 @@ import Header from './components/Header';
 import BottomNav from './components/BottomNav';
 import DesktopSidebar from './components/DesktopSidebar';
 import NotificationsDrawer from './components/NotificationsDrawer';
+import LegalModal from './components/LegalModal';
 import SupportModal, { DEFAULT_SUPPORT, normalizeSupportConfig } from './components/SupportModal';
 import ParticleCanvas from './components/games/ParticleCanvas';
 import { IosInstallModal, usePwaInstall } from './components/InstallAppBanner';
 import soundManager from './utils/soundManager';
 import { feedbackWin } from './utils/gameMotion';
 import LobbyView from './components/LobbyView';
-import ColourPredictionView from './components/ColourPredictionView';
+const ColourPredictionView = lazy(() => import('./components/ColourPredictionView'));
 import WalletView from './components/WalletView';
 import UserPanelView from './components/UserPanelView';
 import LoginScreen from './components/auth/LoginScreen';
 import RegisterScreen from './components/auth/RegisterScreen';
-import ComingSoonGameView from './components/games/ComingSoonGameView';
-import DragonTigerGame from './components/games/DragonTigerGame';
-import AndarBaharGame from './components/games/AndarBaharGame';
-import MinesGame from './components/games/MinesGame';
-import CoinFlipGame from './components/games/CoinFlipGame';
-import SevenUpDownGame from './components/games/SevenUpDownGame';
-import DiceGame from './components/games/DiceGame';
-import AviatorGame from './components/games/AviatorGame';
-import PlinkoGame from './components/games/PlinkoGame';
-import LimboGame from './components/games/LimboGame';
-import TeenPattiGame from './components/games/TeenPattiGame';
-import RouletteGame from './components/games/RouletteGame';
-import SpinWheelGame from './components/games/SpinWheelGame';
-import TowerGame from './components/games/TowerGame';
-import BaccaratGame from './components/games/BaccaratGame';
-import BlackjackGame from './components/games/BlackjackGame';
-import HiLoGame from './components/games/HiLoGame';
-import KenoGame from './components/games/KenoGame';
-import QuickLudoGame from './components/games/QuickLudoGame';
-import SnakesLaddersGame from './components/games/SnakesLaddersGame';
-import PenaltyShootoutGame from './components/games/PenaltyShootoutGame';
-import CricketBbbGame from './components/games/CricketBbbGame';
-import BalloonPopGame from './components/games/BalloonPopGame';
-import ScratchCardsGame from './components/games/ScratchCardsGame';
+const ComingSoonGameView = lazy(() => import('./components/games/ComingSoonGameView'));
+const DragonTigerGame = lazy(() => import('./components/games/DragonTigerGame'));
+const AndarBaharGame = lazy(() => import('./components/games/AndarBaharGame'));
+const MinesGame = lazy(() => import('./components/games/MinesGame'));
+const CoinFlipGame = lazy(() => import('./components/games/CoinFlipGame'));
+const SevenUpDownGame = lazy(() => import('./components/games/SevenUpDownGame'));
+const DiceGame = lazy(() => import('./components/games/DiceGame'));
+const AviatorGame = lazy(() => import('./components/games/AviatorGame'));
+const PlinkoGame = lazy(() => import('./components/games/PlinkoGame'));
+const LimboGame = lazy(() => import('./components/games/LimboGame'));
+const TeenPattiGame = lazy(() => import('./components/games/TeenPattiGame'));
+const RouletteGame = lazy(() => import('./components/games/RouletteGame'));
+const SpinWheelGame = lazy(() => import('./components/games/SpinWheelGame'));
+const TowerGame = lazy(() => import('./components/games/TowerGame'));
+const BaccaratGame = lazy(() => import('./components/games/BaccaratGame'));
+const BlackjackGame = lazy(() => import('./components/games/BlackjackGame'));
+const HiLoGame = lazy(() => import('./components/games/HiLoGame'));
+const KenoGame = lazy(() => import('./components/games/KenoGame'));
+const QuickLudoGame = lazy(() => import('./components/games/QuickLudoGame'));
+const SnakesLaddersGame = lazy(() => import('./components/games/SnakesLaddersGame'));
+const PenaltyShootoutGame = lazy(() => import('./components/games/PenaltyShootoutGame'));
+const CricketBbbGame = lazy(() => import('./components/games/CricketBbbGame'));
+const BalloonPopGame = lazy(() => import('./components/games/BalloonPopGame'));
+const ScratchCardsGame = lazy(() => import('./components/games/ScratchCardsGame'));
 
 const INITIAL_COLOR_GAME = {
   roundId: null,
@@ -90,6 +91,7 @@ export default function App() {
   });
   const [supportConfig, setSupportConfig] = useState(DEFAULT_SUPPORT);
   const [supportOpen, setSupportOpen] = useState(false);
+  const [legalState, setLegalState] = useState({ open: false, tab: 'terms' });
 
   // In-app Notifications & Reminders
   const [notificationsOpen, setNotificationsOpen] = useState(false);
@@ -679,7 +681,18 @@ export default function App() {
             />
           )}
 
-          {activeTab === 'games' && activeGameId && renderActiveGame()}
+          {activeTab === 'games' && activeGameId && (
+            <Suspense
+              fallback={
+                <div className="flex min-h-[260px] flex-col items-center justify-center rounded-2xl border border-white/[0.06] bg-[#121721] text-slate-400">
+                  <Loader2 className="h-6 w-6 animate-spin text-[#10B981]" />
+                  <span className="mt-2.5 text-xs font-medium">Loading game arena...</span>
+                </div>
+              }
+            >
+              {renderActiveGame()}
+            </Suspense>
+          )}
 
           {activeTab === 'games' && !activeGameId && (
             <LobbyView
@@ -731,6 +744,23 @@ export default function App() {
                 <div>
                   <span className="font-bold text-[#94A3B8]">Need help?</span>{' '}
                   <span>Support Timings: {normalizedSupport.timings}</span>
+                  <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px]">
+                    {[
+                      { id: 'terms', label: 'Terms' },
+                      { id: 'privacy', label: 'Privacy Policy' },
+                      { id: 'responsible', label: '18+ Responsible Gaming' },
+                      { id: 'refunds', label: 'Withdrawal Rules' },
+                    ].map((l) => (
+                      <button
+                        key={l.id}
+                        type="button"
+                        onClick={() => setLegalState({ open: true, tab: l.id })}
+                        className="text-[#64748B] transition hover:text-[#F1F5F9]"
+                      >
+                        {l.label}
+                      </button>
+                    ))}
+                  </div>
                 </div>
                 <div className="flex flex-wrap items-center gap-3">
                   <a
@@ -790,6 +820,11 @@ export default function App() {
         onClose={() => setNotificationsOpen(false)}
         onMarkRead={handleMarkNotificationRead}
         onMarkAllRead={handleMarkAllRead}
+      />
+      <LegalModal
+        open={legalState.open}
+        initialTab={legalState.tab}
+        onClose={() => setLegalState((s) => ({ ...s, open: false }))}
       />
       <IosInstallModal
         open={pwa.iosGuideOpen}

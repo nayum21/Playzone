@@ -18,9 +18,10 @@ import OtpInput from './OtpInput';
 import TurnstileWidget, { getTurnstileSiteKey } from './TurnstileWidget';
 
 export default function LoginScreen({ onSuccess, onSwitchToRegister }) {
-  const [mode, setMode] = useState('password'); // 'password' | 'otp'
+  const [mode, setMode] = useState('password'); // 'password' | 'otp' | 'forgot'
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
 
   const [otp, setOtp] = useState('');
@@ -89,7 +90,7 @@ export default function LoginScreen({ onSuccess, onSwitchToRegister }) {
     try {
       const res = await authApi.sendOtp({
         identifier: identifier.trim(),
-        purpose: 'login',
+        purpose: mode === 'forgot' ? 'reset_password' : 'login',
         turnstileToken,
       });
       setOtpSent(true);
@@ -122,6 +123,41 @@ export default function LoginScreen({ onSuccess, onSwitchToRegister }) {
 
     if (mode === 'password' && !password) {
       setError('Enter your password.');
+      return;
+    }
+
+    if (mode === 'forgot') {
+      if (!otpSent) {
+        handleSendOtp();
+        return;
+      }
+      if (otp.replace(/\D/g, '').length !== 6) {
+        setError('Enter the 6-digit reset OTP.');
+        return;
+      }
+      if (newPassword.length < 6) {
+        setError('New password must be at least 6 characters.');
+        return;
+      }
+      setLoading(true);
+      try {
+        const res = await authApi.resetPassword({
+          identifier: identifier.trim(),
+          otp: otp.trim(),
+          newPassword,
+        });
+        setMode('password');
+        setPassword('');
+        setNewPassword('');
+        setOtp('');
+        setOtpSent(false);
+        setDevOtp('');
+        setInfo(res.message || 'Password updated! Sign in with your new password.');
+      } catch (err) {
+        setError(err.message);
+      } finally {
+        setLoading(false);
+      }
       return;
     }
 
@@ -227,9 +263,16 @@ export default function LoginScreen({ onSuccess, onSwitchToRegister }) {
 
             {mode === 'password' ? (
               <div>
-                <label className="mb-1.5 block text-xs font-semibold text-slate-300">
-                  Password
-                </label>
+                <div className="mb-1.5 flex items-center justify-between">
+                  <label className="text-xs font-semibold text-slate-300">Password</label>
+                  <button
+                    type="button"
+                    onClick={() => switchMode('forgot')}
+                    className="text-[11px] font-semibold text-emerald-400 transition hover:text-emerald-300"
+                  >
+                    Forgot password?
+                  </button>
+                </div>
                 <div className="flex items-center gap-2 rounded-2xl border border-white/10 bg-[#0B0E14]/85 px-3.5 py-3 focus-within:border-emerald-400/60">
                   <Lock className="h-4 w-4 shrink-0 text-emerald-400" />
                   <input
@@ -253,7 +296,9 @@ export default function LoginScreen({ onSuccess, onSwitchToRegister }) {
             ) : (
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
-                  <label className="text-xs font-semibold text-slate-300">6-Digit OTP</label>
+                  <label className="text-xs font-semibold text-slate-300">
+                    {mode === 'forgot' ? 'Reset OTP (6 Digits)' : '6-Digit OTP'}
+                  </label>
                   <button
                     type="button"
                     onClick={handleSendOtp}
@@ -270,6 +315,24 @@ export default function LoginScreen({ onSuccess, onSwitchToRegister }) {
                   </button>
                 </div>
                 <OtpInput value={otp} onChange={setOtp} disabled={loading} />
+                {mode === 'forgot' && (
+                  <div>
+                    <label className="mb-1.5 block text-xs font-semibold text-slate-300">
+                      New Password
+                    </label>
+                    <div className="flex items-center gap-2 rounded-2xl border border-white/10 bg-[#0B0E14]/85 px-3.5 py-3 focus-within:border-emerald-400/60">
+                      <Lock className="h-4 w-4 shrink-0 text-emerald-400" />
+                      <input
+                        type={showPassword ? 'text' : 'password'}
+                        value={newPassword}
+                        onChange={(e) => setNewPassword(e.target.value)}
+                        placeholder="At least 6 characters"
+                        className="w-full bg-transparent text-sm text-white outline-none placeholder:text-slate-500"
+                        autoComplete="new-password"
+                      />
+                    </div>
+                  </div>
+                )}
               </div>
             )}
 
@@ -287,7 +350,7 @@ export default function LoginScreen({ onSuccess, onSwitchToRegister }) {
               </div>
             )}
 
-            {mode === 'otp' && devOtp && (
+            {(mode === 'otp' || mode === 'forgot') && devOtp && (
               <div className="flex items-center justify-between gap-3 rounded-xl border border-amber-400/40 bg-amber-500/10 px-3.5 py-2.5 text-xs">
                 <div>
                   <div className="text-[10px] font-bold uppercase tracking-wider text-amber-300">
@@ -323,9 +386,27 @@ export default function LoginScreen({ onSuccess, onSwitchToRegister }) {
               ) : (
                 <ArrowRight className="h-4 w-4" />
               )}
-              {mode === 'password' ? 'Sign In' : 'Verify & Sign In'}
+              {mode === 'password'
+                ? 'Sign In'
+                : mode === 'forgot'
+                  ? otpSent
+                    ? 'Reset Password'
+                    : 'Send Reset OTP'
+                  : 'Verify & Sign In'}
             </button>
           </form>
+
+          {mode === 'forgot' && (
+            <div className="mt-3 text-center">
+              <button
+                type="button"
+                onClick={() => switchMode('password')}
+                className="text-xs font-semibold text-[#94A3B8] hover:text-white"
+              >
+                ← Back to Sign In
+              </button>
+            </div>
+          )}
 
           <div className="mt-5 border-t border-[#2A161A] pt-4 text-center text-xs text-[#94A3B8]">
             New to PlayZone?{' '}

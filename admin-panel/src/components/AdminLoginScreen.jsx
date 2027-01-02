@@ -1,7 +1,9 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { AlertCircle, Download, Eye, EyeOff, Loader2, Shield } from 'lucide-react';
 import { authApi } from '../api/client';
 import PlayZoneLogo from './PlayZoneLogo';
+
+const TURNSTILE_SITE_KEY = String(import.meta.env.VITE_TURNSTILE_SITE_KEY || '').trim();
 
 export default function AdminLoginScreen({ onLogin, pwa }) {
   const [identifier, setIdentifier] = useState('');
@@ -9,6 +11,60 @@ export default function AdminLoginScreen({ onLogin, pwa }) {
   const [showPass, setShowPass] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [turnstileToken, setTurnstileToken] = useState('');
+  const widgetRef = useRef(null);
+  const widgetIdRef = useRef(null);
+
+  useEffect(() => {
+    if (!TURNSTILE_SITE_KEY) return undefined;
+    let active = true;
+    const renderWidget = () => {
+      if (!active || !widgetRef.current || !window.turnstile) return;
+      if (widgetIdRef.current !== null) return;
+      widgetIdRef.current = window.turnstile.render(widgetRef.current, {
+        sitekey: TURNSTILE_SITE_KEY,
+        theme: 'dark',
+        callback: (t) => setTurnstileToken(t || ''),
+        'expired-callback': () => setTurnstileToken(''),
+        'error-callback': () => setTurnstileToken(''),
+      });
+    };
+
+    if (window.turnstile) {
+      renderWidget();
+    } else if (!document.getElementById('cf-turnstile-script')) {
+      const s = document.createElement('script');
+      s.id = 'cf-turnstile-script';
+      s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+      s.async = true;
+      s.defer = true;
+      s.onload = renderWidget;
+      document.head.appendChild(s);
+    } else {
+      const poll = setInterval(() => {
+        if (window.turnstile) {
+          clearInterval(poll);
+          renderWidget();
+        }
+      }, 200);
+      return () => {
+        active = false;
+        clearInterval(poll);
+      };
+    }
+
+    return () => {
+      active = false;
+      if (window.turnstile && widgetIdRef.current !== null) {
+        try {
+          window.turnstile.remove(widgetIdRef.current);
+        } catch {
+          // ignore
+        }
+        widgetIdRef.current = null;
+      }
+    };
+  }, []);
 
   async function handleSubmit(e) {
     e.preventDefault();
@@ -17,9 +73,17 @@ export default function AdminLoginScreen({ onLogin, pwa }) {
       setError('Enter your admin email/phone and password.');
       return;
     }
+    if (TURNSTILE_SITE_KEY && !turnstileToken) {
+      setError('Please complete the security check.');
+      return;
+    }
     setLoading(true);
     try {
-      const res = await authApi.login({ identifier: identifier.trim(), password });
+      const res = await authApi.login({
+        identifier: identifier.trim(),
+        password,
+        ...(turnstileToken ? { turnstileToken } : {}),
+      });
       if (res.user?.role !== 'admin') {
         setError('Access denied: this account does not have admin privileges.');
         return;
@@ -27,6 +91,14 @@ export default function AdminLoginScreen({ onLogin, pwa }) {
       onLogin(res);
     } catch (err) {
       setError(err.message || 'Sign in failed.');
+      if (window.turnstile && widgetIdRef.current !== null) {
+        try {
+          window.turnstile.reset(widgetIdRef.current);
+          setTurnstileToken('');
+        } catch {
+          // ignore
+        }
+      }
     } finally {
       setLoading(false);
     }
@@ -85,6 +157,8 @@ export default function AdminLoginScreen({ onLogin, pwa }) {
               </button>
             </div>
           </div>
+
+          {TURNSTILE_SITE_KEY && <div ref={widgetRef} className="flex justify-center" />}
 
           {error && (
             <div className="flex items-center gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2.5 text-xs text-rose-200">
