@@ -57,6 +57,7 @@ if (IS_PROD) {
 const DEFAULT_ALLOWED_ORIGINS = [
   'https://playzone-xi-nine.vercel.app',
   'https://admin-panel-omega-cyan-89.vercel.app',
+  'https://pz-desk.vercel.app',
   'https://localhost',
   'http://localhost',
   'capacitor://localhost',
