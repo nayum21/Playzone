@@ -143,6 +143,10 @@ export const adminApi = {
   sendReminder: (payload) => api.post('/admin/reminders', payload).then((r) => r.data),
   getAlertSettings: () => api.get('/admin/alert-settings').then((r) => r.data),
   updateAlertSettings: (payload) => api.patch('/admin/alert-settings', payload).then((r) => r.data),
+  getSupportTickets: (params = {}) => api.get('/admin/support/tickets', { params }).then((r) => r.data),
+  getSupportTicketDetail: (id) => api.get(`/admin/support/tickets/${encodeURIComponent(id)}`).then((r) => r.data),
+  replySupportTicket: (id, payload) => api.post(`/admin/support/tickets/${encodeURIComponent(id)}/reply`, payload).then((r) => r.data),
+  setSupportTicketStatus: (id, status) => api.patch(`/admin/support/tickets/${encodeURIComponent(id)}/status`, { status }).then((r) => r.data),
 };
 
 export function formatMoney(value) {

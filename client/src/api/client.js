@@ -225,6 +225,14 @@ export const notificationsApi = {
   markAllRead: () => api.patch('/notifications/read-all').then((r) => r.data),
 };
 
+export const supportApi = {
+  listTickets: () => api.get('/support/tickets').then((r) => r.data),
+  createTicket: (payload) => api.post('/support/tickets', payload).then((r) => r.data),
+  getTicket: (id) => api.get(`/support/tickets/${encodeURIComponent(id)}`).then((r) => r.data),
+  replyTicket: (id, payload) =>
+    api.post(`/support/tickets/${encodeURIComponent(id)}/messages`, payload).then((r) => r.data),
+};
+
 export function formatMoney(value) {
   const num = Number(value) || 0;
   return num.toLocaleString('en-US', {

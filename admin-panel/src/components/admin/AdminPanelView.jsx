@@ -47,6 +47,7 @@ import AdminGameControlSection from './AdminGameControlSection';
 import AdminBonusesSettingsSection from './AdminBonusesSettingsSection';
 import AdminAuditLogsSection from './AdminAuditLogsSection';
 import AdminRemindersSection from './AdminRemindersSection';
+import AdminSupportInboxSection from './AdminSupportInboxSection';
 import PlayZoneLogo from '../PlayZoneLogo';
 
 const NAV_ITEMS = [
@@ -74,6 +75,8 @@ export default function AdminPanelView({
   // Sub-views
   const [gamesSubTab, setGamesSubTab] = useState('registry'); // 'registry' | 'colour' | 'timers'
   const [walletSubTab, setWalletSubTab] = useState('deposits'); // 'deposits' | 'withdrawals' | 'payment_settings' | 'transactions'
+  const [alertsSubTab, setAlertsSubTab] = useState('inbox'); // 'inbox' | 'reminders'
+  const [openTicketCount, setOpenTicketCount] = useState(0);
   const [logsSubTab, setLogsSubTab] = useState('audit'); // 'audit' | 'bets'
 
   // Live server health indicator
@@ -330,10 +333,16 @@ export default function AdminPanelView({
     socket.on('admin:colour_update', handleAdminColour);
     socket.on('timer', handleTimer);
     socket.on('admin:payment_alert', handlePaymentAlert);
+    const handleSupportAlert = (evt) => {
+      onNotify(`New Ticket: ${evt?.subject || 'Help needed'} (${evt?.username || 'Player'})`, 'info');
+      setOpenTicketCount((c) => c + 1);
+    };
+    socket.on('admin:support_alert', handleSupportAlert);
     return () => {
       socket.off('admin:colour_update', handleAdminColour);
       socket.off('timer', handleTimer);
       socket.off('admin:payment_alert', handlePaymentAlert);
+      socket.off('admin:support_alert', handleSupportAlert);
     };
   }, [socketRef, loadOverview, onNotify]);
 
@@ -1713,8 +1722,44 @@ export default function AdminPanelView({
             </div>
           )}
 
-          {/* ── 4b. REMINDERS TAB ─────────────────────────────────────────── */}
-          {tab === 'reminders' && <AdminRemindersSection onNotify={onNotify} />}
+          {/* ── 4b. ALERTS TAB (Support Inbox + User Reminders) ─────────────── */}
+          {tab === 'reminders' && (
+            <div className="space-y-4">
+              <div className="flex items-center gap-1.5">
+                {[
+                  { id: 'inbox', label: 'Support Inbox', badge: openTicketCount },
+                  { id: 'reminders', label: 'Send Reminders', badge: 0 },
+                ].map((s) => (
+                  <button
+                    key={s.id}
+                    type="button"
+                    onClick={() => setAlertsSubTab(s.id)}
+                    className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition ${
+                      alertsSubTab === s.id
+                        ? 'bg-white/[0.1] text-white ring-1 ring-white/15'
+                        : 'text-slate-400 hover:bg-white/[0.04] hover:text-white'
+                    }`}
+                  >
+                    <span>{s.label}</span>
+                    {s.badge > 0 && (
+                      <span className="tabular-nums rounded-full bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-bold text-amber-400">
+                        {s.badge}
+                      </span>
+                    )}
+                  </button>
+                ))}
+              </div>
+              {alertsSubTab === 'inbox' ? (
+                <AdminSupportInboxSection
+                  socketRef={socketRef}
+                  onNotify={onNotify}
+                  onOpenCountChange={setOpenTicketCount}
+                />
+              ) : (
+                <AdminRemindersSection onNotify={onNotify} />
+              )}
+            </div>
+          )}
 
           {/* ── 5. SETTINGS TAB ───────────────────────────────────────────── */}
           {tab === 'settings' && (

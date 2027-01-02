@@ -344,3 +344,36 @@ CREATE TABLE IF NOT EXISTS reminder_logs (
 
 CREATE INDEX IF NOT EXISTS idx_reminder_logs_created
   ON reminder_logs (created_at DESC);
+
+-- ---------------------------------------------------------------------------
+-- 17. support_tickets & support_messages (In-App Support Chat / Ticket System)
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS support_tickets (
+  id              UUID          PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id         UUID          NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  subject         VARCHAR(160)  NOT NULL,
+  category        VARCHAR(30)   NOT NULL DEFAULT 'general'
+                                CHECK (category IN ('deposit', 'withdrawal', 'game', 'account', 'general')),
+  status          VARCHAR(20)   NOT NULL DEFAULT 'open'
+                                CHECK (status IN ('open', 'answered', 'closed')),
+  last_message_at TIMESTAMPTZ   NOT NULL DEFAULT NOW(),
+  created_at      TIMESTAMPTZ   NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_support_tickets_user
+  ON support_tickets (user_id, last_message_at DESC);
+CREATE INDEX IF NOT EXISTS idx_support_tickets_status
+  ON support_tickets (status, last_message_at DESC);
+
+CREATE TABLE IF NOT EXISTS support_messages (
+  id             UUID          PRIMARY KEY DEFAULT gen_random_uuid(),
+  ticket_id      UUID          NOT NULL REFERENCES support_tickets(id) ON DELETE CASCADE,
+  sender_role    VARCHAR(10)   NOT NULL CHECK (sender_role IN ('user', 'admin')),
+  sender_id      UUID          REFERENCES users(id) ON DELETE SET NULL,
+  message        TEXT          NOT NULL DEFAULT '',
+  screenshot_url TEXT,
+  created_at     TIMESTAMPTZ   NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_support_messages_ticket
+  ON support_messages (ticket_id, created_at ASC);

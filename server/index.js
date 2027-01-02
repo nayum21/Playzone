@@ -31,6 +31,7 @@ const userRoutes = require('./routes/user');
 const adminRoutes = require('./routes/admin');
 const paymentRoutes = require('./routes/payments');
 const notificationsRoutes = require('./routes/notifications');
+const supportRoutes = require('./routes/support');
 
 const IS_PROD = String(process.env.NODE_ENV || '').trim().toLowerCase() === 'production';
 const PORT = Number(process.env.PORT) || 5000;
@@ -213,6 +214,7 @@ app.use('/api/auth', authRoutes);
 app.use('/api/wallet', walletRoutes);
 app.use('/api/payments', paymentRoutes);
 app.use('/api/notifications', notificationsRoutes);
+app.use('/api/support', supportRoutes);
 app.use('/api/colour', colourRoutes);
 app.use('/api/live', liveTableRoutes);
 app.use('/api/play', arcadeGameRoutes);

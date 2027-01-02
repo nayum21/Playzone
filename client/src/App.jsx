@@ -809,6 +809,7 @@ export default function App() {
       <SupportModal
         open={supportOpen}
         supportConfig={supportConfig}
+        socketRef={socketRef}
         onClose={() => setSupportOpen(false)}
         onNotify={showToast}
       />

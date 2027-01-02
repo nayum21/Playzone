@@ -1706,6 +1706,181 @@ router.post('/reminders', async (req, res, next) => {
 });
 
 // ---------------------------------------------------------------------------
+// Admin Support Ticket Inbox (In-App Chat with Screenshots)
+// ---------------------------------------------------------------------------
+router.get('/support/tickets', async (req, res, next) => {
+  try {
+    const status = String(req.query.status || 'all').trim().toLowerCase();
+    const search = String(req.query.search || '').trim();
+    const params = [];
+    const where = [];
+
+    if (['open', 'answered', 'closed'].includes(status)) {
+      params.push(status);
+      where.push(`t.status = $${params.length}`);
+    }
+    if (search) {
+      params.push(`%${search}%`);
+      where.push(
+        `(t.subject ILIKE $${params.length} OR u.username ILIKE $${params.length} OR COALESCE(u.phone,'') ILIKE $${params.length} OR COALESCE(u.email,'') ILIKE $${params.length})`
+      );
+    }
+
+    const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
+    const [listRes, countRes] = await Promise.all([
+      query(
+        `SELECT t.id, t.user_id, t.subject, t.category, t.status, t.last_message_at, t.created_at,
+                u.username, u.phone, u.email,
+                (SELECT COUNT(*)::int FROM support_messages m WHERE m.ticket_id = t.id) AS message_count,
+                (SELECT m.message FROM support_messages m WHERE m.ticket_id = t.id ORDER BY m.created_at DESC LIMIT 1) AS last_message,
+                (SELECT m.sender_role FROM support_messages m WHERE m.ticket_id = t.id ORDER BY m.created_at DESC LIMIT 1) AS last_sender
+           FROM support_tickets t
+           JOIN users u ON u.id = t.user_id
+          ${whereSql}
+          ORDER BY t.last_message_at DESC
+          LIMIT 80`,
+        params
+      ),
+      query(`SELECT COUNT(*)::int AS open_count FROM support_tickets WHERE status = 'open'`),
+    ]);
+
+    return res.json({
+      tickets: listRes.rows,
+      openCount: Number(countRes.rows[0]?.open_count || 0),
+    });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+router.get('/support/tickets/:id', async (req, res, next) => {
+  try {
+    const id = assertUuid(req.params.id, 'ticket ID');
+    const tRes = await query(
+      `SELECT t.id, t.user_id, t.subject, t.category, t.status, t.last_message_at, t.created_at,
+              u.username, u.phone, u.email, u.wallet_balance
+         FROM support_tickets t
+         JOIN users u ON u.id = t.user_id
+        WHERE t.id = $1`,
+      [id]
+    );
+    const ticket = tRes.rows[0];
+    if (!ticket) {
+      throw createHttpError(404, 'Support ticket not found.');
+    }
+    const mRes = await query(
+      `SELECT id, ticket_id, sender_role, message, screenshot_url, created_at
+         FROM support_messages
+        WHERE ticket_id = $1
+        ORDER BY created_at ASC`,
+      [id]
+    );
+    return res.json({ ticket, messages: mRes.rows });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+router.post('/support/tickets/:id/reply', async (req, res, next) => {
+  try {
+    const id = assertUuid(req.params.id, 'ticket ID');
+    const message = String(req.body?.message || '').trim().slice(0, 2000);
+    const screenshotUrl = req.body?.screenshotUrl ? String(req.body.screenshotUrl).trim() : null;
+
+    if (screenshotUrl) {
+      if (screenshotUrl.length > 2_200_000) {
+        throw createHttpError(400, 'Screenshot must be under 1.5 MB.');
+      }
+      if (!isSafeImageSource(screenshotUrl)) {
+        throw createHttpError(400, 'Invalid screenshot format.');
+      }
+    }
+    if (!message && !screenshotUrl) {
+      throw createHttpError(400, 'Enter a reply message or attach a screenshot.');
+    }
+
+    const result = await withTransaction(async (client) => {
+      const tRes = await client.query(
+        `SELECT id, user_id, subject FROM support_tickets WHERE id = $1 FOR UPDATE`,
+        [id]
+      );
+      const ticket = tRes.rows[0];
+      if (!ticket) {
+        throw createHttpError(404, 'Support ticket not found.');
+      }
+
+      const mRes = await client.query(
+        `INSERT INTO support_messages (ticket_id, sender_role, sender_id, message, screenshot_url)
+         VALUES ($1, 'admin', $2, $3, $4)
+         RETURNING id, ticket_id, sender_role, message, screenshot_url, created_at`,
+        [id, req.user.id, message, screenshotUrl]
+      );
+
+      const uRes = await client.query(
+        `UPDATE support_tickets
+            SET status = 'answered', last_message_at = NOW()
+          WHERE id = $1
+          RETURNING id, user_id, subject, category, status, last_message_at, created_at`,
+        [id]
+      );
+
+      // Push an in-app bell notification so player notices even when Support modal is closed
+      const notifRes = await client.query(
+        `INSERT INTO notifications (user_id, title, message, type)
+         VALUES ($1, $2, $3, 'alert')
+         RETURNING id, title, message, type, created_at`,
+        [
+          ticket.user_id,
+          `Support Reply: ${ticket.subject}`.slice(0, 160),
+          (message || 'Support attached a screenshot. Open Customer Support → Tickets to view.').slice(0, 500),
+        ]
+      );
+
+      return { ticket: uRes.rows[0], msg: mRes.rows[0], notif: notifRes.rows[0] };
+    });
+
+    const io = req.app.get('io');
+    if (io) {
+      io.to(`user:${result.ticket.user_id}`).emit('support:reply', {
+        ticketId: id,
+        ticket: result.ticket,
+        message: result.msg,
+      });
+      io.to(`user:${result.ticket.user_id}`).emit('notification:new', {
+        ...result.notif,
+        isBroadcast: false,
+        isRead: false,
+      });
+    }
+
+    return res.status(201).json({ success: true, ticket: result.ticket, message: result.msg });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+router.patch('/support/tickets/:id/status', async (req, res, next) => {
+  try {
+    const id = assertUuid(req.params.id, 'ticket ID');
+    const status = String(req.body?.status || '').trim().toLowerCase();
+    if (!['open', 'answered', 'closed'].includes(status)) {
+      throw createHttpError(400, 'Invalid status.');
+    }
+    const r = await query(
+      `UPDATE support_tickets SET status = $1 WHERE id = $2
+       RETURNING id, user_id, subject, category, status, last_message_at, created_at`,
+      [status, id]
+    );
+    if (!r.rows[0]) {
+      throw createHttpError(404, 'Support ticket not found.');
+    }
+    return res.json({ success: true, ticket: r.rows[0] });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+// ---------------------------------------------------------------------------
 // Generic Persistent App Settings (PostgreSQL `app_settings` table)
 // ---------------------------------------------------------------------------
 router.get('/app-settings', async (_req, res, next) => {
