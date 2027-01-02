@@ -22,6 +22,7 @@ const {
   tryQualifyReferral,
 } = require('../services/referralService');
 const { GAMES_CATALOG } = require('../data/gamesCatalog');
+const { sendReminderEmail, sendReminderSms } = require('../services/smsService');
 const { assertUuid, createHttpError } = require('../utils/validators');
 
 const router = express.Router();
@@ -1446,6 +1447,217 @@ router.patch('/support-settings', async (req, res, next) => {
     ).catch(() => {});
 
     return res.json({ success: true, config: nextCfg });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+// ---------------------------------------------------------------------------
+// User Reminders & Notifications (In-App + Email/Brevo + SMS/Fast2SMS)
+// ---------------------------------------------------------------------------
+router.get('/reminders', async (req, res, next) => {
+  try {
+    const limit = Math.min(Math.max(Number(req.query.limit) || 50, 1), 100);
+    const rowsRes = await query(
+      `SELECT r.id, r.target_label, r.user_id, r.broadcast_all, r.title, r.message,
+              r.type, r.channels, r.results, r.created_at,
+              u.username AS sent_by_username
+         FROM reminder_logs r
+         LEFT JOIN users u ON u.id = r.sent_by
+        ORDER BY r.created_at DESC
+        LIMIT $1`,
+      [limit]
+    );
+    return res.json({ logs: rowsRes.rows });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+router.post('/reminders', async (req, res, next) => {
+  try {
+    const broadcastAll = Boolean(req.body?.broadcastAll);
+    const rawUserId = req.body?.userId ? String(req.body.userId).trim() : '';
+    const manualEmail = String(req.body?.targetEmail || '').trim();
+    const manualPhone = String(req.body?.targetPhone || '').trim();
+    const title = String(req.body?.title || '').trim().slice(0, 160);
+    const message = String(req.body?.message || '').trim().slice(0, 1000);
+    const rawType = String(req.body?.type || 'reminder').toLowerCase();
+    const type = ['reminder', 'bonus', 'alert'].includes(rawType) ? rawType : 'reminder';
+
+    const sendInApp = Boolean(req.body?.sendInApp);
+    const sendEmail = Boolean(req.body?.sendEmail);
+    const sendSms = Boolean(req.body?.sendSms);
+
+    if (!title || !message) {
+      throw createHttpError(400, 'Title and message are required.');
+    }
+    if (!sendInApp && !sendEmail && !sendSms) {
+      throw createHttpError(400, 'Select at least one delivery channel (In-App, Email, or SMS).');
+    }
+
+    let targetUser = null;
+    if (!broadcastAll && rawUserId) {
+      assertUuid(rawUserId, 'user ID');
+      const uRes = await query(
+        `SELECT id, username, email, phone FROM users WHERE id = $1 LIMIT 1`,
+        [rawUserId]
+      );
+      targetUser = uRes.rows[0] || null;
+      if (!targetUser) {
+        throw createHttpError(404, 'Selected user not found.');
+      }
+    }
+
+    const singleEmail = manualEmail || targetUser?.email || '';
+    const singlePhone = manualPhone || targetUser?.phone || '';
+
+    if (!broadcastAll && !targetUser && !singleEmail && !singlePhone) {
+      throw createHttpError(400, 'Select a user or enter a target email / phone number.');
+    }
+
+    const results = {
+      inApp: false,
+      email: sendEmail ? 'skipped' : 'skipped',
+      sms: sendSms ? 'skipped' : 'skipped',
+    };
+    const meta = { emailSent: 0, emailFailed: 0, smsSent: 0, smsFailed: 0 };
+    const io = req.app.get('io');
+
+    // 1. In-App Notification
+    if (sendInApp) {
+      if (broadcastAll) {
+        const ins = await query(
+          `INSERT INTO notifications (user_id, title, message, type)
+           VALUES (NULL, $1, $2, $3)
+           RETURNING id, title, message, type, created_at`,
+          [title, message, type]
+        );
+        results.inApp = true;
+        if (io && ins.rows[0]) {
+          io.emit('notification:new', { ...ins.rows[0], isBroadcast: true, isRead: false });
+        }
+      } else if (targetUser) {
+        const ins = await query(
+          `INSERT INTO notifications (user_id, title, message, type)
+           VALUES ($1, $2, $3, $4)
+           RETURNING id, title, message, type, created_at`,
+          [targetUser.id, title, message, type]
+        );
+        results.inApp = true;
+        if (io && ins.rows[0]) {
+          io.to(`user:${targetUser.id}`).emit('notification:new', {
+            ...ins.rows[0],
+            isBroadcast: false,
+            isRead: false,
+          });
+        }
+      } else {
+        // Manual email/phone without matched user account — cannot save user-bound In-App row
+        results.inApp = false;
+      }
+    }
+
+    // 2. Email (Brevo) & 3. SMS (Fast2SMS)
+    if (broadcastAll) {
+      if (sendEmail || sendSms) {
+        const usersRes = await query(
+          `SELECT id, email, phone FROM users WHERE is_banned = false ORDER BY created_at DESC LIMIT 200`
+        );
+        const emails = sendEmail
+          ? Array.from(
+              new Set(
+                usersRes.rows
+                  .map((u) => String(u.email || '').trim().toLowerCase())
+                  .filter((e) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e))
+              )
+            )
+          : [];
+        const phones = sendSms
+          ? Array.from(
+              new Set(
+                usersRes.rows
+                  .map((u) => String(u.phone || '').replace(/\D/g, '').slice(-10))
+                  .filter((p) => /^[6-9]\d{9}$/.test(p))
+              )
+            )
+          : [];
+
+        if (sendEmail) {
+          if (emails.length === 0) {
+            results.email = 'skipped';
+          } else {
+            for (const em of emails) {
+              const r = await sendReminderEmail({ to: em, title, message, type });
+              if (r.status === 'sent') meta.emailSent += 1;
+              else if (r.status === 'failed') meta.emailFailed += 1;
+            }
+            results.email = meta.emailSent > 0 ? 'sent' : meta.emailFailed > 0 ? 'failed' : 'skipped';
+          }
+        }
+
+        if (sendSms) {
+          if (phones.length === 0) {
+            results.sms = 'skipped';
+          } else {
+            for (const ph of phones) {
+              const r = await sendReminderSms({ phone: ph, message });
+              if (r.status === 'sent') meta.smsSent += 1;
+              else if (r.status === 'failed') meta.smsFailed += 1;
+            }
+            results.sms = meta.smsSent > 0 ? 'sent' : meta.smsFailed > 0 ? 'failed' : 'skipped';
+          }
+        }
+      }
+    } else {
+      if (sendEmail) {
+        const r = await sendReminderEmail({ to: singleEmail, title, message, type });
+        results.email = r.status;
+        if (r.status === 'sent') meta.emailSent = 1;
+        else if (r.status === 'failed') meta.emailFailed = 1;
+      }
+      if (sendSms) {
+        const r = await sendReminderSms({ phone: singlePhone, message });
+        results.sms = r.status;
+        if (r.status === 'sent') meta.smsSent = 1;
+        else if (r.status === 'failed') meta.smsFailed = 1;
+      }
+    }
+
+    const targetLabel = broadcastAll
+      ? 'All Users (Broadcast)'
+      : targetUser
+        ? `${targetUser.username}${targetUser.phone ? ` (${targetUser.phone})` : targetUser.email ? ` (${targetUser.email})` : ''}`
+        : singleEmail || singlePhone;
+
+    const channels = { sendInApp, sendEmail, sendSms };
+    const logRes = await query(
+      `INSERT INTO reminder_logs (target_label, user_id, broadcast_all, title, message, type, channels, results, sent_by)
+       VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8::jsonb, $9::uuid)
+       RETURNING id, target_label, user_id, broadcast_all, title, message, type, channels, results, created_at`,
+      [
+        targetLabel.slice(0, 180),
+        targetUser?.id || null,
+        broadcastAll,
+        title,
+        message,
+        type,
+        JSON.stringify(channels),
+        JSON.stringify({ ...results, ...meta }),
+        req.user.id,
+      ]
+    );
+
+    console.log(
+      `[Admin Reminder] target="${targetLabel}" | inApp=${results.inApp} | email=${results.email} (${meta.emailSent} ok, ${meta.emailFailed} fail) | sms=${results.sms} (${meta.smsSent} ok, ${meta.smsFailed} fail)`
+    );
+
+    return res.json({
+      success: true,
+      results,
+      meta,
+      log: { ...logRes.rows[0], sent_by_username: req.user.username },
+    });
   } catch (err) {
     return next(err);
   }

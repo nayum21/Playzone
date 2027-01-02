@@ -217,6 +217,12 @@ export const gamesApi = {
   placeColorBet: colourApi.placeBet,
 };
 
+export const notificationsApi = {
+  list: (limit = 40) => api.get('/notifications', { params: { limit } }).then((r) => r.data),
+  markRead: (id) => api.patch(`/notifications/${encodeURIComponent(id)}/read`).then((r) => r.data),
+  markAllRead: () => api.patch('/notifications/read-all').then((r) => r.data),
+};
+
 export function formatMoney(value) {
   const num = Number(value) || 0;
   return num.toLocaleString('en-US', {

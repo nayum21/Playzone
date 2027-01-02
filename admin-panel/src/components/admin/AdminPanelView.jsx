@@ -35,6 +35,7 @@ import {
   Activity,
   RotateCcw,
   Undo2,
+  Bell,
 } from 'lucide-react';
 import { adminApi, authApi, formatMoney } from '../../api/client';
 import { GAMES } from '../../data/games';
@@ -45,13 +46,15 @@ import AdminTimersSection from './AdminTimersSection';
 import AdminGameControlSection from './AdminGameControlSection';
 import AdminBonusesSettingsSection from './AdminBonusesSettingsSection';
 import AdminAuditLogsSection from './AdminAuditLogsSection';
+import AdminRemindersSection from './AdminRemindersSection';
 import PlayZoneLogo from '../PlayZoneLogo';
 
 const NAV_ITEMS = [
-  { id: 'overview', label: 'Overview', shortLabel: 'Overview', icon: LayoutDashboard },
+  { id: 'overview', label: 'Overview', shortLabel: 'Home', icon: LayoutDashboard },
   { id: 'games', label: 'Game Control', shortLabel: 'Games', icon: SlidersHorizontal },
   { id: 'users', label: 'Users & Wallets', shortLabel: 'Users', icon: Users },
   { id: 'wallet', label: 'Wallet & Payouts', shortLabel: 'Wallet', icon: Wallet },
+  { id: 'reminders', label: 'Reminders', shortLabel: 'Alerts', icon: Bell },
   { id: 'settings', label: 'Settings', shortLabel: 'Settings', icon: Settings },
   { id: 'logs', label: 'Audit & Logs', shortLabel: 'Logs', icon: History },
 ];
@@ -1656,6 +1659,9 @@ export default function AdminPanelView({
             </div>
           )}
 
+          {/* ── 4b. REMINDERS TAB ─────────────────────────────────────────── */}
+          {tab === 'reminders' && <AdminRemindersSection onNotify={onNotify} />}
+
           {/* ── 5. SETTINGS TAB ───────────────────────────────────────────── */}
           {tab === 'settings' && (
             <AdminBonusesSettingsSection pwa={pwa} onNotify={onNotify} />
@@ -1832,7 +1838,7 @@ export default function AdminPanelView({
         aria-label="Admin navigation"
         className="fixed inset-x-0 bottom-0 z-40 border-t border-white/[0.08] bg-[#0B0E14]/95 pb-[env(safe-area-inset-bottom,0px)] backdrop-blur-md lg:hidden"
       >
-        <div className="grid grid-cols-6">
+        <div className="grid grid-cols-7">
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const active = tab === item.id;

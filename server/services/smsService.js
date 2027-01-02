@@ -323,9 +323,170 @@ async function sendOtp({ identifier, otp, purpose = 'login', expiresInMinutes = 
   return sendOTP(identifier, otp, { purpose, expiresInMinutes });
 }
 
+function escapeHtml(value) {
+  return String(value || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+/**
+ * Send an admin reminder / notification email via Brevo HTTPS API.
+ * Strictly reads process.env.BREVO_API_KEY and process.env.EMAIL_FROM.
+ */
+async function sendReminderEmail({ to, title, message, type = 'reminder' }) {
+  const recipient = String(to || '').trim();
+  const apiKey = cleanEnv(process.env.BREVO_API_KEY);
+  const fromEmail = cleanEnv(process.env.EMAIL_FROM);
+  const fromName = cleanEnv(process.env.EMAIL_FROM_NAME) || 'PlayZone';
+  const isProd = String(process.env.NODE_ENV || '').trim().toLowerCase() === 'production';
+
+  if (!recipient || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipient)) {
+    return { status: 'skipped', reason: 'missing_or_invalid_email' };
+  }
+
+  if (!isProd && !apiKey) {
+    console.log(`[DEV Reminder Email] sender=${fromEmail || 'unset'} to=${recipient} title="${title}"`);
+    return { status: 'sent', provider: 'console-dev' };
+  }
+
+  if (!apiKey || !fromEmail) {
+    console.error(
+      `[Reminder Email] Missing configuration: BREVO_API_KEY=${apiKey ? 'set' : 'MISSING'} EMAIL_FROM=${fromEmail ? `"${fromEmail}"` : 'MISSING'}`
+    );
+    return { status: 'failed', reason: 'Brevo credentials missing (BREVO_API_KEY / EMAIL_FROM).' };
+  }
+
+  const badgeColor =
+    type === 'bonus' ? '#10B981' : type === 'alert' ? '#E11D48' : '#3B82F6';
+  const badgeLabel =
+    type === 'bonus' ? 'BONUS' : type === 'alert' ? 'ALERT' : 'REMINDER';
+
+  const safeTitle = escapeHtml(title);
+  const safeMessage = escapeHtml(message).replace(/\n/g, '<br/>');
+  const html = `
+    <div style="font-family:Arial,sans-serif;max-width:500px;margin:0 auto;padding:24px;background:#0B0E14;color:#F8FAFC;border-radius:16px;border:1px solid #1E2636;">
+      <div style="display:inline-block;padding:4px 10px;border-radius:999px;background:${badgeColor}22;color:${badgeColor};font-size:11px;font-weight:700;letter-spacing:0.06em;">
+        ${badgeLabel}
+      </div>
+      <h2 style="margin:14px 0 8px;color:#F8FAFC;font-size:20px;">${safeTitle}</h2>
+      <p style="margin:0 0 20px;color:#CBD5E1;font-size:14px;line-height:1.6;">${safeMessage}</p>
+      <div style="border-top:1px solid #1E2636;padding-top:12px;color:#64748B;font-size:11px;">
+        Sent by PlayZone · Play<span style="color:#10B981;font-weight:700;">Zone</span>
+      </div>
+    </div>
+  `.trim();
+
+  console.log(
+    `[Reminder Email] Sending via Brevo | sender.email=${fromEmail} | to=${recipient} | type=${type}`
+  );
+
+  try {
+    const res = await fetch('https://api.brevo.com/v3/smtp/email', {
+      method: 'POST',
+      headers: {
+        'api-key': apiKey,
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+      },
+      body: JSON.stringify({
+        sender: { name: fromName, email: fromEmail },
+        to: [{ email: recipient }],
+        subject: String(title).slice(0, 160),
+        htmlContent: html,
+        textContent: `${title}\n\n${message}\n\n— PlayZone`,
+      }),
+      signal: AbortSignal.timeout(10000),
+    });
+
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      console.error(
+        `[Reminder Email] FAILED | status=${res.status} ${res.statusText} | sender.email=${fromEmail} | to=${recipient} | code=${data.code || 'unknown'} | message=${data.message || 'none'}`
+      );
+      return { status: 'failed', reason: data.message || data.code || res.statusText };
+    }
+
+    console.log(
+      `[Reminder Email] SUCCESS | status=${res.status} | sender.email=${fromEmail} | to=${recipient} | messageId=${data.messageId || 'n/a'}`
+    );
+    return { status: 'sent', messageId: data.messageId || null };
+  } catch (err) {
+    console.error(
+      `[Reminder Email] Network error | sender.email=${fromEmail} | to=${recipient} | error=${err.message}`
+    );
+    return { status: 'failed', reason: err.message };
+  }
+}
+
+/**
+ * Send an admin reminder SMS via Fast2SMS.
+ * Strips +91/spaces/non-digits to a clean 10-digit Indian mobile number.
+ */
+async function sendReminderSms({ phone, message }) {
+  const numbers = normalizeIndianPhoneDigits(phone).slice(-10);
+  const apiKey = cleanEnv(process.env.FAST2SMS_API_KEY);
+  const isProd = String(process.env.NODE_ENV || '').trim().toLowerCase() === 'production';
+
+  if (!numbers || !/^[6-9]\d{9}$/.test(numbers)) {
+    return { status: 'skipped', reason: 'missing_or_invalid_phone' };
+  }
+
+  if (!isProd && !apiKey) {
+    console.log(`[DEV Reminder SMS] to=${numbers} message="${message}"`);
+    return { status: 'sent', provider: 'console-dev' };
+  }
+
+  if (!apiKey) {
+    console.error(`[Reminder SMS] Missing configuration: FAST2SMS_API_KEY=MISSING | to=${numbers}`);
+    return { status: 'failed', reason: 'FAST2SMS_API_KEY is not configured.' };
+  }
+
+  const smsText = String(message || '').trim().slice(0, 320);
+  console.log(`[Reminder SMS] Sending via Fast2SMS | to=${numbers}`);
+
+  try {
+    const res = await fetch('https://www.fast2sms.com/dev/bulkV2', {
+      method: 'POST',
+      headers: {
+        authorization: apiKey,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        route: 'q',
+        message: smsText,
+        language: 'english',
+        numbers,
+      }),
+      signal: AbortSignal.timeout(10000),
+    });
+
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || data.return === false) {
+      const reason = Array.isArray(data.message)
+        ? data.message.join(', ')
+        : data.message || res.statusText;
+      console.error(
+        `[Reminder SMS] FAILED | status=${res.status} | to=${numbers} | message=${reason}`
+      );
+      return { status: 'failed', reason };
+    }
+
+    console.log(`[Reminder SMS] SUCCESS | status=${res.status} | to=${numbers}`);
+    return { status: 'sent', requestId: data.request_id || null };
+  } catch (err) {
+    console.error(`[Reminder SMS] Network error | to=${numbers} | error=${err.message}`);
+    return { status: 'failed', reason: err.message };
+  }
+}
+
 module.exports = {
   sendOTP,
   sendOtp,
+  sendReminderEmail,
+  sendReminderSms,
   isSmsConfigured,
   isEmailConfigured,
   isOtpConfigured,

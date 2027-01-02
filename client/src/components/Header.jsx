@@ -1,5 +1,5 @@
 import React, { memo } from 'react';
-import { Wallet, Plus, User, Volume2, VolumeX } from 'lucide-react';
+import { Wallet, Plus, User, Volume2, VolumeX, Bell } from 'lucide-react';
 import AnimatedBalance from './AnimatedBalance';
 import PlayZoneLogo from './PlayZoneLogo';
 import { soundManager } from '../utils/soundManager';
@@ -15,6 +15,8 @@ function Header({
   username,
   soundEnabled = true,
   onToggleSound,
+  unreadCount = 0,
+  onNotificationsClick,
 }) {
   return (
     <header className="sticky top-0 z-40 overflow-x-hidden border-b border-white/[0.07] bg-[#0D1017]/95 backdrop-blur-md">
@@ -70,6 +72,21 @@ function Header({
             <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#10B981] text-[#052E1E] transition-transform duration-150 ease-out hover:scale-105">
               <Plus className="h-3.5 w-3.5 stroke-[2.8]" />
             </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={onNotificationsClick}
+            title="Notifications"
+            aria-label="Open notifications"
+            className="relative inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/[0.08] bg-[#161B24] text-[#F1F5F9] transition-colors duration-150 ease-out hover:border-white/[0.16] active:scale-95 sm:h-10 sm:w-10"
+          >
+            <Bell className="h-4 w-4" />
+            {unreadCount > 0 && (
+              <span className="tabular-nums absolute -right-0.5 -top-0.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#E11D48] px-1 text-[9px] font-bold leading-none text-white ring-2 ring-[#0D1017]">
+                {unreadCount > 99 ? '99+' : unreadCount}
+              </span>
+            )}
           </button>
 
           <button

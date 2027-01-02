@@ -139,6 +139,8 @@ export const adminApi = {
   resetStats: (scope) => api.post('/admin/stats-resets', { scope }).then((r) => r.data),
   getSupportSettings: () => api.get('/admin/support-settings').then((r) => r.data),
   updateSupportSettings: (payload) => api.patch('/admin/support-settings', payload).then((r) => r.data),
+  getReminders: (limit = 50) => api.get('/admin/reminders', { params: { limit } }).then((r) => r.data),
+  sendReminder: (payload) => api.post('/admin/reminders', payload).then((r) => r.data),
 };
 
 export function formatMoney(value) {

@@ -7,6 +7,7 @@ import {
   colourApi,
   createAuthenticatedSocket,
   formatMoney,
+  notificationsApi,
   playTone,
   walletApi,
 } from './api/client';
@@ -14,6 +15,7 @@ import { GAMES } from './data/games';
 import Header from './components/Header';
 import BottomNav from './components/BottomNav';
 import DesktopSidebar from './components/DesktopSidebar';
+import NotificationsDrawer from './components/NotificationsDrawer';
 import SupportModal, { DEFAULT_SUPPORT, normalizeSupportConfig } from './components/SupportModal';
 import ParticleCanvas from './components/games/ParticleCanvas';
 import { IosInstallModal, usePwaInstall } from './components/InstallAppBanner';
@@ -88,6 +90,12 @@ export default function App() {
   });
   const [supportConfig, setSupportConfig] = useState(DEFAULT_SUPPORT);
   const [supportOpen, setSupportOpen] = useState(false);
+
+  // In-app Notifications & Reminders
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [notifications, setNotifications] = useState([]);
+  const [unreadCount, setUnreadCount] = useState(0);
+  const [notificationsLoading, setNotificationsLoading] = useState(false);
 
   // Wake up Render backend & hydrate live APK download + support config from PostgreSQL
   useEffect(() => {
@@ -187,6 +195,54 @@ export default function App() {
     toastTimerRef.current = setTimeout(() => setToast(null), 3200);
   }, []);
 
+  const loadNotifications = useCallback(async () => {
+    setNotificationsLoading(true);
+    try {
+      const data = await notificationsApi.list(40);
+      setNotifications(data.notifications || []);
+      setUnreadCount(Number(data.unreadCount || 0));
+    } catch {
+      // silent on background refresh
+    } finally {
+      setNotificationsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!isAuthenticated) {
+      setNotifications([]);
+      setUnreadCount(0);
+      return;
+    }
+    loadNotifications();
+  }, [isAuthenticated, loadNotifications]);
+
+  const handleMarkNotificationRead = useCallback(
+    async (id) => {
+      setNotifications((prev) =>
+        prev.map((n) => (n.id === id ? { ...n, isRead: true } : n))
+      );
+      setUnreadCount((c) => Math.max(0, c - 1));
+      try {
+        await notificationsApi.markRead(id);
+      } catch {
+        loadNotifications();
+      }
+    },
+    [loadNotifications]
+  );
+
+  const handleMarkAllRead = useCallback(async () => {
+    setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
+    setUnreadCount(0);
+    try {
+      await notificationsApi.markAllRead();
+      showToast('All reminders marked as read.', 'info');
+    } catch {
+      loadNotifications();
+    }
+  }, [loadNotifications, showToast]);
+
   const refreshMyBets = useCallback(async () => {
     if (!isAuthenticated) return;
     try {
@@ -224,6 +280,23 @@ export default function App() {
     });
     socket.on('disconnect', () => {
       if (mounted) setIsConnected(false);
+    });
+    socket.on('notification:new', (notif) => {
+      if (!mounted || !notif || !notif.id) return;
+      setNotifications((prev) => [
+        {
+          id: notif.id,
+          title: notif.title,
+          message: notif.message,
+          type: notif.type || 'reminder',
+          isBroadcast: Boolean(notif.isBroadcast),
+          isRead: false,
+          createdAt: notif.created_at || new Date().toISOString(),
+        },
+        ...prev.filter((p) => p.id !== notif.id),
+      ]);
+      setUnreadCount((c) => c + 1);
+      showToast(notif.title || 'New reminder received!', 'info');
     });
     socket.on('wallet:update', (payload) => {
       const next = Number(payload?.balance);
@@ -560,6 +633,11 @@ export default function App() {
           pwa={pwa}
           soundEnabled={soundEnabled}
           onToggleSound={handleToggleSound}
+          unreadCount={unreadCount}
+          onNotificationsClick={() => {
+            setNotificationsOpen(true);
+            loadNotifications();
+          }}
           onLogoClick={() => handleNavChange('home')}
           onWalletClick={() => handleNavChange('wallet')}
           onProfileClick={() => handleNavChange('profile')}
@@ -703,6 +781,15 @@ export default function App() {
         supportConfig={supportConfig}
         onClose={() => setSupportOpen(false)}
         onNotify={showToast}
+      />
+      <NotificationsDrawer
+        open={notificationsOpen}
+        notifications={notifications}
+        unreadCount={unreadCount}
+        loading={notificationsLoading}
+        onClose={() => setNotificationsOpen(false)}
+        onMarkRead={handleMarkNotificationRead}
+        onMarkAllRead={handleMarkAllRead}
       />
       <IosInstallModal
         open={pwa.iosGuideOpen}

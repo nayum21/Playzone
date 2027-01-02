@@ -296,3 +296,51 @@ CREATE TABLE IF NOT EXISTS game_configs (
   updated_by        UUID          REFERENCES users(id) ON DELETE SET NULL,
   updated_at        TIMESTAMPTZ   NOT NULL DEFAULT NOW()
 );
+
+-- ---------------------------------------------------------------------------
+-- 15. notifications (Personal & broadcast in-app reminders/alerts)
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS notifications (
+  id          UUID          PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id     UUID          REFERENCES users(id) ON DELETE CASCADE,
+  title       VARCHAR(160)  NOT NULL,
+  message     TEXT          NOT NULL,
+  type        VARCHAR(20)   NOT NULL DEFAULT 'reminder'
+                            CHECK (type IN ('reminder', 'bonus', 'alert')),
+  is_read     BOOLEAN       NOT NULL DEFAULT false,
+  created_at  TIMESTAMPTZ   NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_notifications_user_created
+  ON notifications (user_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_notifications_broadcast_created
+  ON notifications (created_at DESC)
+  WHERE user_id IS NULL;
+
+-- Per-user read receipts for broadcast notifications (user_id IS NULL)
+CREATE TABLE IF NOT EXISTS notification_reads (
+  notification_id UUID         NOT NULL REFERENCES notifications(id) ON DELETE CASCADE,
+  user_id         UUID         NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  read_at         TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
+  PRIMARY KEY (notification_id, user_id)
+);
+
+-- ---------------------------------------------------------------------------
+-- 16. reminder_logs (Admin Reminder dispatch audit history)
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS reminder_logs (
+  id            UUID          PRIMARY KEY DEFAULT gen_random_uuid(),
+  target_label  VARCHAR(180)  NOT NULL,
+  user_id       UUID          REFERENCES users(id) ON DELETE SET NULL,
+  broadcast_all BOOLEAN       NOT NULL DEFAULT false,
+  title         VARCHAR(160)  NOT NULL,
+  message       TEXT          NOT NULL,
+  type          VARCHAR(20)   NOT NULL DEFAULT 'reminder',
+  channels      JSONB         NOT NULL DEFAULT '{}'::jsonb,
+  results       JSONB         NOT NULL DEFAULT '{}'::jsonb,
+  sent_by       UUID          REFERENCES users(id) ON DELETE SET NULL,
+  created_at    TIMESTAMPTZ   NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_reminder_logs_created
+  ON reminder_logs (created_at DESC);
